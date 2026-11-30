@@ -52,3 +52,7 @@ next-env.d.ts
 /data/courses/*/slides/*.pdf
 
 /data/past-papers/**/*.pdf
+
+/data/courses/intro-to-llms/slides/*
+/data/courses/intro-to-llms/papers/*
+/data/courses/intro-to-llms/notes/*
