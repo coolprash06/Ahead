@@ -268,9 +268,9 @@ function CourseInner({
       const switchedFrom = verdict && verdict !== "understood" && cur.approach && cur.approach !== res.approach ? cur.approach : undefined;
       const note =
         res.source === "fallback"
-          ? "Today's AI quota is used up: answered by the backup model (gpt-oss-20b)."
+          ? `Today's AI quota is used up: answered by the backup model (${res.model.replace(/^openai\//, "")}).`
           : res.source === "demo"
-            ? "Today's AI quota is used up: showing a saved answer from gpt-oss-120b."
+            ? `Today's AI quota is used up: showing a saved answer from ${res.model.replace(/^openai\//, "")}.`
             : res.source === "cache"
               ? "AI unavailable: showing the last saved answer to this exact question."
               : undefined;

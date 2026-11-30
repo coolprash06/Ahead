@@ -54,7 +54,9 @@ export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppS
       }));
       const matched = fresh.reduce((a, f) => a + f.questions.filter((q) => q.topic).length, 0);
       const total = fresh.reduce((a, f) => a + f.questions.length, 0);
-      setNote(`Added ${fresh.map((f) => f.exam.label).join(", ")}: ${total} questions, ${matched} matched to your lecture topics. Scores and your plan were updated.`);
+      const models = [...new Set(fresh.map((f) => f.model.replace(/^openai\//, "")))].join(", ");
+      const backup = fresh.some((f) => f.source === "fallback") ? " (today's Gemini quota is used up: read by the backup model, check the questions)" : "";
+      setNote(`Added ${fresh.map((f) => f.exam.label).join(", ")}: ${total} questions, ${matched} matched to your lecture topics (read by ${models}${backup}). Scores and your plan were updated.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload failed.");
     } finally {
@@ -124,7 +126,7 @@ export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppS
         <p className="text-xs text-zinc-500">
           From {p.exams.length} past paper{p.exams.length === 1 ? "" : "s"} ({p.exams.map((e) => examShort(e)).join(", ")}) and your lectures, slides and notes. Score ={" "}
           {WEIGHTS.frequency * 100}% how often it was asked + {WEIGHTS.recency * 100}% how recently + {WEIGHTS.emphasis * 100}% how much it was taught +{" "}
-          {WEIGHTS.coverage * 100}% your notes.
+          {WEIGHTS.coverage * 100}% your notes.{p.model ? ` Questions read and predicted by ${p.model.replace(/^openai\//, "")}.` : ""}
         </p>
         {weakLikely.length > 0 && (
           <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-inset ring-red-200">

@@ -1,8 +1,8 @@
 // POST a past exam paper PDF (multipart "file", "courseId") -> NDJSON status lines, then the exams in it with
-// every question mapped to the course topics (gpt-oss-120b, one call per exam). Only the paper's own text and
+// every question mapped to the course topics (Gemini Flash, one call per exam; on its daily quota: Groq gpt-oss-20b, labelled). Only the paper's own text and
 // the course topic list go to the AI; nothing about the student. Nothing is stored here: the browser keeps it.
 
-import { RouteError, statusStream } from "@/lib/llm";
+import { GEMINI_MODEL, RouteError, statusStream } from "@/lib/llm";
 import { extractQuestions, pdfPagesRaw, splitExams } from "@/lib/predict/extract";
 import { materialFor } from "@/lib/rag/courses";
 
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
     for (const [i, e] of exams.entries()) {
       status(`Reading ${e.meta.label}${exams.length > 1 ? ` (${i + 1} of ${exams.length})` : ""}…`);
       try {
-        const r = await extractQuestions(e, m.meta.topics, status);
+        const r = await extractQuestions(e, m.meta.topics, status, GEMINI_MODEL());
         out.push({ exam: { ...e.meta, origin: "upload" as const }, questions: r.questions.map((q) => ({ exam: q.exam, q: q.q, marks: q.marks, type: q.type, topic: q.topic, area: q.area, text: q.text })), model: r.model, source: r.source });
       } catch (err) {
         if (err instanceof RouteError) throw err;

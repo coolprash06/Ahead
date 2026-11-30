@@ -11,14 +11,14 @@
 // 2. Figures: every ![[image.png]] embedded in a note is captioned once by the vision model
 //    (qwen/qwen3.8-27b), cached by file hash in data/courses/<dir>/.cache/captions.json, and indexed as a
 //    chunk = caption + the note text around it. Failures are skipped with a warning.
-// 3. Topics (gpt-oss-120b):
+// 3. Topics (build model: BUILD_MODEL, default Gemini Flash; samples per segment, not full text):
 //    a. one call per source (each lecture transcript, slide deck, note; all paper abstracts together):
 //       its topics + which chunks teach each (a second small call assigns chunks the first one skipped);
 //    b. merge: the model only GROUPS source topics (by short ids T1, T2…), reusing the current map's topic
 //       names where it is the same topic (keeps the twin's topic names stable). Code guarantees every source
 //       topic survives. Merged in batches if the list is too long for the free-tier token limit.
 //    c. fails loudly if a source ends up with no topic or <90% of chunks were assigned by the model.
-//    Model: GROQ_BUILD_MODEL (else GROQ_MODEL, else gpt-oss-120b). RESUMABLE: every topic/merge call is cached
+//    Model: BUILD_MODEL (else GROQ_BUILD_MODEL, else GEMINI_MODEL = gemini-3.8-flash). RESUMABLE: every topic/merge call is cached
 //    by model + prompt in data/courses/<dir>/.cache/topics.json, and the daily-quota error stops the run at
 //    once, so re-running after a crash skips finished sources (a changed file changes its prompt = re-done).
 //    Paper body chunks inherit their paper abstract's topics and never count toward a topic's chunkCount.
@@ -29,14 +29,16 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { BUILD_MODEL, describeImage, extractJson, VISION_MODEL } from "../src/lib/llm";
+import { BUILD_MODEL, describeImage, extractJson, isDailyQuotaMessage, isGemini, VISION_MODEL } from "../src/lib/llm";
 import { MATERIAL, resolveCourseId, type MaterialMeta, type MaterialSource, type MaterialTopic } from "../src/lib/rag/courses";
 import { citeLabel, loadMaterial, type Chunk, type ImageRef, type Source } from "../src/lib/rag/material";
 import { recreateCollection, upsertTexts } from "../src/lib/rag/qdrant";
 
-process.env.LLM_NO_FALLBACK = "1"; // topic quality: the build model only (GROQ_BUILD_MODEL), we wait out per-minute limits instead
+process.env.LLM_NO_FALLBACK = "1"; // topic quality: the build model only (BUILD_MODEL, default Gemini Flash), we wait out per-minute limits instead
 const MIN_COVERAGE = 0.9;
-const MERGE_BUDGET_CHARS = 9000; // ~2.3k tokens of listing per merge call
+// Listing chars per merge call: Groq free tier ~8k tokens/min -> ~2.3k tokens; Gemini has room for the whole list in
+// one call (a single global view also groups better than batches).
+const MERGE_BUDGET_CHARS = isGemini(BUILD_MODEL()) ? 40_000 : 9000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const clean = (s: string) => s.replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim();
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
@@ -49,8 +51,8 @@ async function patient<T>(label: string, fn: () => Promise<T>): Promise<T> {
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       // Daily quota: waiting won't help. Stop now; finished steps are cached, so a re-run resumes here.
-      if (i >= 5 || /per day|\(TPD\)|\(RPD\)/i.test(msg)) throw err;
-      console.log(`  ${label}: ${msg.slice(0, 80)}; waiting 25s (rate limit)…`);
+      if (i >= 5 || isDailyQuotaMessage(msg)) throw err;
+      console.log(`  ${label}: ${msg.slice(0, 160)}; waiting 25s (rate limit)…`);
       await sleep(25_000);
     }
   }
@@ -165,8 +167,96 @@ const LectureTopics = z.object({
 });
 const Assign = z.object({ assignments: z.array(z.object({ chunk: z.string(), topic: z.number().int() })) });
 
-const outlineOf = (cs: Chunk[]) =>
-  cs.map((c) => `${c.id}${c.section ? ` [${c.section}]` : ""}: ${c.text.split(/\s+/).slice(0, c.kind === "abstract" ? 70 : 28).join(" ")}…`).join("\n");
+// ---------- samples instead of full outlines (token budget) ----------
+// The topic step reads SEGMENTS (up to 2 consecutive chunks of the same section; figures alone), each shown as a short
+// sample: ~12 fresh words per chunk (the 1-sentence overlap with the previous chunk and any running page header
+// removed) + 5 distinctive key terms (TF-IDF over the whole course). The model assigns segment ids (s1, s2…);
+// code expands them back to chunk ids, so coverage is still checked per chunk.
+
+const SAMPLE_WORDS = 12;
+const KEY_TERMS = 5;
+const STOP = new Set(
+  "the and for are but not you all any can had her was one our out has him his how its may new now old see two way who did get let put say she too use that this with have from they will would there their what about which when make like time just know take into year your good some could them than then look only come over think also back after work first well even want because these give most very more other such where those many here been were said each much does should used using called going lot okay right yeah mean thing things something basically actually suppose word words example".split(" "),
+);
+const termsOf = (s: string) => s.toLowerCase().match(/[a-z][a-z0-9-]{2,}/g)?.filter((w) => !STOP.has(w)) ?? [];
+/** "P R O M P T E N G" -> "PROMPTENG": letter-spaced headings in some slide PDFs. */
+const unspace = (s: string) => s.replace(/\b(?:\p{L} ){3,}\p{L}\b/gu, (m) => m.replace(/ /g, ""));
+
+export interface Segment {
+  id: string;
+  chunks: Chunk[];
+}
+
+export function segmentsOf(u: Pick<Unit, "kind" | "chunks">): Segment[] {
+  const out: Segment[] = [];
+  for (const c of u.chunks) {
+    const last = out.at(-1);
+    const head = last?.chunks[0];
+    if (u.kind !== "abstracts" && last && head && last.chunks.length < 2 && c.kind !== "image" && head.kind !== "image" && head.section === c.section) last.chunks.push(c);
+    else out.push({ id: `s${out.length + 1}`, chunks: [c] });
+  }
+  return out;
+}
+
+/** Document frequency over every chunk the topic step reads (for key terms). */
+let DF = new Map<string, number>();
+let DOCS = 1;
+function buildDf(all: Chunk[]) {
+  DF = new Map();
+  DOCS = all.length || 1;
+  for (const c of all) for (const w of new Set(termsOf(c.text))) DF.set(w, (DF.get(w) ?? 0) + 1);
+}
+
+/** Words that open most chunks of a source (running page header), to strip from samples. */
+function runningHeader(cs: Chunk[]): string[] {
+  if (cs.length < 4) return [];
+  const starts = cs.map((c) => unspace(c.text).split(/\s+/));
+  const head: string[] = [];
+  for (let i = 0; i < 12; i++) {
+    const w = starts[0]![i];
+    if (!w || starts.filter((s) => s[i] === w).length < cs.length * 0.5) break;
+    head.push(w);
+  }
+  return head;
+}
+
+function sampleOf(c: Chunk, header: string[], words: number): string {
+  if (c.kind === "abstract") return c.text.split(/\s+/).slice(0, 70).join(" ");
+  if (c.kind === "image") return c.text.replace(/^Figure:\s*/, "Figure: ").split(/\s+/).slice(0, words + 6).join(" ");
+  let ws = unspace(c.text).split(/\s+/);
+  if (header.length && header.every((w, i) => ws[i] === w)) ws = ws.slice(header.length);
+  if (c.kind === "transcript" || c.kind === "notes") {
+    // drop the overlap sentence (the previous chunk's last sentence) when the chunk has more than one sentence
+    const text = ws.join(" ");
+    const cut = text.search(/[.?!]\s+\S/);
+    if (cut > 0 && cut < text.length * 0.5) ws = text.slice(cut + 1).trim().split(/\s+/);
+  }
+  return ws.slice(0, words).join(" ");
+}
+
+function keyTerms(cs: Chunk[], header: string[]): string[] {
+  const skip = new Set(header.map((w) => w.toLowerCase()));
+  const tf = new Map<string, number>();
+  for (const c of cs) for (const w of termsOf(unspace(c.text))) if (!skip.has(w)) tf.set(w, (tf.get(w) ?? 0) + 1);
+  return [...tf.entries()]
+    .filter(([w]) => (DF.get(w) ?? 1) / DOCS < 0.3)
+    .map(([w, n]) => [w, n * Math.log(DOCS / (DF.get(w) ?? 1))] as const)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, KEY_TERMS)
+    .map(([w]) => w);
+}
+
+/** One line per segment: "s3 [Section]: sample … sample | terms: a, b, c". */
+function outlineOf(segs: Segment[], header: string[]): string {
+  return segs
+    .map((s) => {
+      const sec = s.chunks[0]!.section;
+      const sample = s.chunks.map((c) => sampleOf(c, header, SAMPLE_WORDS)).join(" … ");
+      const terms = s.chunks[0]!.kind === "abstract" ? [] : keyTerms(s.chunks, header);
+      return `${s.id}${sec ? ` [${sec.slice(0, 60)}]` : ""}: ${sample}…${terms.length ? ` | terms: ${terms.join(", ")}` : ""}`;
+    })
+    .join("\n");
+}
 
 const UNIT_TEXT: Record<Unit["kind"], string> = {
   transcript: "one lecture transcript (speech-to-text, may have typos)",
@@ -182,39 +272,67 @@ function topicCount(u: Unit): string {
   return u.kind === "notes" ? `about ${Math.min(5, Math.max(1, n))} topics` : `about ${Math.min(6, Math.max(2, n))} topics`;
 }
 
+/** The topic-step prompt for one unit (exported for the token audit: eval/out/token-audit.mts). */
+export function unitPrompt(u: Unit, title = courseTitle) {
+  const segs = segmentsOf(u);
+  const header = runningHeader(u.chunks);
+  return {
+    segs,
+    header,
+    topicTarget: u.kind === "abstracts" ? u.chunks.length : Math.min(u.kind === "notes" ? 5 : 6, Math.max(u.kind === "notes" ? 1 : 2, Math.round(u.chunks.length / 9))),
+    system:
+      `You map ${UNIT_TEXT[u.kind]} from an '${title}' university course to the topics it teaches. Each line is one segment: ` +
+      "a short sample of its text + its distinctive key terms. " +
+      `Return ${topicCount(u)} (the main subjects a student would ask about or be examined on), ` +
+      "each a short textbook-style name (e.g. 'Quantization', 'Recurrent Neural Networks', 'Self-attention'), a one-sentence summary, " +
+      "and the ids of the segments that teach it (s1, s2…). EVERY segment id must appear under at least one topic.",
+    user: `${u.label}\n\n${outlineOf(segs, header)}`,
+  };
+}
+
 async function unitTopics(u: Unit) {
-  const ids = new Set(u.chunks.map((c) => c.id));
-  const { data } = await buildJson(u.code, {
-      schema: LectureTopics,
-      schemaName: "source_topics",
-      reasoningEffort: "low",
-      system:
-        `You map ${UNIT_TEXT[u.kind]} from an '${courseTitle}' university course to the topics it teaches. ` +
-        `Return ${topicCount(u)} (the main subjects a student would ask about or be examined on), ` +
-        "each a short textbook-style name (e.g. 'Quantization', 'Recurrent Neural Networks', 'Self-attention'), a one-sentence summary, " +
-        "and the ids of the chunks that teach it. EVERY chunk id must appear under at least one topic.",
-      user: `${u.label}\n\n${outlineOf(u.chunks)}`,
-  });
-  const topics = data.topics
-    .map((t) => ({ name: clean(t.name), summary: clean(t.summary), chunks: t.chunks.filter((c) => ids.has(c)) }))
-    .filter((t) => t.name);
+  const p = unitPrompt(u);
+  const segById = new Map(p.segs.map((s) => [s.id, s]));
+  const expand = (ids: string[]) => [...new Set(ids.flatMap((x) => segById.get(x.trim().toLowerCase())?.chunks.map((c) => c.id) ?? []))];
+  const { data } = await buildJson(u.code, { schema: LectureTopics, schemaName: "source_topics", reasoningEffort: "low", system: p.system, user: p.user });
+  const topics = data.topics.map((t) => ({ name: clean(t.name), summary: clean(t.summary), chunks: expand(t.chunks) })).filter((t) => t.name);
   if (!topics.length) throw new Error(`${u.label}: the model returned no topics.`);
 
-  const missing = u.chunks.filter((c) => !topics.some((t) => t.chunks.includes(c.id)));
+  const missing = p.segs.filter((s) => !topics.some((t) => s.chunks.some((c) => t.chunks.includes(c.id))));
   if (missing.length) {
     const { data: a } = await buildJson(`${u.code} assign`, {
-        schema: Assign,
-        schemaName: "assign_chunks",
-        reasoningEffort: "low",
-        system: "Assign each course-material chunk to the best-fitting topic number. Every chunk gets exactly one topic.",
-        user: `Topics:\n${topics.map((t, i) => `${i + 1}. ${t.name}: ${t.summary}`).join("\n")}\n\nChunks:\n${outlineOf(missing)}`,
+      schema: Assign,
+      schemaName: "assign_chunks",
+      reasoningEffort: "low",
+      system: "Assign each course-material segment (id s1, s2…: a text sample + key terms) to the best-fitting topic number. Every segment gets exactly one topic.",
+      user: `Topics:\n${topics.map((t, i) => `${i + 1}. ${t.name}: ${t.summary}`).join("\n")}\n\nSegments:\n${outlineOf(missing, p.header)}`,
     });
     for (const x of a.assignments) {
       const t = topics[x.topic - 1];
-      if (t && ids.has(x.chunk) && !t.chunks.includes(x.chunk)) t.chunks.push(x.chunk);
+      if (t) for (const cid of expand([x.chunk])) if (!t.chunks.includes(cid)) t.chunks.push(cid);
     }
   }
   return topics;
+}
+
+/** Units the topic step reads (paper bodies are left out: they inherit their abstract's topics). */
+export function buildUnits(sources: Source[], chunks: Chunk[]): Unit[] {
+  const units: Unit[] = [];
+  let sN = 0;
+  let uN = 0;
+  let nN = 0;
+  for (const s of sources) {
+    const cs = chunks.filter((c) => c.source === s.key && c.kind !== "abstract" && c.kind !== "paper");
+    if (!cs.length) continue;
+    if (s.kind === "transcript") units.push({ key: s.key, code: `L${s.lecture}`, label: `Lecture ${s.lecture}: ${s.title}`, kind: "transcript", chunks: cs });
+    else if (s.kind === "slides") units.push({ key: s.key, code: `S${++sN}`, label: `Slides: ${s.title}`, kind: "slides", chunks: cs });
+    else if (s.kind === "tutorial") units.push({ key: s.key, code: `U${++uN}`, label: `Tutorial: ${s.title}`, kind: "tutorial", chunks: cs });
+    else if (s.kind === "notes") units.push({ key: s.key, code: `N${++nN}`, label: `Notes: ${s.title}`, kind: "notes", chunks: cs });
+  }
+  const abstracts = chunks.filter((c) => c.kind === "abstract");
+  if (abstracts.length) units.push({ key: "papers", code: "P", label: `Paper abstracts: ${sources.filter((s) => s.kind === "paper").map((s) => s.title).join("; ")}`, kind: "abstracts", chunks: abstracts });
+  buildDf(units.flatMap((u) => u.chunks));
+  return units;
 }
 
 // ---------- b. merge (grouping by id; survival enforced in code) ----------
@@ -327,7 +445,7 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
   stepFile = path.join(dir, ".cache", "topics.json");
   steps = JSON.parse(await readFile(stepFile, "utf8").catch(() => "{}"));
   stepHits = 0;
-  if (!opts.dryRun && opts.topics) console.log(`  topic model: ${BUILD_MODEL()} (GROQ_BUILD_MODEL); ${Object.keys(steps).length} cached step(s) in ${stepFile}`);
+  if (!opts.dryRun && opts.topics) console.log(`  topic model: ${BUILD_MODEL()} (BUILD_MODEL, default Gemini Flash); ${Object.keys(steps).length} cached step(s) in ${stepFile}`);
   const { sources, lectures, chunks: textChunks, images } = await loadMaterial(dir);
   const count = (k: Source["kind"]) => sources.filter((s) => s.kind === k).length;
   console.log(
@@ -354,21 +472,7 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
   const chunks: Chunk[] = [];
   for (const s of sources) chunks.push(...textChunks.filter((c) => c.source === s.key), ...figures.filter((c) => c.source === s.key));
 
-  // Units the topic step reads (paper bodies are left out: they inherit their abstract's topics).
-  const units: Unit[] = [];
-  let sN = 0;
-  let uN = 0;
-  let nN = 0;
-  for (const s of sources) {
-    const cs = chunks.filter((c) => c.source === s.key && c.kind !== "abstract" && c.kind !== "paper");
-    if (!cs.length) continue;
-    if (s.kind === "transcript") units.push({ key: s.key, code: `L${s.lecture}`, label: `Lecture ${s.lecture}: ${s.title}`, kind: "transcript", chunks: cs });
-    else if (s.kind === "slides") units.push({ key: s.key, code: `S${++sN}`, label: `Slides: ${s.title}`, kind: "slides", chunks: cs });
-    else if (s.kind === "tutorial") units.push({ key: s.key, code: `U${++uN}`, label: `Tutorial: ${s.title}`, kind: "tutorial", chunks: cs });
-    else if (s.kind === "notes") units.push({ key: s.key, code: `N${++nN}`, label: `Notes: ${s.title}`, kind: "notes", chunks: cs });
-  }
-  const abstracts = chunks.filter((c) => c.kind === "abstract");
-  if (abstracts.length) units.push({ key: "papers", code: "P", label: `Paper abstracts: ${sources.filter((s) => s.kind === "paper").map((s) => s.title).join("; ")}`, kind: "abstracts", chunks: abstracts });
+  const units = buildUnits(sources, chunks);
 
   let topics: MaterialTopic[] = m.meta.topics;
   const chunkTopics = new Map<string, string[]>();

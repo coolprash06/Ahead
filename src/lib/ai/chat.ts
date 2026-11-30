@@ -10,8 +10,8 @@ import { z } from "zod";
 import { extractJson, type StatusFn } from "../llm";
 import { materialFor, prerequisitesOf } from "../rag/courses";
 import { hybridSearch } from "../rag/qdrant";
-// Saved gpt-oss-120b answers to the questions asked on stage, served only if
-// the daily quota runs out (eval/gen-demo-cache.mts writes it).
+// Saved answers to the questions asked on stage (gpt-oss-120b, or Gemini Flash as plan B; `_models` says which),
+// served only if the daily quota runs out (eval/gen-demo-cache.mts writes it).
 import demoCache from "../rag/generated/demo-cache.json";
 import { LEVELS, STYLES, type DoubtSlice, type ExplanationStyle, type Level } from "../twin";
 
@@ -155,10 +155,13 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn, model?:
   const weakPrereqs = prerequisitesOf(m.meta, hitTopics.slice(0, 1)).filter((p) => req.slice?.weak.some((w) => sameTopic(w, p)));
 
   const allTopics = m.meta.topics.map((t) => t.name);
-  const excerpts = chunks.map((c, i) => `[${i + 1}] ${c.cite}${c.section ? ` - ${c.section}` : ""}\n${c.text}`).join("\n\n");
+  // Token budget: excerpts capped at 140 words (slide pages run to 220; quotes are still checked against the full text),
+  // history = the last exchange only (the previous answer + the question before it). Re-explain needs exactly that: the
+  // check question comes in separately (pendingCheck), the student's reply is the new message, and `tried` the approaches.
+  const excerpts = chunks.map((c, i) => `[${i + 1}] ${c.cite}${c.section ? ` - ${c.section}` : ""}\n${c.text.split(/\s+/).slice(0, 140).join(" ")}`).join("\n\n");
   const history = req.turns
     .slice(0, -1)
-    .slice(-4)
+    .slice(-2)
     .map((t) => `${t.role === "student" ? "Student" : "Tutor"}: ${t.text.slice(0, t.role === "tutor" ? 350 : 300)}`)
     .join("\n");
 
@@ -185,8 +188,10 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn, model?:
 
   // Only a fresh first question is looked up: follow-ups depend on the conversation.
   const demoKey = `${req.courseId}:${norm(last)}`;
-  const demoData = !req.pendingCheck && !FOLLOW_UP.test(last) ? ((demoCache as Record<string, AnswerData>)[demoKey] ?? null) : null;
-  const res = await extractJson({ schema: Answer, schemaName: "tutor_answer", system, user, onStatus, reasoningEffort: "low", temperature: 0.3, demoData, ...(model ? { model } : {}) });
+  const demoData = !req.pendingCheck && !FOLLOW_UP.test(last) ? ((demoCache as unknown as Record<string, AnswerData>)[demoKey] ?? null) : null;
+  // "_models" records which model built each saved answer (gpt-oss-120b, or Gemini as plan B), for the label.
+  const demoModel = (demoCache as { _models?: Record<string, string> })._models?.[demoKey] ?? "gpt-oss-120b";
+  const res = await extractJson({ schema: Answer, schemaName: "tutor_answer", system, user, onStatus, reasoningEffort: "low", temperature: 0.3, demoData, demoModel, ...(model ? { model } : {}) });
   // The model sometimes double-escapes newlines inside the JSON string.
   const a = { ...res.data, answer: res.data.answer.replace(/\\n/g, "\n") };
   // Off-lecture answers carry no citations, no topic and (if unrelated) no check question.

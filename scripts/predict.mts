@@ -8,8 +8,8 @@
 //
 // 1. Past papers: data/courses/<dir>/past-papers/*.pdf (older location data/past-papers/<dir>/ still read) (any name; "<name>-key.pdf" = that paper's answer key).
 //    Each PDF is split into exams; exam type, semester, date and marks come from the header.
-// 2. Every question extracted + mapped to the course topics (build model: GROQ_BUILD_MODEL, else GROQ_MODEL,
-//    else gpt-oss-120b; one call per exam).
+// 2. Every question extracted + mapped to the course topics (build model: BUILD_MODEL, else Gemini Flash;
+//    one call per exam).
 //    Cached in data/past-papers/<dir>/.cache/ (gitignored: question text never leaves this machine via git).
 // 3. Lecture emphasis + notes coverage per topic, from the Qdrant payloads (chunks, sessions, cue phrases).
 // 4. Topic scores with reasons (src/lib/predict/score.ts).
@@ -22,7 +22,7 @@ import { createHash } from "node:crypto";
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { BUILD_MODEL, extractJson } from "../src/lib/llm";
+import { BUILD_MODEL, extractJson, isDailyQuotaMessage } from "../src/lib/llm";
 import { extractQuestions, pdfPagesRaw, splitExams, toRef, type ExtractedQuestion, type RawExam } from "../src/lib/predict/extract";
 import { QTYPES, scoreTopics, WEIGHTS, type Emphasis, type ExamMeta, type PredictedQuestion, type PredictionFile, type TopicScore } from "../src/lib/predict/score";
 import { MATERIAL, resolveCourseId } from "../src/lib/rag/courses";
@@ -35,7 +35,7 @@ const GENERATE_TOP = 5;
 const COURSE_TITLE: Record<string, string> = { llm: "BITS F471 Introduction to Large Language Models" }; // others: MATERIAL[id].title
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const sha = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 24);
-const MODEL = BUILD_MODEL; // GROQ_BUILD_MODEL, else GROQ_MODEL, else gpt-oss-120b
+const MODEL = BUILD_MODEL; // BUILD_MODEL, else GROQ_BUILD_MODEL, else Gemini Flash (GEMINI_MODEL)
 const CUE = /\b(very important|important|exam|will (?:come|be asked)|remember (?:this|that)|key (?:point|idea|concept|takeaway)|must know|make sure you|focus on|takeaways?)\b/gi;
 
 async function patient<T>(label: string, fn: () => Promise<T>): Promise<T> {
@@ -44,8 +44,8 @@ async function patient<T>(label: string, fn: () => Promise<T>): Promise<T> {
       return await fn();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      if (i >= 5 || /per day|\(TPD\)/i.test(msg)) throw err;
-      console.log(`  ${label}: ${msg.slice(0, 80)}; waiting 25s (rate limit)…`);
+      if (i >= 5 || isDailyQuotaMessage(msg)) throw err;
+      console.log(`  ${label}: ${msg.slice(0, 160)}; waiting 25s (rate limit)…`);
       await sleep(25_000);
     }
   }

@@ -1,15 +1,22 @@
-// Server-side Groq wrapper for structured JSON extraction.
+// Server-side LLM wrapper for structured JSON extraction. Two providers, chosen by model id:
+// "gemini-…" -> Google Gemini (REST, GEMINI_API_KEY), anything else -> Groq (GROQ_API_KEY).
 //
-// - Uses Structured Outputs (response_format json_schema, strict) so the model
-//   can only return JSON matching our zod schema; we then validate with zod too.
-// - Busy handling (Groq free tier is ~8k tokens/min), all explicit so nothing
-//   waits silently: the SDK's own retries are OFF (maxRetries 0).
-//     1. GROQ_MODEL (default openai/gpt-oss-120b)
-//     2. on 429/503: short wait (Groq's retry-after, capped at RETRY_WAIT_CAP_MS), same model once more
-//     3. still busy: GROQ_FALLBACK_MODEL (default openai/gpt-oss-20b)
-//     4. still failing: the last good result for the exact same request, if this server has one
+// - Groq gpt-oss: Structured Outputs (json_schema, strict). Gemini: responseJsonSchema (JSON mode). Other Groq
+//   models: JSON mode + the schema in the prompt. Every answer is then validated with the same zod schema.
+// - Routing (user decisions): live doubt chat + handout + onboarding = Groq gpt-oss-120b (GROQ_MODEL); Curator +
+//   Your Twin summary = Groq gpt-oss-20b; build jobs (ingest topics, predict, demo cache plan B) + the in-app past-paper
+//   upload = Gemini Flash (GEMINI_MODEL, default gemini-3.8-flash).
+// - Busy handling, all explicit so nothing waits silently (SDK retries OFF):
+//     1. the primary model
+//     2. per-minute limit: count down (retry-after, capped) and retry the SAME model, up to 2 times;
+//        then the saved demo answer / last good result, else a clear 503
+//     3. daily quota: saved demo answer -> the cross-provider fallback chain -> last good result.
+//        Chain: Groq primary -> Gemini Flash, then Groq gpt-oss-20b (never 120b as a fallback: its quota is for
+//        the live chat); Gemini primary -> Groq gpt-oss-20b. The result carries the model + source "fallback",
+//        and the UI labels it.
 //   Each step is reported through `onStatus` so the UI can say what's happening.
-// - Set LLM_NO_FALLBACK=1 (the eval scripts do) to measure the primary model only.
+// - Set LLM_NO_FALLBACK=1 (the build scripts + evals do) to use the primary model only: a build run stops on the
+//   daily quota and resumes from its cache later, so committed outputs are never a silent model mix.
 
 import { createHash } from "node:crypto";
 import Groq, { APIError } from "groq-sdk";
@@ -17,11 +24,14 @@ import { z } from "zod";
 
 const PRIMARY = () => process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const FALLBACK = () => process.env.GROQ_FALLBACK_MODEL || "openai/gpt-oss-20b";
+/** Gemini Flash model for build jobs, the past-paper upload and the cross-provider fallback. */
+export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
+export const isGemini = (model: string) => /^(models\/)?gemini/i.test(model);
 /**
- * Model for one-time build jobs (ingest topics, predict, demo cache), separate from the live product model:
- * GROQ_BUILD_MODEL, else GROQ_MODEL, else gpt-oss-120b. E.g. GROQ_BUILD_MODEL=qwen/qwen3.8-27b to spare the 120b quota.
+ * Model for one-time build jobs (ingest topics, predict, demo cache): BUILD_MODEL (or the older GROQ_BUILD_MODEL),
+ * else Gemini Flash. Plan A for the demo cache: BUILD_MODEL=openai/gpt-oss-120b.
  */
-export const BUILD_MODEL = () => process.env.GROQ_BUILD_MODEL || PRIMARY();
+export const BUILD_MODEL = () => process.env.BUILD_MODEL || process.env.GROQ_BUILD_MODEL || GEMINI_MODEL();
 
 let client: Groq | null = null;
 function groq(): Groq {
@@ -61,17 +71,34 @@ export interface ExtractResult<T> {
   /** True when the answer did not come from the primary model on a fresh call. */
   usedFallback: boolean;
   source: LlmSource;
+  /** Tokens billed for this call (prompt + output incl. reasoning), when the provider reports it. */
+  tokens?: number;
 }
 
 export type StatusFn = (message: string) => void;
 
-/** Groq is busy (rate limit or over capacity): worth retrying or falling back. */
-function isBusy(err: unknown): err is APIError {
-  return err instanceof APIError && (err.status === 429 || err.status === 503 || err.status === 498);
+/** Gemini HTTP error, shaped like what the busy/daily checks need. */
+export class GeminiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly retryAfter: number | null,
+  ) {
+    super(message);
+  }
 }
 
-/** Seconds Groq asks us to wait: retry-after header, else "try again in 9m31.5s" in the message. */
-function retryAfterSecs(err: APIError): number | null {
+type ProviderError = APIError | GeminiError;
+const isProviderError = (err: unknown): err is ProviderError => err instanceof APIError || err instanceof GeminiError;
+
+/** The provider is busy (rate limit or over capacity): worth retrying or falling back. */
+function isBusy(err: unknown): err is ProviderError {
+  return isProviderError(err) && (err.status === 429 || err.status === 503 || err.status === 498 || (err instanceof GeminiError && err.status === 500));
+}
+
+/** Seconds the provider asks us to wait: Groq retry-after header / "try again in 9m31.5s"; Gemini RetryInfo. */
+function retryAfterSecs(err: ProviderError): number | null {
+  if (err instanceof GeminiError) return err.retryAfter;
   const h = err.headers as Headers | undefined;
   const hdr = Number(h?.get?.("retry-after"));
   if (Number.isFinite(hdr) && hdr > 0) return hdr;
@@ -82,10 +109,61 @@ function retryAfterSecs(err: APIError): number | null {
   return num(/([\d.]+)h/) * 3600 + num(/([\d.]+)m/) * 60 + num(/([\d.]+)s/) || null;
 }
 
+/** A daily-quota error message (Groq TPD/RPD, Gemini "…PerDay…" quota id). Also used by the build scripts to stop at once. */
+export const isDailyQuotaMessage = (msg: string) => /per ?day|\(TPD\)|\(RPD\)|limit: 0\b/i.test(msg);
+
 /** Daily quota (tokens/requests per day) rather than the per-minute limit: waiting won't help tonight. */
-function isDailyLimit(err: APIError): boolean {
+function isDailyLimit(err: ProviderError): boolean {
   if (err.status !== 429) return false;
-  return /per day|\(TPD\)|\(RPD\)/i.test(err.message) || (retryAfterSecs(err) ?? 0) > DAILY_AFTER_SECS;
+  return isDailyQuotaMessage(err.message) || (retryAfterSecs(err) ?? 0) > DAILY_AFTER_SECS;
+}
+
+// ---------- Gemini (REST, no SDK) ----------
+
+const GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models";
+
+/** JSON schema for Gemini's responseJsonSchema: the plain zod schema (no strict-mode additions, no $schema). */
+function geminiSchema(schema: z.ZodType): JsonSchema {
+  const s = z.toJSONSchema(schema) as JsonSchema;
+  delete s.$schema;
+  return s;
+}
+
+async function geminiJson(opts: { model: string; system: string; user: string; schema: JsonSchema; temperature?: number; reasoningEffort?: "low" | "medium" | "high"; schemaInPrompt?: boolean }) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY is not set. Add it to .env.local.");
+  const gen3 = /gemini-[3-9]/i.test(opts.model);
+  const generationConfig: Record<string, unknown> = {
+    responseMimeType: "application/json",
+    ...(opts.schemaInPrompt ? {} : { responseJsonSchema: opts.schema }),
+    // Gemini 3+: Google advises keeping the default temperature (1.0); lower values can loop. Older: as asked.
+    ...(!gen3 && opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
+    ...(gen3 && opts.reasoningEffort ? { thinkingConfig: { thinkingLevel: opts.reasoningEffort } } : {}),
+  };
+  const system = opts.schemaInPrompt ? `${opts.system}\n\nReply with ONE JSON object only, matching this JSON schema:\n${JSON.stringify(opts.schema)}` : opts.system;
+  const res = await fetch(`${GEMINI_URL}/${opts.model.replace(/^models\//, "")}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: opts.user }] }], generationConfig }),
+    signal: AbortSignal.timeout(120_000),
+  });
+  const body = (await res.json().catch(() => ({}))) as {
+    error?: { message?: string; status?: string; details?: { "@type"?: string; retryDelay?: string; violations?: { quotaId?: string }[] }[] };
+    candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+    usageMetadata?: { totalTokenCount?: number };
+  };
+  if (!res.ok || body.error) {
+    const d = body.error?.details ?? [];
+    const delay = d.find((x) => x.retryDelay)?.retryDelay;
+    const quota = d.flatMap((x) => x.violations ?? []).map((v) => v.quotaId).filter(Boolean).join(", ");
+    // The message keeps the quota id (e.g. "...PerDay...FreeTier") so the daily-quota check can see it.
+    const msg = `Gemini ${res.status} ${body.error?.status ?? ""}: ${(body.error?.message ?? res.statusText).slice(0, 300)}${quota ? ` [quota: ${quota}]` : ""}`;
+    throw new GeminiError(msg, res.status, delay ? Number.parseFloat(delay) || null : null);
+  }
+  const cand = body.candidates?.[0];
+  const text = (cand?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
+  if (!text) throw new Error(`Gemini returned no text (finishReason ${cand?.finishReason ?? "?"}).`);
+  return { text: text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim(), tokens: body.usageMetadata?.totalTokenCount };
 }
 
 const DAILY_AFTER_SECS = 90;
@@ -119,51 +197,72 @@ export async function extractJson<T>(opts: {
   reasoningEffort?: "low" | "medium" | "high";
   /** A saved answer (demo cache) to serve if the daily quota is reached, before the backup model. */
   demoData?: T | null;
+  /** The model that built demoData (shown in the label). */
+  demoModel?: string;
 }): Promise<ExtractResult<T>> {
   const jsonSchema = strictify(z.toJSONSchema(opts.schema)) as JsonSchema;
   const status = opts.onStatus ?? (() => {});
   const key = createHash("sha256").update(`${opts.schemaName}\n${opts.system}\n${opts.user}`).digest("hex");
   const primary = opts.model ?? PRIMARY();
-  const fallback = primary === FALLBACK() ? PRIMARY() : FALLBACK();
+  // Cross-provider fallback chain for the daily quota (see the header). 120b is never a fallback.
+  const chain = (isGemini(primary) ? [FALLBACK()] : [...(process.env.GEMINI_API_KEY ? [GEMINI_MODEL()] : []), FALLBACK()]).filter((m) => m !== primary);
   const strict = process.env.LLM_NO_FALLBACK === "1";
+  let tokens: number | undefined;
 
-  const call = async (model: string) => {
-    // gpt-oss: strict structured outputs + reasoning effort. Other models (e.g. qwen as a build model):
-    // JSON mode with the schema in the prompt, any <think> block stripped, then the same zod validation.
-    const gptOss = /gpt-oss/.test(model);
-    const res = await groq().chat.completions.create({
-      model,
-      temperature: opts.temperature ?? 0,
-      ...(opts.reasoningEffort && gptOss ? { reasoning_effort: opts.reasoningEffort } : {}),
-      messages: [
-        { role: "system", content: gptOss ? opts.system : `${opts.system}\n\nReply with ONE JSON object only, matching this JSON schema:\n${JSON.stringify(jsonSchema)}` },
-        { role: "user", content: opts.user },
-      ],
-      response_format: gptOss ? { type: "json_schema", json_schema: { name: opts.schemaName, schema: jsonSchema, strict: true } } : { type: "json_object" },
-    });
-    const raw = res.choices[0]?.message?.content ?? "";
-    const text = gptOss ? raw : raw.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+  const call = async (model: string): Promise<T> => {
+    let text: string;
+    if (isGemini(model)) {
+      const g = { model, system: opts.system, user: opts.user, temperature: opts.temperature, reasoningEffort: opts.reasoningEffort };
+      let r;
+      try {
+        r = await geminiJson({ ...g, schema: geminiSchema(opts.schema) });
+      } catch (err) {
+        // A schema feature Gemini's JSON-schema mode rejects (400): same call with the schema in the prompt instead.
+        if (!(err instanceof GeminiError && err.status === 400 && /schema/i.test(err.message))) throw err;
+        r = await geminiJson({ ...g, schema: geminiSchema(opts.schema), schemaInPrompt: true });
+      }
+      text = r.text;
+      tokens = r.tokens;
+    } else {
+      // gpt-oss: strict structured outputs + reasoning effort. Other Groq models (e.g. qwen):
+      // JSON mode with the schema in the prompt, any <think> block stripped, then the same zod validation.
+      const gptOss = /gpt-oss/.test(model);
+      const res = await groq().chat.completions.create({
+        model,
+        temperature: opts.temperature ?? 0,
+        ...(opts.reasoningEffort && gptOss ? { reasoning_effort: opts.reasoningEffort } : {}),
+        messages: [
+          { role: "system", content: gptOss ? opts.system : `${opts.system}\n\nReply with ONE JSON object only, matching this JSON schema:\n${JSON.stringify(jsonSchema)}` },
+          { role: "user", content: opts.user },
+        ],
+        response_format: gptOss ? { type: "json_schema", json_schema: { name: opts.schemaName, schema: jsonSchema, strict: true } } : { type: "json_object" },
+      });
+      const raw = res.choices[0]?.message?.content ?? "";
+      text = gptOss ? raw : raw.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+      tokens = res.usage?.total_tokens;
+    }
     const data = opts.schema.parse(JSON.parse(text));
     remember(key, data);
     return data;
   };
 
-  const savedOr = (why: string): ExtractResult<T> | null => {
-    if (opts.demoData) {
-      status(`${why} Showing the saved demo answer.`);
-      return { data: opts.demoData, model: "demo cache", usedFallback: true, source: "demo" };
-    }
-    if (CACHE.has(key)) {
-      status(`${why} Showing the last saved result for this request.`);
-      return { data: CACHE.get(key) as T, model: "cache", usedFallback: true, source: "cache" };
-    }
-    return null;
+  const demo = (why: string): ExtractResult<T> | null => {
+    if (!opts.demoData) return null;
+    status(`${why} Showing the saved demo answer.`);
+    return { data: opts.demoData, model: opts.demoModel ?? "demo cache", usedFallback: true, source: "demo" };
   };
+  const lastGood = (why: string): ExtractResult<T> | null => {
+    if (!CACHE.has(key)) return null;
+    status(`${why} Showing the last saved result for this request.`);
+    return { data: CACHE.get(key) as T, model: "cache", usedFallback: true, source: "cache" };
+  };
+  const savedOr = (why: string) => demo(why) ?? lastGood(why);
 
   // 1 + 2: primary; on the per-minute limit, count down out loud and retry the SAME model.
   for (let attempt = 0; ; attempt++) {
     try {
-      return { data: await call(primary), model: primary, usedFallback: attempt > 0, source: attempt ? "retry" : "primary" };
+      const data = await call(primary);
+      return { data, model: primary, usedFallback: attempt > 0, source: attempt ? "retry" : "primary", tokens };
     } catch (err) {
       if (!isBusy(err) || strict) throw err;
       if (isDailyLimit(err)) break;
@@ -180,18 +279,22 @@ export async function extractJson<T>(opts: {
     }
   }
 
-  // 3: daily quota reached. Saved demo answer first, then the backup model, clearly labelled.
-  const saved = savedOr("Today's AI quota is used up.");
-  if (saved) return saved;
-  if (fallback && fallback !== primary) {
+  // 3: daily quota reached. Saved demo answer first, then the cross-provider chain, then the last good result.
+  const why = `Today's quota for ${short(primary)} is used up.`;
+  const d = demo(why);
+  if (d) return d;
+  for (const fb of chain) {
     try {
-      status(`Today's AI quota is used up. Answering with the backup model (${short(fallback)})…`);
-      return { data: await call(fallback), model: fallback, usedFallback: true, source: "fallback" };
+      status(`${why} Answering with the backup model (${short(fb)})…`);
+      const data = await call(fb);
+      return { data, model: fb, usedFallback: true, source: "fallback", tokens };
     } catch (err) {
-      console.warn(`LLM fallback ${fallback} failed:`, err instanceof Error ? err.message.slice(0, 200) : err);
+      console.warn(`LLM fallback ${fb} failed:`, err instanceof Error ? err.message.slice(0, 200) : err);
     }
   }
-  throw new RouteError("Today's AI quota is used up and the backup model is unavailable. Please try again later.", 503);
+  const lg = lastGood(why);
+  if (lg) return lg;
+  throw new RouteError("Today's AI quota is used up and the backup models are unavailable. Please try again later.", 503);
 }
 
 // ---------- vision (ingest-time image captions) ----------

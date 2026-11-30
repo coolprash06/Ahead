@@ -23,6 +23,8 @@ export function committedExamCount(courseId: string): number {
 
 export interface CoursePrediction {
   builtAt: string | null;
+  /** Model that extracted the past papers and wrote the predicted questions (shown in the panel). */
+  model: string | null;
   exams: ExamMeta[];
   topics: TopicScore[];
   notInLectures: NotInLectures[];
@@ -47,7 +49,7 @@ export function coursePrediction(s: Pick<AppState, "pastPapers">, courseId: stri
     const topicNames = m.meta.topics.map((t) => t.name);
     // Without uploads, the committed scores are exactly what the pipeline printed.
     const scored = extra.length ? scoreTopics({ exams, refs, emphasis: p.emphasis, topicNames }) : { topics: p.topics, notInLectures: p.notInLectures };
-    value = { builtAt: p.builtAt, exams, topics: scored.topics, notInLectures: scored.notInLectures, questions: p.questions, uploaded };
+    value = { builtAt: p.builtAt, model: p.model || null, exams, topics: scored.topics, notInLectures: scored.notInLectures, questions: p.questions, uploaded };
   }
   memo = { key: s.pastPapers, courseId, value };
   return value;
