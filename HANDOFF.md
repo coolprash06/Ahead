@@ -12,30 +12,75 @@ Repo: github.com/coolprash06/hah26-riverdale. Read `prd.md` for the hackathon ru
 - Groq free tier ≈ 8k tokens/min per model: keep prompts lean.
 - Next.js 16.4 has breaking changes: check `node_modules/next/dist/docs/` before unfamiliar APIs (see `AGENTS.md`).
 
-## Status (~02:40 Dubai, Dec 1)
-Done: planner, Today/Plan, risk engine, crunch forecast, AI task steps, handout upload + extraction eval (42/42), Groq fallback chain,
-AI Twin core, **step 1 (RAG doubt chat + adaptive explanations + Twin Curator + topic map)** incl. the merge fix.
-All pass `tsc`, `eslint`, `npm run build`.
-**Waiting on the user:** re-run `npm run ingest` (4 lectures, Title lines filled in) and paste the output → show the full topic list →
-align seed topics + demo twin levels with the user. **Step 2 not started.**
+## Status (Dec 1, after step 3)
+Done: planner, Today/Plan, risk engine, crunch forecast, AI task steps, handout upload + extraction eval (42/42), AI Twin core,
+step 1 (RAG doubt chat + Curator + topic map), seed aligned to the 15 real topics, off-topic handling, **step 2 (onboarding + Your Twin)**,
+UI fixes from the browser review, **rate-limit rework + demo cache**, **step 3 (twin-tuned roadmap)**. All pass `tsc`, `eslint`, `npm run build`.
+Store key `hah26-state-v5`. **Next: step 4, exam predictor: the user is bringing a NEW design. Don't build from the old outline below.**
+**Waiting on the user:** the 3-4 stage questions for the demo cache; Vercel deploy check (new routes `/api/onboard`, `/api/twin-summary`).
 
 ## Build order (user-approved)
-1. ~~RAG course chatbot + adaptive explanations + Twin Curator~~ **done** (below).
-2. **Onboarding + Your Twin page (next).** Grades + CGPA + free-text situation → gpt-oss-120b → structured twin; page to view/edit every
-   field with its source: "you told us" (`you`) / "inferred" (`inferred`, and `chat` = inferred from chat) / "learned from usage" (`usage`),
-   plus the behaviour evidence lines (`learnBehaviour().evidence`), topic levels with their "why", approaches worked/failed.
-   A student edit must set the source to `"you"` (the behaviour learner and Curator never overwrite those).
-3. **Twin feeds the roadmap.** Reuse `replan()` + risk: `internalBufferDays()` pulls submission deadlines earlier, weak topics / target
-   grades raise topic weights, session length sets chunk size, preferred time orders the day. Every change shows its reason.
-4. **Exam predictor.** Emphasis signals at ingest (repetition across lectures, cue phrases like "important", chunks per topic =
-   `chunkCount`) → score, boosted for twin weak topics → 120b generates likely questions with citations. Cache output.
+1. ~~RAG course chatbot + adaptive explanations + Twin Curator~~ **done**.
+2. ~~Onboarding + Your Twin page~~ **done** (see "Steps 2-3").
+3. ~~Twin feeds the roadmap~~ **done** (see "Steps 2-3").
+4. **Exam predictor: next, new design coming from the user.** (Old outline, superseded: emphasis signals at ingest -> score boosted
+   for weak topics -> 120b likely questions with citations, cached.)
 5. **Proof before progress.** Submission tasks need a screenshot; vision model checks it; deterministic timestamp-vs-deadline compare.
    "Mark without proof" allowed, counted in `twin.proof.withoutProof`.
+6. Stretch, only if everything else is done before 04:30: raise risk for topics with weak prerequisites.
 
 **Cut order if behind:** 5 → 4's question generation (keep ranked topics + citations) → doubt phrasing learning → live onboarding parser (keep form + seeded twin).
-**Model routing:** gpt-oss-120b for extraction/reasoning and the doubt chat; gpt-oss-20b for small jobs (Curator); `qwen/qwen3.8-27b` for images (verify id).
+**Model routing (user rule):** every product feature uses gpt-oss-120b; never downgrade silently. gpt-oss-20b only for the Curator and
+the Your Twin summary (small jobs) and as the labelled backup once the daily quota is gone. `qwen/qwen3.8-27b` for images (verify id).
+**Protect the 120b daily quota (200k tokens/day):** Claude's dev tests run with `GROQ_MODEL=openai/gpt-oss-20b LLM_NO_FALLBACK=1` or use
+cached results; 120b only for final checks, the demo cache and the live demo.
 
-## Step 1: what was built (this session)
+## Steps 2-3 + rate limits (this session)
+### Rate limits (`src/lib/llm.ts`)
+- **Per-minute 429** (short retry-after): the server streams a status line every second, "High demand — retrying in 23s…" (wait from the
+  `retry-after` header or the "try again in 9m31s / 640ms" text, capped at 45s), then retries **120b**, up to 2 times. Then: demo/last-good
+  cache if any, else a clear 503 "try again in a minute". No switch to 20b.
+- **Daily quota** ("per day"/TPD/RPD in the message, or retry-after > 90s): status "Today's AI quota is used up." -> `demoData` (saved demo
+  answer, source `demo`) -> in-memory last-good result -> 20b, source `fallback`, labelled "backup model" in the UI.
+- **Demo cache:** `src/lib/rag/generated/demo-cache.json` (committed, starts `{}`), keyed `courseId:normalised question`, holds the raw
+  120b `tutor_answer`. `ai/chat.ts` passes it as `demoData` only for fresh questions (no pending check, not a follow-up); citations are
+  rebuilt from the same retrieval. Generate it (the script refuses to save non-120b output):
+  `LLM_NO_FALLBACK=1 npx tsx --env-file=.env.local eval/gen-demo-cache.mts "What is quantization?" "..."`. Ask them verbatim on stage.
+### Doubt chat additions
+- `scope` per answer: `lecture` | `related` (general knowledge: amber "Not from your lectures — general knowledge" banner, no citations,
+  logged as unmatched, never counted toward a topic or check) | `unrelated` (one-line decline + a suggested lecture question, nothing logged).
+  Follow-ups inherit the session's scope. Topic picking prefers the most specific topic (quantization fix verified on 20b).
+### Seed (task 1)
+- LLM topics come from the topic map (`llmTopics()` in `seed.ts`); "lectures" = chunkCount / average chunks per lecture. Demo twin: weak
+  Quantization + Evaluation (beginner), strong Embeddings (advanced), the rest intermediate from the 80% quiz. Quiz 2 = topics 8-14, Compre = all.
+### Step 2: Your Twin (`/twin`, `components/TwinView.tsx`)
+- Profile card: one-sentence AI summary (`/api/twin-summary`, 20b, `summaryContext()`; cached in `twin.summary`, auto on first view,
+  "refresh" when the twin changed; `fallbackSummary()` otherwise), chips, counts per source.
+- Traits (work / goals / learn): value, reason (`reasonFor`: usage evidence, `twin.reasons` quotes, or source text) and source tag
+  (`sourceTag()`: set by you / you told us / inferred / inferred from chat / learned from usage / default). Every field editable.
+- Courses: grades editor, target, confidence, weak/strong chips, topic levels with reason + tag + level override/reset (`LevelEstimate.tag`).
+- What works for you: per-approach counts, "Works for me / Doesn't" pins (`twin.approachPins`, these beat chat counts).
+- "What Ahead has learned" timeline: `twin.history` (accept/reject recorded in `applyProposal` / `rejectProposal`); demo has 5 simulated entries.
+- Edits: `editTrait/editCourse/editTopicLevel/editApproach/editPhrasing/editRecurring` set source `you` + `twin.edited[path]`.
+  Guards: learner skips `you`; `logDoubt` keeps an edited phrasing/recurring list; Curator is blocked on edited lists/pins.
+- Onboarding = "Update your twin" panel: a Grades & CGPA tab, and "Describe your situation" -> `/api/onboard` (`ai/onboard.ts`, 120b) ->
+  fields with verbatim quotes (non-verbatim quotes blanked, unknown topics dropped) -> reviewable diff with checkboxes; edited fields locked;
+  applied ones get source `inferred` + reason "You wrote: ...".
+### Step 3: twin-tuned roadmap (`src/lib/tune.ts`; card "Tuned to your twin" on Plan, one line + reason per adjustment)
+- `planDeadline()`: submissions ordered as if due `internalBufferDays()` earlier (demo: 4 days). Risk still uses the real deadline.
+- `retune()` (runs at the start of `replan()`) rebuilds revision for upcoming exams **only if untouched** (no task done, pushed or
+  missed): topic weight = lectures x level (beginner 1.5, intermediate 1, advanced 0.7); target grade A x1.2 / A- x1.1 hours; chunk size =
+  session length / personal factor (0.5-1.5h).
+- Today puts the hardest task first when a preferred study time is known. `store.update()` replans whenever the twin object changes; the
+  seed learns the twin before planning.
+### UI fixes (task 4)
+- Exam risk headline/reason: "At this pace you'll have covered ~X% of revision by the exam" (proportional: hours doable / all work due by then; user-approved).
+- Same-task chunks on one day merged (`mergeChunks` in `ui.tsx`, strips "(1/2)"), in Coming up and on the Plan calendar.
+- Personal factor rounded to 0.1 at source (`personal.ts`), shown via `factorText()`.
+- Combined recovery line at the top of the risk panel (`combinedRecovery()` in `risk.ts`): h/day to fix all at-risk items together; if
+  that's above plan capacity + 2h/day, defers the items with the fewest marks per hour.
+
+## Step 1: what was built (earlier session)
 ### RAG pipeline
 - **One command:** `npm run ingest` (all courses), `npm run ingest -- llm`, `--no-topics` (re-index, keep topic map). Script: `scripts/ingest-course.mts`.
 - **Material** (`src/lib/rag/material.ts`): `data/courses/intro-to-llms/transcripts/lecture-NN.txt` with header `Lecture:/Date:/Title:/---`
@@ -67,9 +112,9 @@ align seed topics + demo twin levels with the user. **Step 2 not started.**
 
 ### Twin additions (`src/lib/twin.ts`)
 - `topics["courseId:topic"] = {level, checks}`, `approaches {worked, failed}`, `pending` (Curator proposals), new source `"chat"`;
-  `normalizeTwin()` fills these for older saved states (store key unchanged, `hah26-state-v3`). `STYLES` gained `"code"`.
+  `normalizeTwin()` fills these for older saved states (store key now `hah26-state-v5`). `STYLES` gained `"code"`.
 - **`topicLevel()`** order: student/accepted level > weak topic (beginner) > asked ≥3× > ≥2 failed checks > strong topic (advanced) >
-  ≥3 passed checks (advanced) > grades > intermediate. **Grade calibration (Claude's call, user to confirm):** grades alone give only
+  ≥3 passed checks (advanced) > grades > intermediate. **Grade calibration (user-confirmed):** grades alone give only
   beginner (<55%) or intermediate, never advanced (the demo's 8/10 quiz had made every topic "advanced").
 - `doubtSlice()`, `curatorContext()`, `proposalBlocked()`, `applyProposal()` (lists only added to; never removes student entries), `rejectProposal()`.
 
@@ -102,18 +147,13 @@ align seed topics + demo twin levels with the user. **Step 2 not started.**
 - **Design rules:** the LLM decides what work exists; deterministic code decides when and how risky; every number has a reason.
 
 ## Open items
-- **Re-ingest + topic alignment:** user re-runs ingest → show the full topic list → align seed `llm` topics and demo twin levels / weak
-  topics (demo weak "Attention and the transformer" matches no real topic, so the prerequisite refresher won't trigger in the demo yet).
-- **Decisions pending from the user:** confirm grade calibration; off-topic questions (e.g. sourdough) currently get a general-knowledge
-  answer marked "not from the lectures": decline instead?; stretch "raise risk for topics with weak prerequisites" (~20 min, not built).
+- Lecture titles still empty: the user fills them and re-ingests (`npm run ingest -- llm`).
 - Real Intro to LLMs code + evaluation scheme (placeholders now). `llm-a1` has no cached AI steps (`eval/gen-seed-steps.mts`, then bump store key).
 - Groq/Qdrant retention terms not checked: don't claim anything about retention. Update old "only public course documents go to the AI"
   copy in `UploadView.tsx`, `handout/route.ts` and README.
 - Whether `/data/handouts/*.pdf` were already tracked in git: user to check. Truth files `data/handouts/*.truth.json` written by Claude: spot-check.
 - **README must say the demo twin's Curator history (5 accepted/rejected entries on Your Twin) is simulated** (user decision).
-- **Demo cache:** `npx tsx --env-file=.env.local eval/gen-demo-cache.mts "What is quantization?" "…"` with LLM_NO_FALLBACK=1 saves
-  120b answers to `src/lib/rag/generated/demo-cache.json`; served only when the daily quota is hit. Rate limits: per-minute = live
-  countdown + retry on 120b; daily = demo cache → 20b labelled "backup model". Claude's dev tests use `GROQ_MODEL=openai/gpt-oss-20b`.
+- **Demo cache still empty:** needs the user's 3-4 stage questions, generated once with 120b.
 - Seed OS/PPL/TOC are placeholder data: disclose in README. Risk weights hand-set (`EXAM_SEVERITY = 0.35`); risk eval on synthetic students not done.
 - README needs team members + roles, the privacy wording, AI testing table. Pitch PDF in `/pitch`. Vercel env vars (incl. Qdrant), deploy before 07:00.
 
