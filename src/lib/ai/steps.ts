@@ -5,7 +5,7 @@
 // Only public course info (title, assignment name, brief) is sent.
 
 import { z } from "zod";
-import { extractJson } from "../llm";
+import { extractJson, type StatusFn } from "../llm";
 import type { PlanStep } from "../types";
 
 export const StepsSchema = z.object({
@@ -32,7 +32,7 @@ export async function generateSteps(input: {
   assignmentName: string;
   brief?: string;
   estHours: number;
-}): Promise<{ steps: PlanStep[]; model: string }> {
+}, onStatus?: StatusFn): Promise<{ steps: PlanStep[]; model: string }> {
   const user = [
     `Course: ${input.courseTitle}`,
     `Assignment: ${input.assignmentName}`,
@@ -42,7 +42,7 @@ export async function generateSteps(input: {
     .filter(Boolean)
     .join("\n");
 
-  const r = await extractJson({ schema: StepsSchema, schemaName: "assignment_steps", system: SYSTEM, user });
+  const r = await extractJson({ schema: StepsSchema, schemaName: "assignment_steps", system: SYSTEM, user, onStatus });
   return { steps: normalizeSteps(r.data.steps), model: r.model };
 }
 

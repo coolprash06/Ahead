@@ -9,7 +9,7 @@
 // Only the public handout text is sent to the LLM.
 
 import { z } from "zod";
-import { extractJson } from "../llm";
+import { extractJson, type StatusFn } from "../llm";
 import { COMPONENT_KINDS as KINDS } from "../types";
 
 export const HandoutSchema = z.object({
@@ -72,10 +72,10 @@ export function trimHandout(text: string, budget = 18000): string {
   return [head, middle, evalPart].filter(Boolean).join("\n...\n");
 }
 
-export async function extractHandout(text: string, today: string) {
+export async function extractHandout(text: string, today: string, onStatus?: StatusFn) {
   const user = trimHandout(text);
   const t0 = Date.now();
-  const r = await extractJson({ schema: HandoutSchema, schemaName: "course_handout", system: system(today), user });
+  const r = await extractJson({ schema: HandoutSchema, schemaName: "course_handout", system: system(today), user, onStatus });
   return { ...r, ms: Date.now() - t0, chars: user.length };
 }
 

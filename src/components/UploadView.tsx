@@ -20,6 +20,7 @@ import {
   type DraftComponent,
   type HandoutDraft,
 } from "@/lib/importHandout";
+import { postWithStatus } from "@/lib/statusStream";
 import { update, useAppState } from "@/lib/store";
 import { COMPONENT_KINDS, type AssessmentKind, type PlanStep } from "@/lib/types";
 // Cached results for the placeholder sample handout, so the demo works offline.
@@ -55,23 +56,17 @@ export function UploadView() {
     setError(null);
     setPhase({ kind: "reading", label: `Reading ${name} and extracting the evaluation scheme…` });
     const t0 = performance.now();
-    // Groq's free tier allows ~2 extractions a minute; past that the call waits for the window.
-    const slow = setTimeout(
-      () =>
-        setPhase((p) =>
-          p.kind === "reading" ? { kind: "reading", label: `Still working: the free AI tier is rate-limited, so back-to-back uploads can take up to a minute…` } : p,
-        ),
-      8000,
-    );
     try {
       const form = new FormData();
       form.append("file", file, name);
       form.append("today", s!.today);
-      const res = await fetch("/api/handout", { method: "POST", body: form });
-      const body = await res.json();
-      if (!res.ok) throw new Error(body.error ?? "Extraction failed.");
+      // Status lines ("busy, retrying…") come from the server as they happen.
+      const body = await postWithStatus<{ extraction: HandoutExtraction; model: string; source: string }>("/api/handout", { body: form }, (m) =>
+        setPhase((p) => (p.kind === "reading" ? { kind: "reading", label: m } : p)),
+      );
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
-      setPhase({ kind: "review", draft: toDraft(body.extraction as HandoutExtraction), meta: `Extracted by ${body.model} in ${secs}s`, sample });
+      const how = body.source === "cache" ? "Live AI busy: showing the last saved extraction of this file" : `Extracted by ${body.model.replace(/^openai\//, "")} in ${secs}s${body.source === "fallback" ? " (backup model: check rows carefully)" : ""}`;
+      setPhase({ kind: "review", draft: toDraft(body.extraction), meta: how, sample });
     } catch (e) {
       if (sample) {
         // Demo safety net: the sample has a cached extraction from the same pipeline.
@@ -80,8 +75,6 @@ export function UploadView() {
         setPhase({ kind: "pick" });
         setError(e instanceof Error ? e.message : "Extraction failed.");
       }
-    } finally {
-      clearTimeout(slow);
     }
   }
 
@@ -98,20 +91,23 @@ export function UploadView() {
     if (builds.length) {
       setPhase({ kind: "importing", label: `Breaking ${builds.length} assignment${builds.length > 1 ? "s" : ""} into steps…` });
       try {
-        const res = await fetch("/api/steps", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            courseTitle: draft.courseTitle,
-            items: builds.map(({ c, i }) => ({
-              id: assessmentIdFor(draft, i),
-              name: c.name,
-              brief: c.brief,
-              estHours: estimateHours(c.kind as AssessmentKind, Number(c.weightage) || 0),
-            })),
-          }),
-        });
-        if (res.ok) steps = (await res.json()).steps ?? {};
+        const body = await postWithStatus<{ steps?: Record<string, PlanStep[]> }>(
+          "/api/steps",
+          {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              courseTitle: draft.courseTitle,
+              items: builds.map(({ c, i }) => ({
+                id: assessmentIdFor(draft, i),
+                name: c.name,
+                brief: c.brief,
+                estHours: estimateHours(c.kind as AssessmentKind, Number(c.weightage) || 0),
+              })),
+            }),
+          },
+          (m) => setPhase((p) => (p.kind === "importing" ? { kind: "importing", label: m } : p)),
+        );
+        steps = body.steps ?? {};
       } catch {
         // Fall through: generic steps (or cached ones for the sample).
       }

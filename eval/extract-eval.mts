@@ -11,6 +11,8 @@
 // Writes eval/results/extraction.md (or extraction-<model>.md when GROQ_MODEL is set)
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+// Measure the primary model only: no retry / 20b fallback / cache (see src/lib/llm.ts).
+process.env.LLM_NO_FALLBACK ??= "1";
 import { extractHandout, pdfToText } from "../src/lib/ai/handout.ts";
 import { rowIssues, toDraft, type DraftComponent } from "../src/lib/importHandout.ts";
 

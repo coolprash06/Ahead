@@ -2,6 +2,7 @@
 // Only the handout's own text is sent to the LLM; nothing about the student.
 
 import { extractHandout, pdfToText } from "@/lib/ai/handout";
+import { RouteError, statusStream } from "@/lib/llm";
 
 export const maxDuration = 60;
 
@@ -29,11 +30,14 @@ export async function POST(request: Request) {
     return Response.json({ error: "This PDF has almost no text (it may be a scanned image). Upload the original handout PDF." }, { status: 422 });
   }
 
-  try {
-    const r = await extractHandout(text, today);
-    return Response.json({ extraction: r.data, model: r.model, usedFallback: r.usedFallback, ms: r.ms });
-  } catch (err) {
-    console.error("handout extraction failed:", err instanceof Error ? err.message : err);
-    return Response.json({ error: "The AI extraction failed. Try again, or use the sample handout." }, { status: 502 });
-  }
+  // Streams status lines ("busy, retrying…") then the result; see statusStream in llm.ts.
+  return statusStream(async (status) => {
+    try {
+      const r = await extractHandout(text, today, status);
+      return { extraction: r.data, model: r.model, source: r.source, usedFallback: r.usedFallback, ms: r.ms };
+    } catch (err) {
+      console.error("handout extraction failed:", err instanceof Error ? err.message : err);
+      throw new RouteError("The AI extraction failed. Try again in a minute, or use the sample handout.");
+    }
+  });
 }
