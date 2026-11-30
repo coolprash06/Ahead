@@ -1,0 +1,68 @@
+"use client";
+
+// Browser-only state store. The whole AppState lives in localStorage:
+// progress, grades and history never leave the student's device.
+
+import { useSyncExternalStore } from "react";
+import { localToday } from "./dates";
+import { buildSeed } from "./seed";
+import type { AppState } from "./types";
+
+const KEY = "hah26-state-v1";
+
+let state: AppState | null = null;
+const listeners = new Set<() => void>();
+
+function load(): AppState {
+  const today = localToday();
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as AppState;
+      // Untouched-by-time demo data is re-anchored to the real date, so a demo
+      // seeded last night still tells the same story this morning.
+      if (parsed.version === 1 && !(parsed.isDemo && parsed.createdOn !== today)) return parsed;
+    }
+  } catch {
+    // Corrupt or unavailable storage: fall through to a fresh seed.
+  }
+  return buildSeed(today);
+}
+
+function persist() {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(state));
+  } catch {
+    // Storage full or blocked: keep working in memory.
+  }
+}
+
+function get(): AppState {
+  if (!state) {
+    state = load();
+    persist();
+  }
+  return state;
+}
+
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+/** Replace state with the result of `fn` and notify subscribers. */
+export function update(fn: (s: AppState) => AppState) {
+  state = fn(get());
+  persist();
+  listeners.forEach((l) => l());
+}
+
+/** Throw away everything and re-seed the demo student. */
+export function resetDemo() {
+  update(() => buildSeed(localToday()));
+}
+
+/** Current AppState, or null during server render / before hydration. */
+export function useAppState(): AppState | null {
+  return useSyncExternalStore(subscribe, get, () => null);
+}
