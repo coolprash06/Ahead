@@ -115,12 +115,14 @@ export interface StudentProfile {
   year: number;
 }
 
+/** A past paper the student uploaded in the app (exam predictor). Question text stays in the browser. */
 export interface PastPaper {
   id: string;
   courseId: string;
-  label: string; // "Compre 2023"
-  year: number;
-  questions: { id: string; text: string; marks: number; topicId?: string }[];
+  exam: import("./predict/score").ExamMeta;
+  questions: (import("./predict/score").QuestionRef & { text: string })[];
+  fileName: string;
+  addedOn: ISODate;
 }
 
 export interface AppState {

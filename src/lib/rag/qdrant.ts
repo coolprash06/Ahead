@@ -94,3 +94,26 @@ export async function hybridSearch<P extends { weight?: number }>(name: string, 
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
+
+/** Every point's payload (or the listed payload fields), paging through the collection. */
+export async function scrollAll<P>(name: string, fields?: string[]): Promise<{ id: number; payload: P }[]> {
+  const out: { id: number; payload: P }[] = [];
+  let offset: unknown = null;
+  do {
+    const res: { points: { id: number; payload: P }[]; next_page_offset: unknown } = await qdrant("POST", `/collections/${name}/points/scroll`, {
+      limit: 256,
+      with_payload: fields ?? true,
+      with_vector: false,
+      ...(offset !== null ? { offset } : {}),
+    });
+    out.push(...res.points);
+    offset = res.next_page_offset ?? null;
+  } while (offset !== null);
+  return out;
+}
+
+/** Overwrite some payload keys on the given points (no re-embedding). */
+export async function setPayload(name: string, ids: number[], payload: Record<string, unknown>) {
+  if (!ids.length) return;
+  await qdrant("POST", `/collections/${name}/points/payload?wait=true`, { payload, points: ids });
+}

@@ -61,8 +61,8 @@ export function update(fn: (s: AppState) => AppState) {
   // The twin's usage-learned behaviour follows every change to the task history.
   const prev = get();
   let next = refreshTwin(fn(prev));
-  // The plan follows the twin (tune.ts): any twin change replans.
-  if (next.twin !== prev.twin) next = replan(next);
+  // The plan follows the twin and the exam predictor (tune.ts): a twin change or a new past paper replans.
+  if (next.twin !== prev.twin || next.pastPapers !== prev.pastPapers) next = replan(next);
   state = next;
   persist();
   listeners.forEach((l) => l());

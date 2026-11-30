@@ -1,3 +1,6 @@
+Lecture: 1
+Title: RAG Pipelines and Retrieval Techniques
+---
 Retrieval
 
 Augmenting: Query going to be added with additional info (more comtext)

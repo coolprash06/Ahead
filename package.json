@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "ingest": "tsx --env-file=.env.local scripts/ingest-course.mts"
+    "ingest": "tsx --env-file=.env.local scripts/ingest-course.mts",
+    "titles": "tsx --env-file=.env.local scripts/update-titles.mts",
+    "predict": "tsx --env-file=.env.local scripts/predict.mts"
   },
   "dependencies": {
     "groq-sdk": "^1.6.0",

@@ -5,13 +5,16 @@
 //  - topic weights: revision time per topic scales with the student's level
 //    (beginner / weak 1.5x, advanced / strong 0.7x);
 //  - target grade: aiming for an A adds revision hours;
-//  - chunk size: revision chunks match the student's typical session.
+//  - chunk size: revision chunks match the student's typical session;
+//  - exam predictor: topics likely to come get up to 1.4x the time (unlikely ones down to 0.6x) and are
+//    revised first (predict/index.ts predictionFactor).
 // Only revision nobody has started (no task done, missed or pushed) is rebuilt,
 // so the student's history is never rewritten.
 
 import { breakdown, MAX_CHUNK_HOURS } from "./breakdown";
 import { addDays, formatShort, type ISODate } from "./dates";
 import { personalFactor } from "./personal";
+import { coursePrediction, predictionFactor } from "./predict";
 import { internalBufferDays, topicLevel, twinCourse, type Grade, type Level, type Twin } from "./twin";
 import type { AppState, Assessment, Course, Task } from "./types";
 import { EXAM_KINDS } from "./types";
@@ -26,11 +29,13 @@ export function planDeadline(a: Assessment, twin: Twin | undefined): ISODate {
   return addDays(a.date, -internalBufferDays(twin));
 }
 
-export function topicWeightFn(twin: Twin | undefined, course: Course): ((topicId: string) => number) | undefined {
+export function topicWeightFn(twin: Twin | undefined, course: Course, s?: Pick<AppState, "pastPapers">): ((topicId: string) => number) | undefined {
   if (!twin) return undefined;
   return (id) => {
     const t = course.topics.find((x) => x.id === id);
-    return t ? t.lectures * LEVEL_WEIGHT[topicLevel(twin, course.id, t.name).level] : 1;
+    if (!t) return 1;
+    const pred = s ? predictionFactor(s, course.id, t.name).factor : 1;
+    return t.lectures * LEVEL_WEIGHT[topicLevel(twin, course.id, t.name).level] * pred;
   };
 }
 
@@ -62,7 +67,7 @@ export function retune(s: AppState): AppState {
     if (!course) continue;
     const scaled = { ...a, estHours: Math.round(a.estHours * targetFactor(s.twin, a.courseId) * 10) / 10 };
     const prev = new Map(mine.map((t) => [t.title, t]));
-    const next: Task[] = breakdown(scaled, course, topicWeightFn(s.twin, course), maxChunk).map((t, i) => ({
+    const next: Task[] = breakdown(scaled, course, topicWeightFn(s.twin, course, s), maxChunk).map((t, i) => ({
       ...t,
       id: `${a.id}-t${i}`,
       firstPlannedDate: prev.get(t.title)?.firstPlannedDate ?? null,
@@ -116,6 +121,21 @@ export function twinAdjustments(s: AppState): Adjustment[] {
       tf > 1 ? `+${Math.round((tf - 1) * 100)}% revision hours because you're aiming for ${twinCourse(t, c.id)?.targetGrade}` : "",
     ].filter(Boolean);
     out.push({ title: `${c.short ?? c.title} revision`, text: `${bits.join("; ")}.` });
+  }
+
+  // Exam predictor: likely topics first, weak + likely flagged.
+  for (const c of s.courses) {
+    const p = coursePrediction(s, c.id);
+    if (!p || !upcoming.some((a) => a.courseId === c.id && EXAM_KINDS.includes(a.kind))) continue;
+    const top = p.topics.filter((x) => c.topics.some((ct) => ct.name === x.name)).slice(0, 3);
+    if (!top.length) continue;
+    const weakLikely = top.filter((x) => topicLevel(t, c.id, x.name).level === "beginner").map((x) => x.name);
+    out.push({
+      title: `${c.short ?? c.title}: likely exam topics first`,
+      text:
+        `${top.map((x) => `${x.name} (${Math.round(x.score * 100)}%: ${x.papers} of ${x.ofPapers} papers)`).join(", ")} get up to ${predictionFactor(s, c.id, top[0]!.name).factor}× revision time and come first.` +
+        (weakLikely.length ? ` ${weakLikely.join(" and ")}: likely to come, and you're weak here, so revise first.` : ""),
+    });
   }
 
   const f = personalFactor(s).factor;

@@ -6,6 +6,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIVACY_NOTE } from "@/lib/brand";
+import { PredictorPanel } from "./PredictorPanel";
 import type { ChatAnswer, Citation, Scope } from "@/lib/ai/chat";
 import type { CuratorProposal } from "@/lib/ai/curator";
 import { materialFor, type MaterialMeta, type MaterialTopic } from "@/lib/rag/courses";
@@ -406,6 +407,8 @@ function CourseInner({
           <p className="text-[11px] leading-snug text-zinc-500">{PRIVACY_NOTE}</p>
         </div>
       </div>
+
+      <PredictorPanel s={s} courseId={courseId} />
     </div>
   );
 }
