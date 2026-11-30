@@ -10,6 +10,7 @@ import { resetDemo, update, useAppState } from "@/lib/store";
 const NAV = [
   { href: "/", label: "Today" },
   { href: "/plan", label: "Plan" },
+  { href: "/course/llm", label: "Ask a doubt" },
   { href: "/upload", label: "Add course" },
 ];
 

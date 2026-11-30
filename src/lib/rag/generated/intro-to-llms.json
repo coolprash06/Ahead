@@ -1,0 +1,82 @@
+{
+  "builtAt": "2026-11-30T20:35:40.918Z",
+  "lectures": [
+    {
+      "n": 1,
+      "date": null,
+      "title": "Lecture 1",
+      "chunks": 58,
+      "slides": false
+    }
+  ],
+  "topics": [
+    {
+      "id": "dense-retrieval-foundations",
+      "name": "Dense Retrieval Foundations",
+      "summary": "Introduces dense word embeddings, term-frequency weighting, and vector similarity search, including chunking and vector database indexing structures such as HNSW and inverted files.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [],
+      "chunkCount": 20
+    },
+    {
+      "id": "retrieval-augmented-generation-rag-foundations",
+      "name": "Retrieval-Augmented Generation (RAG) Foundations",
+      "summary": "Describes the basic RAG pipeline: retrieve relevant chunks, augment the user query, and feed the combined context to a generative LLM.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [
+        "dense-retrieval-foundations"
+      ],
+      "chunkCount": 7
+    },
+    {
+      "id": "advanced-rag-architectures",
+      "name": "Advanced RAG Architectures",
+      "summary": "Covers extensions to the basic RAG pipeline such as query rewriting, iterative retrieval, plug-and-play modules, and handling of non-textual data (tables, CSVs).",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [
+        "retrieval-augmented-generation-rag-foundations"
+      ],
+      "chunkCount": 15
+    },
+    {
+      "id": "rag-evaluation-methods",
+      "name": "RAG Evaluation Methods",
+      "summary": "Introduces metrics for assessing retrieval and generation quality, including relevance, faithfulness, precision/recall, and outlines evaluation frameworks.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [
+        "retrieval-augmented-generation-rag-foundations"
+      ],
+      "chunkCount": 5
+    },
+    {
+      "id": "legal-ethical-and-robustness-considerations",
+      "name": "Legal, Ethical, and Robustness Considerations",
+      "summary": "Discusses data copyright, counterfactual robustness, bias, and best practices for responsible deployment of RAG systems.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [],
+      "chunkCount": 4
+    },
+    {
+      "id": "agent-based-automation-for-rag",
+      "name": "Agent-Based Automation for RAG",
+      "summary": "Introduces autonomous agents that orchestrate multiple retrieval and generation steps, enabling complex workflows and self-directed information seeking.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [
+        "advanced-rag-architectures"
+      ],
+      "chunkCount": 2
+    }
+  ]
+}

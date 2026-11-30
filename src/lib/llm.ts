@@ -94,18 +94,24 @@ export async function extractJson<T>(opts: {
   system: string;
   user: string;
   onStatus?: StatusFn;
+  /** Override the primary model (e.g. gpt-oss-20b for small jobs); the other model becomes the fallback. */
+  model?: string;
+  temperature?: number;
+  /** gpt-oss reasoning effort; "low" saves tokens (and free-tier TPM) on simple jobs. */
+  reasoningEffort?: "low" | "medium" | "high";
 }): Promise<ExtractResult<T>> {
   const jsonSchema = strictify(z.toJSONSchema(opts.schema)) as JsonSchema;
   const status = opts.onStatus ?? (() => {});
   const key = createHash("sha256").update(`${opts.schemaName}\n${opts.system}\n${opts.user}`).digest("hex");
-  const primary = PRIMARY();
-  const fallback = FALLBACK();
+  const primary = opts.model ?? PRIMARY();
+  const fallback = primary === FALLBACK() ? PRIMARY() : FALLBACK();
   const strict = process.env.LLM_NO_FALLBACK === "1";
 
   const call = async (model: string) => {
     const res = await groq().chat.completions.create({
       model,
-      temperature: 0,
+      temperature: opts.temperature ?? 0,
+      ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
       messages: [
         { role: "system", content: opts.system },
         { role: "user", content: opts.user },
@@ -144,7 +150,7 @@ export async function extractJson<T>(opts: {
   // 3: smaller model (separate rate-limit bucket on Groq).
   if (fallback && fallback !== primary) {
     try {
-      status(`Still busy. Switching to the faster backup model (${short(fallback)})…`);
+      status(`Still busy. Switching to the backup model (${short(fallback)})…`);
       return { data: await call(fallback), model: fallback, usedFallback: true, source: "fallback" };
     } catch (err) {
       lastErr = err;

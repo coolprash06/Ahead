@@ -1,0 +1,192 @@
+// Doubt chat: hybrid retrieval over the course material + an answer adapted
+// to the student's twin slice (server side).
+//
+// One gpt-oss-120b call per message does four jobs, to stay inside Groq's
+// free-tier token budget: judge the student's reply to the last check
+// question, pick the topic, answer at the right level (switching approach if
+// the last one didn't land), and ask one new check question.
+
+import { z } from "zod";
+import { extractJson, type StatusFn } from "../llm";
+import { materialFor, prerequisitesOf } from "../rag/courses";
+import { hybridSearch } from "../rag/qdrant";
+import { LEVELS, STYLES, type DoubtSlice, type ExplanationStyle, type Level } from "../twin";
+
+export interface ChatTurn {
+  role: "student" | "tutor";
+  text: string;
+}
+
+export interface ChatRequest {
+  courseId: string;
+  courseTitle: string;
+  /** Recent turns, oldest first; the last one is the student's new message. */
+  turns: ChatTurn[];
+  /** The last real question (not a reply/"still confused"), for retrieval on follow-ups. */
+  anchorQuestion: string | null;
+  /** Check question the tutor asked last, if the student is replying to it. */
+  pendingCheck: string | null;
+  /** Approaches already used on this topic in this session. */
+  tried: ExplanationStyle[];
+  slice: DoubtSlice | null;
+}
+
+interface ChunkPayload {
+  id: string;
+  lecture: number;
+  lectureTitle: string;
+  kind: "transcript" | "slides";
+  section: string | null;
+  page: number | null;
+  text: string;
+  cite: string;
+  topics: string[];
+}
+
+export interface Citation {
+  n: number;
+  label: string;
+  section: string | null;
+  passage: string;
+}
+
+const Answer = z.object({
+  reply_to_check: z.enum(["understood", "partly", "not_yet", "not_a_reply"]),
+  confused: z.boolean().describe("student says they are still confused / didn't get it"),
+  topic: z.string().describe("one topic name from the list, or 'Other'"),
+  level: z.enum(LEVELS),
+  approach: z.enum(STYLES),
+  prerequisite: z.string().nullable().describe("weak prerequisite explained first, else null"),
+  answer: z.string().describe("markdown; cite excerpts inline as [1], [2]"),
+  check_question: z.string().nullable(),
+  citations: z.array(z.object({ n: z.number().int(), quote: z.string().describe("<=25 words copied exactly from excerpt n") })),
+});
+export type AnswerData = z.infer<typeof Answer>;
+
+const FOLLOW_UP = /confus|don'?t (get|understand)|not (clear|sure)|still|again|another way|lost|huh|\?\?|what do you mean/i;
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const sameTopic = (a: string, b: string) => {
+  const x = norm(a);
+  const y = norm(b);
+  return x === y || (x.length > 5 && y.length > 5 && (x.includes(y) || y.includes(x)));
+};
+
+const LEVEL_RULE: Record<Level, string> = {
+  beginner: "intuition and an everyday analogy first, no jargon, define every technical term in plain words",
+  intermediate: "standard explanation plus one concrete example",
+  advanced: "precise and formal, use notation/maths where it helps",
+};
+
+function profileLines(s: DoubtSlice | null, topics: string[], tried: ExplanationStyle[]): string[] {
+  if (!s) return ["No student profile: use intermediate level."];
+  const lv = topics.filter((t) => s.levels[t]).map((t) => `${t}: ${s.levels[t]}`);
+  const lines = [
+    `Level per topic: ${lv.join("; ") || "intermediate"}.`,
+    `Prefers: ${s.styles.join(", ")}; length ${s.depth === "short" ? "short (<=150 words)" : "detailed (<=300 words)"}; math comfort ${s.mathComfort}/5${s.prefersCode ? "; likes small code snippets" : ""}; language ${s.language}.`,
+  ];
+  if (s.worked.length) lines.push(`Approaches that worked for them before: ${s.worked.join(", ")}.`);
+  if (s.failed.length) lines.push(`Approaches that failed for them before: ${s.failed.join(", ")} (avoid).`);
+  if (s.strong.length) lines.push(`Comfortable with: ${s.strong.slice(0, 4).join("; ")} (good anchors).`);
+  if (tried.length) lines.push(`Already tried on this topic this session: ${tried.join(", ")}.`);
+  return lines;
+}
+
+/**
+ * Approach for a re-explanation, chosen in code (not by the model) so a
+ * switch is guaranteed: the student's preferred styles first, then a fixed
+ * ladder; skip what was already tried this session or failed for them before.
+ */
+export function nextApproach(req: Pick<ChatRequest, "tried" | "slice">): ExplanationStyle {
+  const s = req.slice;
+  const ladder: ExplanationStyle[] = [
+    ...(s?.worked ?? []),
+    ...(s?.styles ?? []),
+    "example",
+    "step-by-step",
+    "analogy",
+    ...(s?.prefersCode ? (["code"] as const) : []),
+    ...((s?.mathComfort ?? 3) >= 3 ? (["formal"] as const) : []),
+    "visual",
+  ];
+  const avoid = new Set([...req.tried, ...(s?.failed ?? [])]);
+  return ladder.find((a) => !avoid.has(a)) ?? ladder.find((a) => a !== req.tried.at(-1)) ?? "example";
+}
+
+export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
+  const m = materialFor(req.courseId);
+  if (!m) throw new Error("No course material for this course.");
+  const last = req.turns.at(-1)!.text;
+  const followUp = !!req.pendingCheck || FOLLOW_UP.test(last) || last.split(/\s+/).length < 4;
+  const query = followUp && req.anchorQuestion ? `${req.anchorQuestion} ${last}` : last;
+
+  const hits = await hybridSearch<ChunkPayload>(m.collection, query.slice(0, 500), 5);
+  const chunks = hits.map((h) => h.payload);
+
+  // Topics the excerpts are about, most frequent first.
+  const freq = new Map<string, number>();
+  for (const c of chunks) for (const t of c.topics) freq.set(t, (freq.get(t) ?? 0) + 1);
+  const hitTopics = [...freq.entries()].sort((a, b) => b[1] - a[1]).map(([t]) => t).slice(0, 3);
+  const weakPrereqs = prerequisitesOf(m.meta, hitTopics.slice(0, 1)).filter((p) => req.slice?.weak.some((w) => sameTopic(w, p)));
+
+  const allTopics = m.meta.topics.map((t) => t.name);
+  const excerpts = chunks.map((c, i) => `[${i + 1}] ${c.cite}${c.section ? ` - ${c.section}` : ""}\n${c.text}`).join("\n\n");
+  const history = req.turns
+    .slice(0, -1)
+    .slice(-4)
+    .map((t) => `${t.role === "student" ? "Student" : "Tutor"}: ${t.text.slice(0, t.role === "tutor" ? 350 : 300)}`)
+    .join("\n");
+
+  const system = [
+    `You are Ahead's tutor for the university course "${req.courseTitle}". Answer from the numbered lecture excerpts (speech-to-text, may contain typos: fix them silently). Cite them inline as [n]. If they don't cover the question, say so in one line, then answer briefly and mark that part "(general knowledge, not from the lectures)".`,
+    `Adapt to the student. Levels: beginner = ${LEVEL_RULE.beginner}; intermediate = ${LEVEL_RULE.intermediate}; advanced = ${LEVEL_RULE.advanced}.`,
+    ...profileLines(req.slice, hitTopics, req.tried),
+    weakPrereqs.length
+      ? `This topic builds on ${weakPrereqs.join(", ")}, which the student finds weak: open with a 2-3 sentence refresher of it (set prerequisite).`
+      : "",
+    req.pendingCheck
+      ? "FIRST judge the student's reply to your check question: reply_to_check = understood (correct), partly (on the right track, something missing or wrong) or not_yet (wrong, or 'I don't know'). Use not_a_reply only if they clearly ignore it and ask something new."
+      : "reply_to_check = not_a_reply.",
+    `If reply_to_check is partly/not_yet or the student is confused: re-explain using approach "${nextApproach(req)}" (set approach to it), one level simpler than before, and begin with "Let me try another way:". If understood: confirm in one line and add one small next step.`,
+    `End with exactly ONE short NEW check question in check_question (not inside answer; never repeat an earlier one). topic must be one of: ${allTopics.join("; ")}; or "Other". approach = the main approach you used.`,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  const msg = req.pendingCheck ? `Your check question: "${req.pendingCheck}"\nStudent's reply: ${last.slice(0, 800)}` : `Student: ${last.slice(0, 800)}`;
+  const user = `Excerpts:\n${excerpts}\n\n${history ? `Conversation so far:\n${history}\n\n` : ""}${msg}`;
+
+  const res = await extractJson({ schema: Answer, schemaName: "tutor_answer", system, user, onStatus, reasoningEffort: "low", temperature: 0.3 });
+  // The model sometimes double-escapes newlines inside the JSON string.
+  const a = { ...res.data, answer: res.data.answer.replace(/\\n/g, "\n") };
+
+  // Citations: keep only excerpts that exist; show the quoted passage when it
+  // really is in the excerpt, else the excerpt's opening words.
+  const used = new Set<number>();
+  for (const x of a.answer.matchAll(/\[(\d)\]/g)) used.add(Number(x[1]));
+  for (const c of a.citations) used.add(c.n);
+  const citations: Citation[] = [...used]
+    .filter((n) => n >= 1 && n <= chunks.length)
+    .sort((x, y) => x - y)
+    .map((n) => {
+      const c = chunks[n - 1]!;
+      const q = a.citations.find((x) => x.n === n)?.quote?.trim();
+      const ok = q && q.split(/\s+/).length >= 3 && norm(c.text).includes(norm(q));
+      return { n, label: c.cite, section: c.section, passage: ok ? q! : c.text.split(/\s+/).slice(0, 40).join(" ") + "…" };
+    });
+
+  return {
+    answer: a.answer,
+    checkQuestion: a.check_question?.trim() || null,
+    topic: a.topic === "Other" ? null : (allTopics.find((t) => sameTopic(t, a.topic)) ?? null),
+    level: a.level,
+    approach: a.approach,
+    prerequisite: a.prerequisite,
+    verdict: req.pendingCheck && a.reply_to_check !== "not_a_reply" ? a.reply_to_check : null,
+    confused: a.confused,
+    followUp,
+    citations,
+    model: res.model,
+    source: res.source,
+  };
+}
+export type ChatAnswer = Awaited<ReturnType<typeof answerDoubt>>;

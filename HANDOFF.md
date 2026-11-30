@@ -14,6 +14,37 @@ Done: planner, Today/Plan, risk engine, crunch forecast, AI task steps, handout 
 **Groq fallback chain**, **AI Twin core (step 0)**. All pass `tsc`, `eslint`, `npm run build`. No git run by Claude.
 Next: the twin pivot build order below, starting with **(1) RAG course chatbot + Twin Curator agent**.
 
+## Step 1 DONE (~02:00): RAG doubt chat + adaptive explanations + Twin Curator
+All pass `tsc`, `eslint`, `npm run build`; browser e2e (playwright-core in Claude's scratchpad, not the repo) passed:
+ask → check → "Not yet" → re-explained simpler + other approach → "Got it" → End session → Curator cards → Accept → twin source "chat".
+- **Ingest:** `npm run ingest` (or `npm run ingest -- llm`, `--no-topics` to keep the topic map). `src/lib/rag/material.ts` parses
+  `transcripts/lecture-NN.txt` (header `Lecture/Date/Title/---`; missing header → number from filename, title "Lecture N") and
+  `slides/lecture-NN*.pdf` (per page, cited "Lecture N slides, p. X"). ~150-word chunks, 1-sentence overlap, short no-full-stop lines = section headings.
+  Files with "sample" in the name are skipped. Topics: one 120b outline call per lecture + one merge call → canonical topics + prerequisite
+  edges (lite knowledge graph) → `src/lib/rag/generated/intro-to-llms.json` (no transcript text; committed; imported by client + server).
+  Qdrant collection `ahead-intro-to-llms`: dense `all-minilm-l6-v2` + sparse `qdrant/bm25` via Cloud Inference, RRF hybrid (`src/lib/rag/qdrant.ts`, plain REST).
+- **Current material:** lecture-01 only (no header yet → "Lecture 1"), 58 chunks, 6 topics (Dense Retrieval Foundations → RAG Foundations →
+  Advanced RAG / RAG Evaluation → Agent-Based Automation; Legal/Ethical). **Seed topics NOT changed** (user: wait for all material, show full list first).
+- **Chat** `/api/chat` → `src/lib/ai/chat.ts`: one 120b call (reasoning low) judges the reply to the last check question, picks the topic,
+  answers at the twin's level for that topic, refreshes a weak prerequisite first, ends with ONE new check question; citations verified
+  against the excerpt text (else the excerpt's opening words). Re-explanation approach is chosen **in code** (`nextApproach`) so it always switches.
+  Retrieval on follow-ups ("still confused", check replies) uses the anchor question + the reply.
+- **Twin additions** (`twin.ts`): `topics[courseId:topic] = {level, checks}`, `approaches {worked, failed}`, `pending` proposals, source `"chat"`.
+  `topicLevel()` = student/accepted level > weak topic > asked ≥3× > ≥2 failed checks > strong topic > ≥3 passed checks > grades
+  (grades alone give only beginner/intermediate, never advanced) > intermediate. `recordCheck()`, `doubtSlice()`, `curatorContext()`,
+  `proposalBlocked()`, `applyProposal()` (lists only added to; never removes student entries), `normalizeTwin()` (old saved twins).
+- **Twin Curator** `/api/curate` → `src/lib/ai/curator.ts`, gpt-oss-20b (120b fallback). Runs on "End session", on leaving the page, or after
+  10 idle min (≥2 student turns). Tutor turns are sent as summaries (topic/level/approach/check), student turns verbatim. Proposals dropped
+  unless the evidence quote is really in the student's messages, topic is a real course topic, confidence ≥0.5, and not blocked by a student-set field.
+- **UI** `/course/llm` (nav "Ask a doubt"): chat, verdict badges, "trying another way: X → Y", citations expand to the passage,
+  topic map with level + why (hover) + "builds on" (red if prerequisite is weak), "Ahead learned something about you" cards, privacy note (`brand.ts PRIVACY_NOTE`).
+- `extractJson` gained `model`, `temperature`, `reasoningEffort` options. `store.getState()` added.
+- **Next 16 gotchas hit:** dynamic route needs `generateStaticParams` (cacheComponents is on; `dynamicParams` is not allowed);
+  Chrome's `scrollIntoView` now returns a Promise → never return it from `useEffect` (crashed React).
+- Not done (stretch): raising risk on topics with weak prerequisites. Demo twin's LLM weak topic "Attention and the transformer" matches no
+  real topic yet, so the prerequisite refresher won't trigger in the demo until seed topics are aligned.
+- `.gitignore`: real transcripts + slides PDFs ignored; `transcripts/sample-lecture.txt` committed. `.env.example` has empty `QDRANT_URL`/`QDRANT_API_KEY`.
+
 ## The pivot: "AI Twin" (approved by the user)
 Ahead builds a model of each student (the twin) and every feature uses the slice it needs.
 **Dropped:** OULAD training, the separate what-if coach.
@@ -94,7 +125,7 @@ anything about retention until they are. The old "only public course documents g
 ## Open items / caveats
 - **Course material:** `data/courses/intro-to-llms/` has only `transcripts/lecture-01.txt` so far. Need slides/notes PDFs,
   YouTube links (for timestamp citations), and **the path to the user's existing YouTube transcript code** (ask).
-- **Twin Curator agent:** undefined; ask the user before building.
+- **Twin Curator agent:** defined by the user and built (see Step 1 DONE).
 - **Real Intro to LLMs code + evaluation scheme:** ask; replace the placeholders.
 - `/data/handouts/*.pdf` is in `.gitignore`, but whether those PDFs were **already tracked** wasn't checked (needs git; user to run `git ls-files data/handouts`).
 - The step-1 plan wording estimated ~4h45 of work against ~4h30 left; expect to cut per the cut order.

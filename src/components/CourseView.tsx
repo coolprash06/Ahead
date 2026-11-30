@@ -1,0 +1,482 @@
+"use client";
+
+// Course page: doubt chat over the lecture material (RAG), the topic map with
+// the student's level per topic, and the Twin Curator's proposals.
+
+import Link from "next/link";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { PRIVACY_NOTE } from "@/lib/brand";
+import type { ChatAnswer, Citation } from "@/lib/ai/chat";
+import type { CuratorProposal } from "@/lib/ai/curator";
+import { materialFor, type MaterialTopic } from "@/lib/rag/courses";
+import { postWithStatus } from "@/lib/statusStream";
+import { getState, update, useAppState } from "@/lib/store";
+import {
+  applyProposal,
+  curatorContext,
+  doubtSlice,
+  logDoubt,
+  proposalBlocked,
+  recordCheck,
+  rejectProposal,
+  topicLevel,
+  weakTopics,
+  type CheckVerdict,
+  type ExplanationStyle,
+  type Level,
+  type Twin,
+  type TwinProposal,
+} from "@/lib/twin";
+import type { AppState } from "@/lib/types";
+import { Markdown } from "./Markdown";
+import { Badge, Card, CourseChip, Loading } from "./ui";
+
+interface Msg {
+  role: "student" | "tutor";
+  text: string;
+  // tutor
+  check?: string | null;
+  citations?: Citation[];
+  topic?: string | null;
+  approach?: ExplanationStyle;
+  level?: Level;
+  prerequisite?: string | null;
+  note?: string;
+  /** Approach that didn't land, when this answer re-explains another way. */
+  switchedFrom?: ExplanationStyle;
+  // student
+  verdict?: CheckVerdict | null;
+}
+
+const IDLE_MS = 10 * 60 * 1000;
+const MIN_STUDENT_TURNS = 2;
+
+const LEVEL_TONE: Record<Level, "red" | "amber" | "green"> = { beginner: "red", intermediate: "amber", advanced: "green" };
+const VERDICT_LABEL: Record<CheckVerdict, { text: string; tone: "green" | "amber" | "red" }> = {
+  understood: { text: "Got it ✓", tone: "green" },
+  partly: { text: "Partly", tone: "amber" },
+  not_yet: { text: "Not yet", tone: "red" },
+};
+const STYLE_LABEL: Record<ExplanationStyle, string> = {
+  analogy: "analogies",
+  example: "worked examples",
+  "step-by-step": "step-by-step walkthroughs",
+  visual: "visual descriptions",
+  formal: "formal definitions",
+  code: "code snippets",
+};
+
+export function CourseView({ courseId }: { courseId: string }) {
+  const s = useAppState();
+  const m = materialFor(courseId);
+  if (!s) return <Loading />;
+  const course = s.courses.find((c) => c.id === courseId);
+  if (!course || !m) {
+    return (
+      <Card>
+        <p className="text-sm text-zinc-600">No lecture material for this course yet. </p>
+        <Link href="/" className="text-sm text-indigo-600 underline">Back to Today</Link>
+      </Card>
+    );
+  }
+  return <CourseInner s={s} courseId={courseId} courseTitle={course.title} chip={<CourseChip course={course} />} topics={m.meta.topics} lectures={m.meta.lectures} />;
+}
+
+function CourseInner({
+  s,
+  courseId,
+  courseTitle,
+  chip,
+  topics,
+  lectures,
+}: {
+  s: AppState;
+  courseId: string;
+  courseTitle: string;
+  chip: React.ReactNode;
+  topics: MaterialTopic[];
+  lectures: { n: number; date: string | null; title: string; slides: boolean }[];
+}) {
+  const twin = s.twin!;
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [curating, setCurating] = useState<string | null>(null);
+  const [curatorNote, setCuratorNote] = useState<string | null>(null);
+  const [openCite, setOpenCite] = useState<string | null>(null);
+  // Session state for adaptive explanations.
+  const sess = useRef({ anchor: null as string | null, check: null as string | null, topic: null as string | null, approach: null as ExplanationStyle | null, tried: [] as ExplanationStyle[] });
+  // Curator bookkeeping: run once per session (End session, leaving, or idle).
+  const curatedAt = useRef(0);
+  const msgsRef = useRef(msgs);
+  useEffect(() => {
+    msgsRef.current = msgs;
+  }, [msgs]);
+  const bottom = useRef<HTMLDivElement>(null);
+
+  const topicNames = topics.map((t) => t.name);
+  const pending = twin.pending.filter((p) => p.courseId === courseId);
+
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [msgs.length, busy]);
+
+  const runCurator = useCallback(
+    async (why: "button" | "leave" | "idle") => {
+      const all = msgsRef.current;
+      const studentTurns = all.filter((x) => x.role === "student").length;
+      if (studentTurns < MIN_STUDENT_TURNS || all.length <= curatedAt.current) {
+        if (why === "button") setCuratorNote(`Ask at least ${MIN_STUDENT_TURNS} questions or replies first, then end the session.`);
+        return;
+      }
+      const sessionMsgs = all.slice(curatedAt.current);
+      curatedAt.current = all.length;
+      const discussed = [...new Set(sessionMsgs.map((x) => x.topic).filter((x): x is string => !!x))];
+      const t0 = getState().twin ?? twin;
+      const ctx = curatorContext(t0, courseId, discussed.length ? discussed : topicNames.slice(0, 4));
+      if (why === "button") setCurating("Reviewing this session…");
+      try {
+        const res = await postWithStatus<{ proposals: CuratorProposal[]; dropped: number }>(
+          "/api/curate",
+          {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              courseId,
+              courseTitle,
+              turns: sessionMsgs.map((x) => ({ role: x.role, text: x.text.slice(0, 1500), topic: x.topic ?? null, approach: x.approach ?? null, level: x.level ?? null, check: x.check ?? null, verdict: x.verdict ?? null })),
+              twin: ctx.twin,
+              locked: ctx.locked,
+              topics: topicNames,
+            }),
+          },
+          (msg) => why === "button" && setCurating(msg),
+        );
+        let added = 0;
+        update((st) => {
+          if (!st.twin) return st;
+          const fresh = res.proposals
+            .map((p): TwinProposal => ({ ...p, courseId, id: crypto.randomUUID(), at: new Date().toISOString() }))
+            .filter((p) => !proposalBlocked(st.twin!, p))
+            .filter((p) => !st.twin!.pending.some((q) => q.field === p.field && q.topic === p.topic && q.value === p.value));
+          added = fresh.length;
+          return { ...st, twin: { ...st.twin, pending: [...st.twin.pending, ...fresh] } };
+        });
+        setCuratorNote(added ? null : "Session reviewed: nothing new to learn about you this time.");
+      } catch (e) {
+        curatedAt.current = 0; // allow a retry
+        if (why === "button") setCuratorNote(e instanceof Error ? e.message : "Couldn't review the session.");
+      } finally {
+        setCurating(null);
+      }
+    },
+    [courseId, courseTitle, topicNames, twin],
+  );
+
+  // Auto-run on leaving the page and after 10 idle minutes.
+  const runRef = useRef(runCurator);
+  useEffect(() => {
+    runRef.current = runCurator;
+  }, [runCurator]);
+  useEffect(() => () => void runRef.current("leave"), []);
+  useEffect(() => {
+    if (!msgs.length) return;
+    const id = setTimeout(() => void runRef.current("idle"), IDLE_MS);
+    return () => clearTimeout(id);
+  }, [msgs.length]);
+
+  async function send(text: string) {
+    const q = text.trim();
+    if (!q || busy) return;
+    setError(null);
+    setInput("");
+    const studentMsg: Msg = { role: "student", text: q };
+    const history = [...msgs, studentMsg];
+    setMsgs(history);
+    setBusy("Searching the lectures…");
+    const cur = sess.current;
+    try {
+      const st = getState();
+      const res = await postWithStatus<ChatAnswer>(
+        "/api/chat",
+        {
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            courseId,
+            courseTitle,
+            turns: history.slice(-6).map((x) => ({ role: x.role, text: (x.role === "tutor" && x.check ? `${x.text}\nCheck: ${x.check}` : x.text).slice(0, 3500) })),
+            anchorQuestion: cur.anchor,
+            pendingCheck: cur.check,
+            tried: cur.tried.slice(-5),
+            slice: doubtSlice(st, courseId, topicNames),
+          }),
+        },
+        setBusy,
+      );
+
+      // Outcome of the previous explanation -> twin (usage).
+      const verdict: CheckVerdict | null = res.verdict ?? (res.confused ? "not_yet" : null);
+      const isNewQuestion = !verdict && !res.followUp;
+      const topic = res.topic ?? cur.topic;
+      update((x) => {
+        if (!x.twin) return x;
+        let t = x.twin;
+        if (verdict && cur.topic) t = recordCheck(t, courseId, cur.topic, verdict, cur.approach);
+        if (isNewQuestion) t = logDoubt(t, { courseId, topic: res.topic ?? "General", question: q.slice(0, 300) });
+        return { ...x, twin: t };
+      });
+
+      if (isNewQuestion) sess.current = { anchor: q, check: null, topic: null, approach: null, tried: [] };
+      sess.current.check = res.checkQuestion;
+      sess.current.topic = topic;
+      sess.current.approach = res.approach;
+      sess.current.tried = [...sess.current.tried, res.approach];
+
+      const switchedFrom = verdict && verdict !== "understood" && cur.approach && cur.approach !== res.approach ? cur.approach : undefined;
+      const note =
+        res.source === "fallback" ? "Answered by the backup model (main one busy)." : res.source === "cache" ? "AI busy: showing the last saved answer to this exact question." : undefined;
+      setMsgs((prev) => [
+        ...prev.slice(0, -1),
+        { ...studentMsg, verdict },
+        { role: "tutor", text: res.answer, check: res.checkQuestion, citations: res.citations, topic, approach: res.approach, level: res.level, prerequisite: res.prerequisite, note, switchedFrom },
+      ]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  const lastMsg = msgs.at(-1);
+  const awaitingCheck = lastMsg?.role === "tutor" && !!lastMsg.check;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-3">
+        {chip}
+        <h1 className="text-2xl font-semibold tracking-tight">{courseTitle}: ask a doubt</h1>
+        <span className="text-xs text-zinc-500">
+          {lectures.length} lecture{lectures.length === 1 ? "" : "s"} searchable
+        </span>
+      </div>
+
+      {pending.length > 0 && <Proposals pending={pending} twin={twin} />}
+
+      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        <Card className="flex min-h-[60vh] flex-col p-0">
+          <div className="flex-1 space-y-4 overflow-y-auto p-5">
+            {msgs.length === 0 && (
+              <div className="space-y-3 text-sm text-zinc-600">
+                <p>Ask anything about the lectures. Answers come from the lecture transcripts with citations, pitched at your level for each topic, and end with one quick check question.</p>
+                <div className="flex flex-wrap gap-2">
+                  {["How is RAG different from just asking the LLM?", "What's the difference between term-based and embedding-based retrieval?", "What is HNSW?"].map((x) => (
+                    <button key={x} onClick={() => send(x)} className="rounded-full border border-zinc-300 px-3 py-1 text-xs hover:bg-zinc-100">
+                      {x}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {msgs.map((msg, i) =>
+              msg.role === "student" ? (
+                <div key={i} className="flex flex-col items-end gap-1">
+                  <div className="max-w-[85%] rounded-2xl rounded-br-sm bg-zinc-900 px-4 py-2 text-sm text-white">{msg.text}</div>
+                  {msg.verdict && (
+                    <Badge tone={VERDICT_LABEL[msg.verdict].tone} title="How Ahead judged your answer to the check question">
+                      {VERDICT_LABEL[msg.verdict].text}
+                    </Badge>
+                  )}
+                </div>
+              ) : (
+                <div key={i} className="max-w-[92%] space-y-2 text-sm text-zinc-800">
+                  {msg.switchedFrom && (
+                    <p className="text-xs font-medium text-indigo-700">
+                      That didn&apos;t land, so trying another way: {msg.switchedFrom} → {msg.approach}
+                    </p>
+                  )}
+                  <div className="flex flex-wrap gap-1.5 text-[11px] text-zinc-500">
+                    {msg.topic && <span className="rounded bg-zinc-100 px-1.5 py-0.5">{msg.topic}</span>}
+                    {msg.level && <span className="rounded bg-zinc-100 px-1.5 py-0.5">pitched at {msg.level}</span>}
+                    {msg.approach && <span className="rounded bg-zinc-100 px-1.5 py-0.5">via {msg.approach}</span>}
+                    {msg.prerequisite && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">refreshed prerequisite: {msg.prerequisite}</span>}
+                  </div>
+                  <Markdown text={msg.text} onCite={(n) => setOpenCite(`${i}-${n}`)} />
+                  {msg.check && (
+                    <div className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-indigo-900">
+                      <span className="mr-1 text-xs font-semibold uppercase tracking-wide">Quick check</span> {msg.check}
+                    </div>
+                  )}
+                  {!!msg.citations?.length && (
+                    <div className="space-y-1">
+                      {msg.citations.map((c) => {
+                        const key = `${i}-${c.n}`;
+                        const open = openCite === key;
+                        return (
+                          <div key={key} className="text-xs">
+                            <button onClick={() => setOpenCite(open ? null : key)} className="text-left text-zinc-600 hover:text-zinc-900">
+                              <span className="font-semibold text-indigo-700">[{c.n}]</span> {c.label}
+                              {c.section ? ` · ${c.section}` : ""} {open ? "▾" : "▸"}
+                            </button>
+                            {open && <blockquote className="mt-1 border-l-2 border-indigo-200 pl-2 italic text-zinc-600">“{c.passage}”</blockquote>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {msg.note && <p className="text-xs text-amber-700">{msg.note}</p>}
+                </div>
+              ),
+            )}
+            {busy && <p className="animate-pulse text-sm text-zinc-500">{busy}</p>}
+            {error && <p className="text-sm text-red-600">{error}</p>}
+            <div ref={bottom} />
+          </div>
+
+          <div className="space-y-2 border-t border-zinc-200 p-3">
+            {awaitingCheck && !busy && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                <span className="self-center text-zinc-500">Answer the check question below, or:</span>
+                <button onClick={() => send("I'm still confused, can you explain it another way?")} className="rounded-full border border-zinc-300 px-3 py-1 hover:bg-zinc-100">
+                  Still confused
+                </button>
+              </div>
+            )}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void send(input);
+              }}
+              className="flex gap-2"
+            >
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={awaitingCheck ? "Your answer to the check question…" : "Ask about the lectures…"}
+                className="flex-1 rounded-lg border border-zinc-300 px-3 py-2 text-sm outline-none focus:border-zinc-500"
+                maxLength={800}
+              />
+              <button disabled={!!busy || !input.trim()} className="rounded-lg bg-zinc-900 px-4 py-2 text-sm text-white disabled:opacity-40">
+                Send
+              </button>
+            </form>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500">
+              <span>{curating ?? curatorNote ?? "When you're done, end the session so Ahead can learn how you learn."}</span>
+              <button onClick={() => void runCurator("button")} disabled={!!curating || !!busy} className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-100 disabled:opacity-40">
+                End session
+              </button>
+            </div>
+          </div>
+        </Card>
+
+        <div className="space-y-4">
+          <TopicMap topics={topics} twin={twin} courseId={courseId} />
+          <Card className="p-4">
+            <h2 className="mb-1 text-sm font-medium">Lectures</h2>
+            <ul className="space-y-0.5 text-xs text-zinc-600">
+              {lectures.map((l) => (
+                <li key={l.n}>
+                  Lecture {l.n}
+                  {l.title !== `Lecture ${l.n}` ? `: ${l.title}` : ""}
+                  {l.date ? ` · ${l.date}` : ""}
+                  {l.slides ? " · slides" : ""}
+                </li>
+              ))}
+            </ul>
+          </Card>
+          <p className="text-[11px] leading-snug text-zinc-500">{PRIVACY_NOTE}</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TopicMap({ topics, twin, courseId }: { topics: MaterialTopic[]; twin: Twin; courseId: string }) {
+  const weak = weakTopics(twin, courseId);
+  const byId = new Map(topics.map((t) => [t.id, t]));
+  if (!topics.length) return null;
+  return (
+    <Card className="p-4">
+      <h2 className="mb-2 text-sm font-medium">Topic map · your level</h2>
+      <ul className="space-y-2">
+        {topics.map((t) => {
+          const lv = topicLevel(twin, courseId, t.name);
+          const weakPre = t.prerequisites.map((p) => byId.get(p)?.name).filter((n): n is string => !!n && weak.some((w) => w.toLowerCase() === n.toLowerCase()));
+          return (
+            <li key={t.id} className="text-xs" title={t.summary}>
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-zinc-800">{t.name}</span>
+                <span title={lv.why}>
+                  <Badge tone={LEVEL_TONE[lv.level]}>{lv.level}</Badge>
+                </span>
+              </div>
+              {t.prerequisites.length > 0 && (
+                <div className="text-[11px] text-zinc-500">
+                  builds on: {t.prerequisites.map((p) => byId.get(p)?.name ?? p).join(", ")}
+                  {weakPre.length > 0 && <span className="text-red-600"> (weak for you)</span>}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mt-2 text-[11px] text-zinc-400">Hover a level to see why. Topics and links were extracted from the lectures.</p>
+    </Card>
+  );
+}
+
+function describe(p: TwinProposal): string {
+  switch (p.field) {
+    case "topic_level":
+      return `You're at ${p.value} level on ${p.topic}.`;
+    case "weak_topic":
+      return `${p.topic} is a weak spot for you.`;
+    case "strong_topic":
+      return `You've got a good handle on ${p.topic}.`;
+    case "recurring_confusion":
+      return `${p.topic} keeps tripping you up.`;
+    case "approach_worked":
+      return `${STYLE_LABEL[p.value as ExplanationStyle] ?? p.value} work well for you.`;
+    case "approach_failed":
+      return `${STYLE_LABEL[p.value as ExplanationStyle] ?? p.value} don't land for you.`;
+    case "doubt_phrasing":
+      return `Your questions tend to be ${p.value}.`;
+  }
+}
+
+function Proposals({ pending, twin }: { pending: TwinProposal[]; twin: Twin }) {
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-medium text-zinc-700">Ahead learned something about you</h2>
+      <div className="grid gap-3 md:grid-cols-2">
+        {pending.map((p) => {
+          const blocked = proposalBlocked(twin, p);
+          return (
+            <Card key={p.id} className="space-y-2 border-indigo-200 p-4">
+              <p className="text-sm font-medium text-zinc-900">{describe(p)}</p>
+              <blockquote className="border-l-2 border-indigo-200 pl-2 text-xs italic text-zinc-600">You said: “{p.evidence}”</blockquote>
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] text-zinc-500">confidence {Math.round(p.confidence * 100)}% · from your last chat</span>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => update((x) => (x.twin ? { ...x, twin: rejectProposal(x.twin, p.id) } : x))}
+                    className="rounded border border-zinc-300 px-2 py-1 text-xs hover:bg-zinc-100"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    disabled={!!blocked}
+                    title={blocked ?? "Add to your twin (source: inferred from chat)"}
+                    onClick={() => update((x) => (x.twin ? { ...x, twin: applyProposal(x.twin, p) } : x))}
+                    className="rounded bg-zinc-900 px-2 py-1 text-xs text-white disabled:opacity-40"
+                  >
+                    Accept
+                  </button>
+                </div>
+              </div>
+            </Card>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

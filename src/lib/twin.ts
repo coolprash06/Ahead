@@ -5,6 +5,8 @@
 //     "you"      the student said it (onboarding form / free text / Your Twin page)
 //     "inferred" the LLM read it out of their free-text situation
 //     "usage"    learned from how they use the app (behaviour learner below)
+//     "chat"     proposed by the Twin Curator from a doubt-chat session and
+//                accepted by the student ("inferred from chat")
 // - Other features never read the whole twin: they call getTwinContext(purpose)
 //   and get a short text slice with only the fields that purpose needs. That
 //   slice is the only twin data that leaves the browser (in that one request).
@@ -17,11 +19,37 @@ export const GRADES = ["A", "A-", "B", "B-", "C", "C-", "D", "E"] as const;
 export type Grade = (typeof GRADES)[number];
 export const STUDY_TIMES = ["morning", "afternoon", "evening", "night"] as const;
 export type StudyTime = (typeof STUDY_TIMES)[number];
-export const STYLES = ["analogy", "example", "step-by-step", "visual", "formal"] as const;
+export const STYLES = ["analogy", "example", "step-by-step", "visual", "formal", "code"] as const;
 export type ExplanationStyle = (typeof STYLES)[number];
 export const GOALS = ["pass", "grade-up", "top", "catch-up"] as const;
 export type Goal = (typeof GOALS)[number];
-export type Source = "you" | "inferred" | "usage";
+export type Source = "you" | "inferred" | "usage" | "chat";
+export const LEVELS = ["beginner", "intermediate", "advanced"] as const;
+export type Level = (typeof LEVELS)[number];
+export type CheckVerdict = "understood" | "partly" | "not_yet";
+
+/** What Ahead knows about one topic, keyed `${courseId}:${topic name}` in Twin.topics. */
+export interface TopicState {
+  /** Set by the student or an accepted Curator proposal; otherwise estimated (topicLevel()). */
+  level: Level | null;
+  /** Answers to the chat's check questions on this topic. */
+  checks: Record<CheckVerdict, number>;
+}
+
+/** A Twin Curator suggestion waiting for Accept / Reject. */
+export interface TwinProposal {
+  id: string;
+  courseId: string;
+  field: CuratorField;
+  /** Topic it is about (levels, weak/strong, confusions); null for student-wide fields. */
+  topic: string | null;
+  value: string;
+  evidence: string;
+  confidence: number;
+  at: string;
+}
+export const CURATOR_FIELDS = ["topic_level", "weak_topic", "strong_topic", "recurring_confusion", "approach_worked", "approach_failed", "doubt_phrasing"] as const;
+export type CuratorField = (typeof CURATOR_FIELDS)[number];
 
 export interface GradeEntry {
   component: string; // "Midsem"
@@ -93,6 +121,12 @@ export interface Twin {
     /** Topics asked about RECURRING_AT+ times: treated as weak topics. */
     recurringConfusions: string[];
   };
+  /** Per-topic understanding, keyed `${courseId}:${topic}`. */
+  topics: Record<string, TopicState>;
+  /** Which explanation approaches landed (check passed) or failed, across all chats. */
+  approaches: { worked: Partial<Record<ExplanationStyle, number>>; failed: Partial<Record<ExplanationStyle, number>> };
+  /** Twin Curator proposals not yet accepted or rejected. */
+  pending: TwinProposal[];
   goals: {
     primary: Goal;
     hoursPerWeek: number | null;
@@ -128,6 +162,9 @@ export function emptyTwin(today: ISODate): Twin {
     },
     learning: { styles: ["example"], depth: "short", prefersCode: false, mathComfort: 3, language: "English" },
     doubts: { log: [], topicCounts: {}, phrasing: null, recurringConfusions: [] },
+    topics: {},
+    approaches: { worked: {}, failed: {} },
+    pending: [],
     goals: { primary: "grade-up", hoursPerWeek: null, constraints: [] },
     proof: { verified: 0, withoutProof: 0 },
     sources: {},
@@ -273,6 +310,227 @@ export function logDoubt(t: Twin, d: Omit<DoubtEntry, "at">, phrasing?: Twin["do
     sources: { ...t.sources, "doubts.phrasing": phrasing ? "usage" : (t.sources["doubts.phrasing"] ?? "usage") },
     updatedAt: new Date().toISOString(),
   };
+}
+
+// ---------------- topic understanding + chat outcomes ----------------
+
+export const topicKey = (courseId: string, topic: string) => `${courseId}:${topic}`;
+const same = (a: string, b: string) => {
+  const x = a.toLowerCase().trim();
+  const y = b.toLowerCase().trim();
+  return x === y || (x.length > 5 && y.length > 5 && (x.includes(y) || y.includes(x)));
+};
+const hasTopic = (list: string[], topic: string) => list.some((x) => same(x, topic));
+
+/** Fill fields added after a twin was saved (older localStorage states). */
+export function normalizeTwin(t: Twin): Twin {
+  return { ...t, topics: t.topics ?? {}, approaches: t.approaches ?? { worked: {}, failed: {} }, pending: t.pending ?? [] };
+}
+
+export interface LevelEstimate {
+  level: Level;
+  why: string;
+  source: Source | "estimate";
+}
+
+const NO_CHECKS: Record<CheckVerdict, number> = { understood: 0, partly: 0, not_yet: 0 };
+
+/**
+ * Understanding level for one topic. A level the student set (or accepted
+ * from the Curator) wins; otherwise it is estimated, in order, from: what
+ * they marked weak/strong, repeated doubts, check-question results, grades.
+ */
+export function topicLevel(t: Twin, courseId: string, topic: string): LevelEstimate {
+  const key = topicKey(courseId, topic);
+  const st = t.topics[key];
+  if (st?.level) {
+    const src = t.sources[`topics.${key}.level`] ?? "chat";
+    return { level: st.level, why: src === "you" ? "You set this level." : "Learned from a chat session (you accepted it).", source: src };
+  }
+  const tc = twinCourse(t, courseId);
+  const asked = t.doubts.log.filter((d) => d.courseId === courseId && same(d.topic, topic)).length;
+  const c = st?.checks;
+  if (tc && hasTopic(tc.weakTopics, topic)) return { level: "beginner", why: "You marked it as a weak topic.", source: "estimate" };
+  if (asked >= RECURRING_AT) return { level: "beginner", why: `You've asked about it ${asked} times.`, source: "estimate" };
+  if (c && c.not_yet >= 2 && c.not_yet > c.understood) return { level: "beginner", why: `${c.not_yet} check questions on it haven't landed yet.`, source: "estimate" };
+  if (tc && hasTopic(tc.strongTopics, topic)) return { level: "advanced", why: "You marked it as a strong topic.", source: "estimate" };
+  if (c && c.understood >= 3 && c.not_yet === 0) return { level: "advanced", why: `You got ${c.understood} check questions on it right.`, source: "estimate" };
+  // A course grade alone never says "advanced" on a specific topic: that
+  // needs topic evidence (strong topic, passed checks, or the student's word).
+  const p = coursePercent(tc);
+  if (p != null) {
+    const level: Level = p < 55 ? "beginner" : "intermediate";
+    return { level, why: `From your grades in this course so far (${p}%).`, source: "estimate" };
+  }
+  return { level: "intermediate", why: "No signal yet: starting in the middle.", source: "estimate" };
+}
+
+/** A check question was judged: count it on the topic and on the approach used. */
+export function recordCheck(t: Twin, courseId: string, topic: string, verdict: CheckVerdict, approach: ExplanationStyle | null): Twin {
+  const key = topicKey(courseId, topic);
+  const prev = t.topics[key] ?? { level: null, checks: NO_CHECKS };
+  const topics = { ...t.topics, [key]: { ...prev, checks: { ...prev.checks, [verdict]: prev.checks[verdict] + 1 } } };
+  const approaches = { worked: { ...t.approaches.worked }, failed: { ...t.approaches.failed } };
+  if (approach && verdict !== "partly") {
+    const bucket = verdict === "understood" ? approaches.worked : approaches.failed;
+    bucket[approach] = (bucket[approach] ?? 0) + 1;
+  }
+  return { ...t, topics, approaches, sources: { ...t.sources, approaches: "usage" }, updatedAt: new Date().toISOString() };
+}
+
+/** Approaches that landed more often than they failed, and vice versa. */
+export function approachSummary(t: Twin): { worked: ExplanationStyle[]; failed: ExplanationStyle[] } {
+  const w = t.approaches.worked;
+  const f = t.approaches.failed;
+  const all = [...new Set([...Object.keys(w), ...Object.keys(f)])] as ExplanationStyle[];
+  return {
+    worked: all.filter((a) => (w[a] ?? 0) > (f[a] ?? 0)),
+    failed: all.filter((a) => (f[a] ?? 0) > (w[a] ?? 0)),
+  };
+}
+
+/**
+ * Structured twin slice for the doubt chat. The server renders only the lines
+ * that matter once retrieval knows the topic (ai/chat.ts), so the prompt
+ * carries just the retrieved topics' levels.
+ */
+export interface DoubtSlice {
+  styles: ExplanationStyle[];
+  depth: Twin["learning"]["depth"];
+  mathComfort: number;
+  prefersCode: boolean;
+  language: string;
+  phrasing: Twin["doubts"]["phrasing"];
+  weak: string[];
+  strong: string[];
+  /** topic -> level, for this course's material topics. */
+  levels: Record<string, Level>;
+  worked: ExplanationStyle[];
+  failed: ExplanationStyle[];
+}
+
+export function doubtSlice(s: Pick<AppState, "twin">, courseId: string, topicNames: string[]): DoubtSlice | null {
+  const t = s.twin;
+  if (!t) return null;
+  const levels: Record<string, Level> = {};
+  for (const n of topicNames) levels[n] = topicLevel(t, courseId, n).level;
+  return {
+    styles: t.learning.styles,
+    depth: t.learning.depth,
+    mathComfort: t.learning.mathComfort,
+    prefersCode: t.learning.prefersCode,
+    language: t.learning.language,
+    phrasing: t.doubts.phrasing,
+    weak: weakTopics(t, courseId),
+    strong: twinCourse(t, courseId)?.strongTopics ?? [],
+    levels,
+    ...approachSummary(t),
+  };
+}
+
+// ---------------- Twin Curator proposals ----------------
+
+export type ProposalDraft = Omit<TwinProposal, "id" | "at">;
+
+/** Why a proposal can't be applied (student-edited field, contradiction, no-op), or null if it can. */
+export function proposalBlocked(t: Twin, p: ProposalDraft): string | null {
+  const tc = twinCourse(t, p.courseId);
+  const said = t.sources["academics.courses"] === "you";
+  switch (p.field) {
+    case "topic_level":
+      if (!p.topic || !(LEVELS as readonly string[]).includes(p.value)) return "invalid";
+      if (t.sources[`topics.${topicKey(p.courseId, p.topic)}.level`] === "you") return "you set this level";
+      return topicLevel(t, p.courseId, p.topic).level === p.value ? "no change" : null;
+    case "weak_topic":
+      if (!p.topic) return "invalid";
+      if (tc && hasTopic(tc.weakTopics, p.topic)) return "already weak";
+      return said && tc && hasTopic(tc.strongTopics, p.topic) ? "you listed it as strong" : null;
+    case "strong_topic":
+      if (!p.topic) return "invalid";
+      if (tc && hasTopic(tc.strongTopics, p.topic)) return "already strong";
+      return said && tc && hasTopic(tc.weakTopics, p.topic) ? "you listed it as weak" : null;
+    case "recurring_confusion":
+      if (!p.topic) return "invalid";
+      return hasTopic(t.doubts.recurringConfusions, p.topic) ? "already recorded" : null;
+    case "approach_worked":
+    case "approach_failed":
+      return (STYLES as readonly string[]).includes(p.value) ? null : "invalid";
+    case "doubt_phrasing":
+      if (!["vague", "precise", "conceptual", "procedural"].includes(p.value)) return "invalid";
+      if (t.sources["doubts.phrasing"] === "you") return "you set this";
+      return t.doubts.phrasing === p.value ? "no change" : null;
+  }
+}
+
+/** Apply an accepted proposal. Lists are only added to; the student's own entries are never removed. */
+export function applyProposal(t: Twin, p: TwinProposal): Twin {
+  const pending = t.pending.filter((x) => x.id !== p.id);
+  if (proposalBlocked(t, p)) return { ...t, pending };
+  const sources = { ...t.sources };
+  let next: Twin = { ...t, pending };
+  const topic = p.topic ?? "";
+  const editCourse = (fn: (c: TwinCourse) => TwinCourse) => {
+    const cur = twinCourse(t, p.courseId);
+    const base: TwinCourse = cur ?? { courseId: p.courseId, grades: [], targetGrade: null, confidence: null, weakTopics: [], strongTopics: [], notes: "" };
+    const courses = cur ? t.academics.courses.map((c) => (c.courseId === p.courseId ? fn(c) : c)) : [...t.academics.courses, fn(base)];
+    next = { ...next, academics: { ...next.academics, courses } };
+  };
+  switch (p.field) {
+    case "topic_level": {
+      const key = topicKey(p.courseId, topic);
+      const prev = t.topics[key] ?? { level: null, checks: NO_CHECKS };
+      next = { ...next, topics: { ...t.topics, [key]: { ...prev, level: p.value as Level } } };
+      sources[`topics.${key}.level`] = "chat";
+      break;
+    }
+    case "weak_topic":
+      editCourse((c) => ({ ...c, weakTopics: [...c.weakTopics, topic], strongTopics: c.strongTopics.filter((x) => !same(x, topic)) }));
+      sources[`academics.courses.${p.courseId}.weakTopics.${topic}`] = "chat";
+      break;
+    case "strong_topic":
+      editCourse((c) => ({ ...c, strongTopics: [...c.strongTopics, topic], weakTopics: c.weakTopics.filter((x) => !same(x, topic)) }));
+      sources[`academics.courses.${p.courseId}.strongTopics.${topic}`] = "chat";
+      break;
+    case "recurring_confusion":
+      next = { ...next, doubts: { ...t.doubts, recurringConfusions: [...t.doubts.recurringConfusions, topic] } };
+      sources[`doubts.recurringConfusions.${topic}`] = "chat";
+      break;
+    case "approach_worked":
+    case "approach_failed": {
+      const k = p.field === "approach_worked" ? "worked" : "failed";
+      const a = p.value as ExplanationStyle;
+      next = { ...next, approaches: { ...t.approaches, [k]: { ...t.approaches[k], [a]: (t.approaches[k][a] ?? 0) + 2 } } };
+      sources[`approaches.${k}.${a}`] = "chat";
+      break;
+    }
+    case "doubt_phrasing":
+      next = { ...next, doubts: { ...t.doubts, phrasing: p.value as Twin["doubts"]["phrasing"] } };
+      sources["doubts.phrasing"] = "chat";
+      break;
+  }
+  return { ...next, sources, updatedAt: new Date().toISOString() };
+}
+
+/** Twin slice for the Curator: only the fields it may propose, for the topics discussed, plus what's locked. */
+export function curatorContext(t: Twin, courseId: string, topics: string[]): { twin: string; locked: string[] } {
+  const tc = twinCourse(t, courseId);
+  const lines = topics.map((x) => `${x}: ${topicLevel(t, courseId, x).level}`);
+  const out = [`Levels: ${lines.join("; ") || "none yet"}.`];
+  if (tc?.weakTopics.length) out.push(`Weak: ${tc.weakTopics.join("; ")}.`);
+  if (tc?.strongTopics.length) out.push(`Strong: ${tc.strongTopics.join("; ")}.`);
+  if (t.doubts.recurringConfusions.length) out.push(`Recurring confusions: ${t.doubts.recurringConfusions.join("; ")}.`);
+  const a = approachSummary(t);
+  out.push(`Preferred styles: ${t.learning.styles.join(", ")}. Worked: ${a.worked.join(", ") || "-"}. Failed: ${a.failed.join(", ") || "-"}.`);
+  if (t.doubts.phrasing) out.push(`Doubt phrasing: ${t.doubts.phrasing}.`);
+  const locked: string[] = [];
+  for (const x of topics) if (t.sources[`topics.${topicKey(courseId, x)}.level`] === "you") locked.push(`level of ${x}`);
+  if (t.sources["academics.courses"] === "you") locked.push("removing the student's own weak/strong topics");
+  if (t.sources["doubts.phrasing"] === "you") locked.push("doubt_phrasing");
+  return { twin: out.join("\n"), locked };
+}
+
+export function rejectProposal(t: Twin, id: string): Twin {
+  return { ...t, pending: t.pending.filter((x) => x.id !== id) };
 }
 
 // ---------------- getTwinContext(purpose) ----------------

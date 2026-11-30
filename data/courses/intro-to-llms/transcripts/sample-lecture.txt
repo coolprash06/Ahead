@@ -1,0 +1,11 @@
+Lecture: 0
+Date: 2026-08-01
+Title: Sample - Format of a lecture transcript
+---
+Retrieval
+
+This is a short sample showing the transcript format Ahead ingests. Each lecture is a plain text file named lecture-01.txt, lecture-02.txt and so on, with the four header lines above and then the transcript.
+
+Short lines without a full stop, like the word Retrieval above, are treated as section headings. Everything else is split into passages of about 150 words, and each passage is cited in the doubt chat as Lecture N: Title.
+
+Files with "sample" in the name are skipped by the ingest script, so this file never ends up in the search index.

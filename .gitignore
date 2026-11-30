@@ -45,3 +45,8 @@ next-env.d.ts
 /eval/out/
 
 /data/handouts/*.pdf
+
+# Real lecture material is not committed (only the short sample for README setup)
+/data/courses/*/transcripts/*.txt
+!/data/courses/*/transcripts/sample-lecture.txt
+/data/courses/*/slides/*.pdf

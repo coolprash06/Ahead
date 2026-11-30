@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 import { localToday } from "./dates";
 import { syncToday } from "./planner";
 import { buildSeed } from "./seed";
-import { emptyTwin, refreshTwin } from "./twin";
+import { emptyTwin, normalizeTwin, refreshTwin } from "./twin";
 import type { AppState } from "./types";
 
 const KEY = "hah26-state-v3"; // bump to force a re-seed after seed changes
@@ -25,7 +25,7 @@ function load(): AppState {
       // seeded last night still tells the same story this morning.
       if (parsed.version === 1 && !(parsed.isDemo && parsed.createdOn !== today)) {
         // Days that passed since the last visit roll over as missed.
-        parsed.twin ??= emptyTwin(today);
+        parsed.twin = normalizeTwin(parsed.twin ?? emptyTwin(today));
         return parsed.isDemo ? parsed : refreshTwin(syncToday(parsed, today));
       }
     }
@@ -62,6 +62,11 @@ export function update(fn: (s: AppState) => AppState) {
   state = refreshTwin(fn(get()));
   persist();
   listeners.forEach((l) => l());
+}
+
+/** Current state outside React (for async handlers that must not use a stale render). */
+export function getState(): AppState {
+  return get();
 }
 
 /** Throw away everything and re-seed the demo student. */
