@@ -15,12 +15,14 @@
 
 import { addDays, type ISODate } from "./dates";
 import { breakdown, estimateHours } from "./breakdown";
+import { replan } from "./planner";
 import { gauss, makeRng, round1 } from "./rng";
 import type { AppState, Assessment, AssessmentKind, Course, Task } from "./types";
 
 const COURSES: Course[] = [
   {
     id: "os",
+    short: "OS",
     code: "CS F372",
     title: "Operating Systems",
     color: "#3b82f6",
@@ -39,6 +41,7 @@ const COURSES: Course[] = [
   },
   {
     id: "ppl",
+    short: "PPL",
     code: "CS F301",
     title: "Principles of Programming Languages",
     color: "#f59e0b",
@@ -57,6 +60,7 @@ const COURSES: Course[] = [
   },
   {
     id: "toc",
+    short: "TOC",
     code: "CS F351",
     title: "Theory of Computation",
     color: "#10b981",
@@ -178,7 +182,9 @@ export function buildSeed(today: ISODate): AppState {
     });
   }
 
-  return {
+  // replan() counts yesterday's unfinished tasks as missed (+1 deferral) and
+  // lays out the rest of the semester.
+  return replan({
     version: 1,
     isDemo: true,
     createdOn: today,
@@ -193,24 +199,25 @@ export function buildSeed(today: ISODate): AppState {
       capacity: [4, 2.5, 2.5, 2, 2.5, 2, 5],
       unavailable: [],
     },
-  };
+  });
 }
 
 /**
  * Scripted history for in-flight assessments, by task index.
  * firstOffset: day first scheduled (relative to today).
  * done: completed on that day, taking `done` x its estimate.
- * defers: still todo, pushed this many times (now overdue).
+ * defers: still todo, pushed this many times before yesterday; replan() adds
+ *         one more for yesterday, so the UI shows defers + 1.
  */
 const IN_FLIGHT: Record<string, { firstOffset: number; done?: number; defers?: number }[]> = {
   "os-a2": [
     { firstOffset: -7, done: 1.5 },
-    { firstOffset: -5, defers: 3 },
-    { firstOffset: -4, defers: 2 },
+    { firstOffset: -5, defers: 2 },
+    { firstOffset: -4, defers: 1 },
   ],
   "ppl-a2": [
     { firstOffset: -6, done: 1.3 },
     { firstOffset: -3, done: 1.5 },
-    { firstOffset: -2, defers: 1 },
+    { firstOffset: -2, defers: 0 },
   ],
 };

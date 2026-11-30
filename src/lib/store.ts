@@ -5,6 +5,7 @@
 
 import { useSyncExternalStore } from "react";
 import { localToday } from "./dates";
+import { syncToday } from "./planner";
 import { buildSeed } from "./seed";
 import type { AppState } from "./types";
 
@@ -21,7 +22,10 @@ function load(): AppState {
       const parsed = JSON.parse(raw) as AppState;
       // Untouched-by-time demo data is re-anchored to the real date, so a demo
       // seeded last night still tells the same story this morning.
-      if (parsed.version === 1 && !(parsed.isDemo && parsed.createdOn !== today)) return parsed;
+      if (parsed.version === 1 && !(parsed.isDemo && parsed.createdOn !== today)) {
+        // Days that passed since the last visit roll over as missed.
+        return parsed.isDemo ? parsed : syncToday(parsed, today);
+      }
     }
   } catch {
     // Corrupt or unavailable storage: fall through to a fresh seed.

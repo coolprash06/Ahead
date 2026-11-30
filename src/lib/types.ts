@@ -31,6 +31,8 @@ export interface Course {
   id: string;
   code: string; // e.g. "CS F372"
   title: string; // e.g. "Operating Systems"
+  /** Short label for chips, e.g. "OS". Falls back to initials. */
+  short?: string;
   color: string; // hex, used for chips/heatmap
   topics: Topic[];
   /** Where the course came from: seeded demo data or a parsed handout. */
@@ -78,6 +80,8 @@ export interface Task {
   topicId?: string;
   /** Order within its assessment (assignment steps must be done in sequence). */
   seq: number;
+  /** Set when the student taps "Not today": the planner won't place it before this day. */
+  notBefore?: ISODate;
 }
 
 export interface Settings {
