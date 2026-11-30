@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-11-30T20:50:13.624Z",
+  "builtAt": "2026-11-30T21:00:54.443Z",
   "lectures": [
     {
       "n": 1,
@@ -32,75 +32,183 @@
   ],
   "topics": [
     {
-      "id": "embeddings-and-vector-retrieval",
-      "name": "Embeddings and Vector Retrieval",
-      "summary": "Introduces dense word embeddings, their semantic meaning, and vector similarity measures for retrieving relevant documents.",
+      "id": "embeddings-and-tokenization",
+      "name": "Embeddings and Tokenization",
+      "summary": "Conversion of raw text into tokens and dense vector embeddings that capture semantic meaning, including tokenization, chunking, and basic retrieval matching.",
       "lectures": [
-        1
+        1,
+        4
       ],
       "prerequisites": [],
-      "chunkCount": 12
+      "chunkCount": 19
     },
     {
-      "id": "vector-databases-and-similarity-search",
-      "name": "Vector Databases and Similarity Search",
-      "summary": "Covers storage, indexing (HNSW, inverted files), payload metadata, and commercial vector search services for efficient high-dimensional similarity lookup.",
+      "id": "vector-databases",
+      "name": "Vector Databases",
+      "summary": "Techniques and systems for storing and searching high-dimensional vector embeddings, including vector stores, hierarchical HNSW indexes, inverted files, and fast similarity search.",
+      "lectures": [
+        1,
+        4
+      ],
+      "prerequisites": [
+        "embeddings-and-tokenization"
+      ],
+      "chunkCount": 29
+    },
+    {
+      "id": "vector-similarity-measures",
+      "name": "Vector Similarity Measures",
+      "summary": "Mathematical similarity functions such as dot product, cosine similarity, and other metrics for comparing vector embeddings.",
+      "lectures": [
+        4
+      ],
+      "prerequisites": [
+        "embeddings-and-tokenization"
+      ],
+      "chunkCount": 2
+    },
+    {
+      "id": "retrieval-augmented-generation-rag-architectures",
+      "name": "Retrieval-Augmented Generation (RAG) Architectures",
+      "summary": "Design of pipelines that retrieve relevant document chunks and feed them into generative language models, covering modular components, query routing, and integration strategies.",
       "lectures": [
         1
       ],
       "prerequisites": [
-        "embeddings-and-vector-retrieval"
+        "embeddings-and-tokenization",
+        "vector-databases"
+      ],
+      "chunkCount": 19
+    },
+    {
+      "id": "hybrid-rag-with-knowledge-graphs",
+      "name": "Hybrid RAG with Knowledge Graphs",
+      "summary": "Combining vector similarity search with knowledge-graph retrieval to improve faithfulness and relevance in generation.",
+      "lectures": [
+        4
+      ],
+      "prerequisites": [
+        "retrieval-augmented-generation-rag-architectures",
+        "vector-databases",
+        "embeddings-and-tokenization"
+      ],
+      "chunkCount": 10
+    },
+    {
+      "id": "query-processing-and-rewriting",
+      "name": "Query Processing and Rewriting",
+      "summary": "Techniques for transforming user queries, including rewriting, reranking, adaptive models, and decomposition into sub-questions.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [
+        "embeddings-and-tokenization"
+      ],
+      "chunkCount": 10
+    },
+    {
+      "id": "evaluation-robustness-and-counterfactuals",
+      "name": "Evaluation, Robustness, and Counterfactuals",
+      "summary": "Metrics and methods for assessing answer relevance, faithfulness, robustness to counterfactual inputs, and best practices for reporting results.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [
+        "retrieval-augmented-generation-rag-architectures",
+        "hybrid-rag-with-knowledge-graphs"
+      ],
+      "chunkCount": 5
+    },
+    {
+      "id": "legal-ethical-and-data-governance",
+      "name": "Legal, Ethical, and Data Governance",
+      "summary": "Considerations around copyright, data infringement, regulatory compliance, and ethical deployment of LLM-based systems.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [],
+      "chunkCount": 1
+    },
+    {
+      "id": "agent-foundations",
+      "name": "Agent Foundations",
+      "summary": "Fundamental concepts of AI agents, their definitions, goals, and simple decision-making examples.",
+      "lectures": [
+        2
+      ],
+      "prerequisites": [],
+      "chunkCount": 6
+    },
+    {
+      "id": "tool-use-and-retrieval-augmented-generation-for-",
+      "name": "Tool Use and Retrieval-Augmented Generation for Agents",
+      "summary": "Equipping agents with external tools (files, APIs, calendars, databases) and using RAG techniques to retrieve up-to-date information.",
+      "lectures": [
+        2
+      ],
+      "prerequisites": [
+        "agent-foundations",
+        "retrieval-augmented-generation-rag-architectures"
+      ],
+      "chunkCount": 13
+    },
+    {
+      "id": "agentic-ai-advantages-limitations-and-ethics",
+      "name": "Agentic AI Advantages, Limitations, and Ethics",
+      "summary": "Benefits and challenges of autonomous agents, including adaptability, bias, safety, and ethical considerations.",
+      "lectures": [
+        2
+      ],
+      "prerequisites": [
+        "agent-foundations",
+        "legal-ethical-and-data-governance"
+      ],
+      "chunkCount": 10
+    },
+    {
+      "id": "implementation-techniques-and-expert-systems",
+      "name": "Implementation Techniques and Expert Systems",
+      "summary": "Practical methods for building agents such as expert systems, function calling, SQL generation, ACT reasoning, and supervised pipelines.",
+      "lectures": [
+        2
+      ],
+      "prerequisites": [
+        "agent-foundations",
+        "tool-use-and-retrieval-augmented-generation-for-"
       ],
       "chunkCount": 8
     },
     {
-      "id": "retrieval-augmented-generation-rag-foundations",
-      "name": "Retrieval-Augmented Generation (RAG) Foundations",
-      "summary": "Describes the basic RAG pipeline: query augmentation, dense retrieval, context insertion, and generation of answers.",
+      "id": "fine-tuning-fundamentals",
+      "name": "Fine-Tuning Fundamentals",
+      "summary": "Process of adapting large language models to specific tasks by adjusting weights and adding task-specific output layers.",
       "lectures": [
-        1
-      ],
-      "prerequisites": [
-        "embeddings-and-vector-retrieval",
-        "vector-databases-and-similarity-search"
-      ],
-      "chunkCount": 11
-    },
-    {
-      "id": "advanced-rag-architectures-hybrid-retrieval",
-      "name": "Advanced RAG Architectures & Hybrid Retrieval",
-      "summary": "Explores modular RAG components, iterative retrieval, and combining vector stores with knowledge-graph retrieval for richer answers.",
-      "lectures": [
-        1
-      ],
-      "prerequisites": [
-        "retrieval-augmented-generation-rag-foundations",
-        "vector-databases-and-similarity-search"
-      ],
-      "chunkCount": 14
-    },
-    {
-      "id": "evaluation-metrics-for-retrieval-and-generation",
-      "name": "Evaluation Metrics for Retrieval and Generation",
-      "summary": "Introduces precision/recall, relevance, faithfulness, robustness, and other quantitative measures to assess RAG systems.",
-      "lectures": [
-        1
-      ],
-      "prerequisites": [
-        "retrieval-augmented-generation-rag-foundations",
-        "advanced-rag-architectures-hybrid-retrieval"
-      ],
-      "chunkCount": 6
-    },
-    {
-      "id": "legal-ethical-and-governance-considerations",
-      "name": "Legal, Ethical, and Governance Considerations",
-      "summary": "Highlights copyright, data-infringement, regulatory, and responsible-AI issues when external knowledge is used with LLMs.",
-      "lectures": [
-        1
+        3
       ],
       "prerequisites": [],
-      "chunkCount": 2
+      "chunkCount": 5
+    },
+    {
+      "id": "model-memory-and-parameter-storage",
+      "name": "Model Memory and Parameter Storage",
+      "summary": "Understanding how model parameters occupy memory, scaling effects, and strategies for managing memory during training and inference.",
+      "lectures": [
+        3
+      ],
+      "prerequisites": [],
+      "chunkCount": 8
+    },
+    {
+      "id": "quantization-and-mixed-precision-training",
+      "name": "Quantization and Mixed-Precision Training",
+      "summary": "Techniques to reduce numerical precision of model weights (e.g., FP16, INT8) and mixed-precision strategies to improve efficiency.",
+      "lectures": [
+        3
+      ],
+      "prerequisites": [
+        "model-memory-and-parameter-storage"
+      ],
+      "chunkCount": 7
     }
   ]
 }
