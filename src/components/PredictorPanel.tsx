@@ -20,7 +20,7 @@ interface UploadResult {
   exams: { exam: ExamMeta; questions: PastPaper["questions"]; model: string; source: string }[];
 }
 
-export function PredictorPanel({ s, courseId }: { s: AppState; courseId: string }) {
+export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppState; courseId: string; noTopics?: boolean; dir?: string }) {
   const p = coursePrediction(s, courseId);
   const twin = s.twin!;
   const [all, setAll] = useState(false);
@@ -82,6 +82,17 @@ export function PredictorPanel({ s, courseId }: { s: AppState; courseId: string 
       {error && <span className="text-red-600">{error}</span>}
     </div>
   );
+
+  if (noTopics) {
+    return (
+      <Card className="space-y-2 p-5">
+        <h2 className="text-lg font-semibold">Predicted questions</h2>
+        <p className="text-sm text-zinc-600">
+          Predictions map past exam questions onto this subject&apos;s topic map, so they need its material first. Add material, run <code>npm run ingest -- {dir ?? courseId}</code>, then put past papers in <code>data/courses/{dir ?? courseId}/past-papers/</code> and run <code>npm run predict -- {dir ?? courseId}</code>.
+        </p>
+      </Card>
+    );
+  }
 
   if (!p) {
     return (

@@ -24,7 +24,7 @@ async function run(courseId: string) {
   console.log(`${courseId}: ${[...titles].map(([n, t]) => `L${n} "${t.title}"`).join(", ")}`);
 
   type P = { kind: ChunkKind; lecture: number | null; title: string; page: number | null };
-  const points = await scrollAll<P>(m.collection, ["kind", "lecture", "title", "page"]);
+  const points = await scrollAll<P>(m.collection, courseId, ["kind", "lecture", "title", "page"]);
   let updated = 0;
   for (const [n, t] of titles) {
     const ids = points.filter((p) => p.payload.kind === "transcript" && p.payload.lecture === n && p.payload.title !== t.title).map((p) => p.id);

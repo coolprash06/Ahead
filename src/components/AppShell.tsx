@@ -7,10 +7,10 @@ import { formatShort } from "@/lib/dates";
 import { advanceDay } from "@/lib/planner";
 import { resetDemo, update, useAppState } from "@/lib/store";
 
-const NAV = [
+const NAV: { href: string; label: string; also?: string }[] = [
   { href: "/", label: "Today" },
   { href: "/plan", label: "Plan" },
-  { href: "/course/llm", label: "Ask a doubt" },
+  { href: "/subjects", label: "Subjects", also: "/course" },
   { href: "/twin", label: "Your Twin" },
   { href: "/upload", label: "Add course" },
 ];
@@ -29,7 +29,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Link>
           <nav className="flex gap-1 text-sm">
             {NAV.map((n) => {
-              const active = n.href === "/" ? path === "/" : path.startsWith(n.href);
+              const active = n.href === "/" ? path === "/" : path.startsWith(n.href) || (!!n.also && path.startsWith(n.also));
               return (
                 <Link
                   key={n.href}

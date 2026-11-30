@@ -2,11 +2,24 @@
 // student uploaded in the app, re-scored in the browser with the same transparent formula.
 
 import llmPred from "../rag/generated/predictions-intro-to-llms.json";
+import osPred from "../rag/generated/predictions-os.json";
+import poplPred from "../rag/generated/predictions-popl.json";
+import tocPred from "../rag/generated/predictions-toc.json";
 import { materialFor } from "../rag/courses";
 import type { AppState, PastPaper } from "../types";
 import { scoreTopics, type ExamMeta, type NotInLectures, type PredictedQuestion, type PredictionFile, type QuestionRef, type TopicScore } from "./score";
 
-const PREDICTIONS: Record<string, PredictionFile> = { llm: llmPred as unknown as PredictionFile };
+const PREDICTIONS: Record<string, PredictionFile> = {
+  llm: llmPred as unknown as PredictionFile,
+  os: osPred as unknown as PredictionFile,
+  ppl: poplPred as unknown as PredictionFile,
+  toc: tocPred as unknown as PredictionFile,
+};
+
+/** Past exams the committed predictions were built from (0 = predictor not run for this subject). */
+export function committedExamCount(courseId: string): number {
+  return PREDICTIONS[courseId]?.exams.length ?? 0;
+}
 
 export interface CoursePrediction {
   builtAt: string | null;

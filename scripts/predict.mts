@@ -1,11 +1,12 @@
 // Exam question predictor pipeline (one command).
 //
 //   npm run predict                 (Intro to LLMs)
+//   npm run predict -- os           (any subject: id or folder name, e.g. os, popl / ppl, toc)
 //   npm run predict -- --dry-run    (split papers + read headers only: no AI, no Qdrant)
 //   npm run predict -- --no-generate  (extract + score only)
 //   npm run predict -- --regen      (re-generate predicted questions even if cached)
 //
-// 1. Past papers: data/past-papers/<dir>/*.pdf (any name; "<name>-key.pdf" = that paper's answer key).
+// 1. Past papers: data/courses/<dir>/past-papers/*.pdf (older location data/past-papers/<dir>/ still read) (any name; "<name>-key.pdf" = that paper's answer key).
 //    Each PDF is split into exams; exam type, semester, date and marks come from the header.
 // 2. Every question extracted + mapped to the course topics (build model: GROQ_BUILD_MODEL, else GROQ_MODEL,
 //    else gpt-oss-120b; one call per exam).
@@ -24,14 +25,14 @@ import { z } from "zod";
 import { BUILD_MODEL, extractJson } from "../src/lib/llm";
 import { extractQuestions, pdfPagesRaw, splitExams, toRef, type ExtractedQuestion, type RawExam } from "../src/lib/predict/extract";
 import { QTYPES, scoreTopics, WEIGHTS, type Emphasis, type ExamMeta, type PredictedQuestion, type PredictionFile, type TopicScore } from "../src/lib/predict/score";
-import { MATERIAL } from "../src/lib/rag/courses";
+import { MATERIAL, resolveCourseId } from "../src/lib/rag/courses";
 import { hybridSearch, scrollAll } from "../src/lib/rag/qdrant";
 
 process.env.LLM_NO_FALLBACK = "1"; // never silently swap models for the committed output
 const EXTRACT_VERSION = "x1";
 const GEN_VERSION = "g1";
 const GENERATE_TOP = 5;
-const COURSE_TITLE: Record<string, string> = { llm: "BITS F471 Introduction to Large Language Models" };
+const COURSE_TITLE: Record<string, string> = { llm: "BITS F471 Introduction to Large Language Models" }; // others: MATERIAL[id].title
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const sha = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 24);
 const MODEL = BUILD_MODEL; // GROQ_BUILD_MODEL, else GROQ_MODEL, else gpt-oss-120b
@@ -65,13 +66,13 @@ interface ChunkP {
   topics: string[];
 }
 
-async function emphasisFor(collection: string, topicNames: string[]): Promise<Record<string, Emphasis>> {
-  const pts = await scrollAll<ChunkP>(collection, ["kind", "source", "title", "lecture", "text", "topics"]);
-  const session = (p: ChunkP) => (p.kind === "transcript" ? `Lecture ${p.lecture}` : `${p.title} slides`);
+async function emphasisFor(collection: string, courseId: string, topicNames: string[]): Promise<Record<string, Emphasis>> {
+  const pts = await scrollAll<ChunkP>(collection, courseId, ["kind", "source", "title", "lecture", "text", "topics"]);
+  const session = (p: ChunkP) => (p.kind === "transcript" ? `Lecture ${p.lecture}` : p.kind === "tutorial" ? `${p.title} tutorial` : `${p.title} slides`);
   const out: Record<string, Emphasis> = {};
   for (const name of topicNames) {
     const mine = pts.map((p) => p.payload).filter((p) => p.topics?.includes(name));
-    const taught = mine.filter((p) => p.kind === "transcript" || p.kind === "slides");
+    const taught = mine.filter((p) => p.kind === "transcript" || p.kind === "slides" || p.kind === "tutorial");
     const notes = mine.filter((p) => p.kind === "notes" || p.kind === "image");
     const cueBy = new Map<string, number>();
     for (const p of taught) {
@@ -117,10 +118,11 @@ async function generateFor(
   summary: string,
   courseTitle: string,
   collection: string,
+  courseId: string,
   all: { q: ExtractedQuestion; exam: ExamMeta }[],
   anyKey: boolean,
 ): Promise<{ data: PredictedQuestion[] }> {
-  const hits = await hybridSearch<Cite>(collection, `${t.name}. ${summary}`.slice(0, 400), 4);
+  const hits = await hybridSearch<Cite>(collection, courseId, `${t.name}. ${summary}`.slice(0, 400), 4);
   const excerpts = hits.map((h, i) => `[${i + 1}] ${h.payload.cite}\n${h.payload.text.split(/\s+/).slice(0, 130).join(" ")}`).join("\n\n");
   const fmt = (x: { q: ExtractedQuestion; exam: ExamMeta }) =>
     `- (${x.exam.label} ${x.q.q}, ${x.q.marks ?? "?"}M, ${x.q.type}) ${x.q.text}${x.q.answer ? `\n  Key: ${x.q.answer}` : ""}`;
@@ -167,10 +169,16 @@ async function generateFor(
 
 async function main() {
   const args = process.argv.slice(2);
-  const courseId = args.find((a) => !a.startsWith("--")) ?? "llm";
-  const m = MATERIAL[courseId];
-  if (!m) throw new Error(`Unknown course "${courseId}"`);
-  const dir = path.join("data", "past-papers", m.dir);
+  const arg = args.find((a) => !a.startsWith("--")) ?? "llm";
+  const courseId = resolveCourseId(arg);
+  const m = courseId ? MATERIAL[courseId] : undefined;
+  if (!courseId || !m) throw new Error(`Unknown course "${arg}". Known: ${Object.values(MATERIAL).map((x) => `${x.courseId} (${x.dir})`).join(", ")}`);
+  // Past papers live in data/courses/<dir>/past-papers/; the older data/past-papers/<dir>/ still works.
+  const newDir = path.join("data", "courses", m.dir, "past-papers");
+  const oldDir = path.join("data", "past-papers", m.dir);
+  const hasPdf = async (d: string) => (await readdir(d).catch(() => [] as string[])).some((f) => /\.pdf$/i.test(f));
+  const dir = (await hasPdf(newDir)) || !(await hasPdf(oldDir)) ? newDir : oldDir;
+  if (!m.meta.topics.length) throw new Error(`${courseId} has no topic map yet: run npm run ingest -- ${m.dir} first.`);
   const cacheDir = path.join(dir, ".cache");
   const topics = m.meta.topics;
   const topicNames = topics.map((t) => t.name);
@@ -217,7 +225,7 @@ async function main() {
   }
 
   // 3 + 4. emphasis + scores
-  const emphasis = await emphasisFor(m.collection, topicNames);
+  const emphasis = await emphasisFor(m.collection, courseId, topicNames);
   const metas = exams.map((e) => e.meta);
   const refs = all.map((x) => toRef(x.q));
   const { topics: scored, notInLectures } = scoreTopics({ exams: metas, refs, emphasis, topicNames });
@@ -233,7 +241,7 @@ async function main() {
       const summary = topics.find((x) => x.name === t.name)?.summary ?? "";
       const cacheKey = sha([GEN_VERSION, MODEL(), t.name, summary, ...all.filter((x) => x.q.topic === t.name).map((x) => x.q.text)].join("\n"));
       if (!genCache[cacheKey] || args.includes("--regen")) {
-        const { data } = await generateFor(t, summary, COURSE_TITLE[courseId] ?? courseId, m.collection, all, anyKey);
+        const { data } = await generateFor(t, summary, COURSE_TITLE[courseId] ?? m.title, m.collection, courseId, all, anyKey);
         genCache[cacheKey] = data;
         await writeFile(genFile, JSON.stringify(genCache, null, 2) + "\n");
         console.log(`  generated ${data.length} questions: ${t.name}`);

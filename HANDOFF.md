@@ -12,15 +12,57 @@ Repo: github.com/coolprash06/hah26-riverdale. Read `prd.md` for the hackathon ru
 - Groq free tier ≈ 8k tokens/min per model: keep prompts lean.
 - Next.js 16.4 has breaking changes: check `node_modules/next/dist/docs/` before unfamiliar APIs (see `AGENTS.md`).
 
-## Status (Dec 1 ~03:30 Dubai, after step 4 code)
+## Status (Dec 1 ~04:40 Dubai, after the multi-subject session)
 Done: planner, Today/Plan, risk engine, crunch forecast, AI task steps, handout upload + extraction eval (42/42), AI Twin core,
 step 1 (RAG doubt chat + Curator + topic map), off-topic handling, step 2 (onboarding + Your Twin), rate-limit rework + demo cache,
 step 3 (twin-tuned roadmap), **multi-source ingest (slides / notes / papers / figure captions)**, **transcript titles**, **step 4 exam
-predictor (code complete, not yet run)**. `tsc` + `eslint` pass; `npm run build` NOT re-run this session (it would clobber the user's
-running dev server's `.next`). Store key `hah26-state-v5` (twin gained `detailedPapers`, normalised on load: no bump needed).
-**Next session (user): multi-subject work.** Practice mode is cut (user decision).
+predictor (code complete, not yet run)**, **multi-subject structure + per-subject twin** (below). `tsc` + `eslint` pass; `npm run build`
+NOT re-run (it would clobber the user's running dev server's `.next`). Store key **`hah26-state-v6`**. Practice mode is cut (user decision).
 
-### ⚠ Quota situation + pending LLM steps (BLOCKED until the user decides, ~04:00 Dubai)
+### NEXT SESSION: pending, in this order
+1. **Token audit (code, no LLM calls).** Estimate Groq tokens per remaining job: LLM re-ingest (topic + assign + merge calls), predict
+   (extraction + generation), demo cache (4 chat turns), one live chat turn, one Curator run. Then cut them: topic extraction from
+   samples/summaries instead of full chunk outlines, papers = abstracts only in the topic step (already true; verify), lean chat retrieval
+   (fewer/shorter excerpts, shorter history), and every build step cached (topics/merge already are; check predict + demo cache). Report
+   before/after numbers.
+2. **Google Gemini as a second provider for BUILD-time jobs** (ingest topics, predict, demo cache). Live chatbot stays on Groq gpt-oss-120b,
+   Curator + Your Twin summary on Groq 20b. Cross-provider fallback, always labelled (UI + README + committed outputs record the model).
+   Needs a `GEMINI_API_KEY` in `.env.local` (user adds it; never print it) + `.env.example` line.
+3. **Then the LLM jobs** (see "Quota situation" below for exact commands): re-ingest -> predict -> `predict-eval` + spot-check -> demo cache.
+   **No Groq 120b use tonight**: its quota is recovering for the 13:00 demo, so these run on Gemini (or another non-120b build model).
+- Still open from the multi-subject work: OS material (user adds it, then `npm run ingest -- os` / `npm run predict -- os`); notes coverage
+  shows real numbers only after the LLM re-ingest; `npm run build` check; README (subjects, isolation check, per-subject twin, demo seed
+  decisions, which model built what).
+
+### Multi-subject + per-subject twin (Dec 1 ~04:30, no LLM calls used)
+- **Subjects:** `MATERIAL` in `rag/courses.ts` = llm (`intro-to-llms/`), os (`os/`), ppl (`popl/`), toc (`toc/`), each with its own
+  folder (`transcripts/ slides/ tutorials/ notes/ papers/ past-papers/`, `.gitkeep`, contents gitignored), Qdrant collection
+  (`ahead-<dir>`), `generated/<dir>.json` + `predictions-<dir>.json` (empty placeholders for os/popl/toc). CLI takes id or folder:
+  `npm run ingest -- os`, `npm run predict -- popl`. Predict reads `data/courses/<dir>/past-papers/`, falls back to `data/past-papers/<dir>/`.
+  Ingest/caption/topic prompts use `MATERIAL[id].title` (byte-identical for LLM, so the resume cache still hits).
+- **Tutorials:** `tutorials/*.pdf`, chunked like slides, kind `tutorial`, cited "<title> tutorial, p. X", unit code `U` in the merge; count as taught material in the predictor.
+- **Isolation:** every point has payload `course` (keyword index). `hybridSearch(col, courseId, …)` / `scrollAll(col, courseId, …)` always
+  filter on it, never retry unfiltered, and drop non-matching payloads in code (`onlyCourse`). `scripts/tag-course.mts` backfilled the live
+  LLM collection (152/152 tagged, kind/paper index added). Check: `npx tsx eval/isolation-check.mts` (offline, 20 checks) and
+  `--live` (+ Qdrant: cross-subject filter returns 0 hits): 24/24 passed. Curator + past-paper routes use the server's topic map for the subject.
+- **UI:** nav "Subjects" (`/subjects`, `SubjectsView.tsx`); `/course/[id]` for all 4. `materialStatus()` -> full/partial/empty badge +
+  "Answers come from 4 lecture transcripts only" + missing folders; empty -> `EmptyMaterial` (folders + commands), topic map falls back to
+  handout topics (user decision), predictor explains it needs ingest first. Seed/planner keep the handout topics for OS/PPL/TOC (assessment topic ranges index them).
+- **Twin:** `TwinCourse.profile: SubjectProfile` (strength, styles, depth, mathComfort, phrasing, recurringConfusions, approaches, approachPins).
+  `subjectStrength()` (set > grades: <50 weak, <65 weak-to-intermediate, <80 intermediate, else strong), `effectiveLearning()` (subject, then
+  global), `approachSummary(t, courseId)` (subject verdicts + only GLOBAL PINS as fallback, never other subjects' chat counts).
+  `doubtSlice` / `getTwinContext(purpose, courseId)` subject-first; chat prompt gets a strength line. `recordCheck`/`logDoubt` write the subject
+  (global approach counts = all-subject total). Curator `recurring_confusion` / `approach_*` / `doubt_phrasing` -> subject profile only.
+  Notes quality MEASURED: `notesCoverage()` = taught topics whose `sources` include an `N-` note (needs the re-ingested map; old map says "re-ingest").
+  Your Twin: "Your twin, per subject" cards (editable strength/styles/length/maths, approach pins), timeline shows the subject.
+- **Demo (user decisions):** OS strong (student's word) + formal/short, keeps the 14/30 midsem + weak Sync/Deadlocks; LLM weak-to-intermediate +
+  analogies, maths 2; PPL/TOC blank profile, strength from grades, keep their weak/strong topics. Global defaults: example + step-by-step, short,
+  maths 3. One OS Curator history entry added. **Store key `hah26-state-v6`.**
+- Offline twin check: `npx tsx eval/out/twin-subjects-check.mts` (9/9, gitignored). Headless browser pass (API blocked): no runtime errors.
+- After a re-ingest every point is tagged automatically (no need to re-run `tag-course`). Opening Your Twin after the v6 re-seed auto-requests
+  a new summary (Groq 20b).
+
+### ⚠ Quota situation + pending LLM steps (BLOCKED: do items 1-2 above first; no 120b tonight)
 - gpt-oss-120b **daily limit is used up** (199,709/200,000 TPD): the full re-ingest crashed on it **before the Qdrant upsert**.
   **The live index is still the OLD transcripts-only one** (152 chunks, 15 topics); `intro-to-llms.json` is the old map (+ new titles).
 - Figure captions finished and are cached (`data/courses/intro-to-llms/.cache/captions.json`, 21 figures). Per-source topic results

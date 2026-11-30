@@ -3,6 +3,7 @@
 // data/courses/<dir>/
 //   transcripts/lecture-NN.txt   header "Lecture:/Date:/Title:/---" (optional); cited "Lecture N: Title"
 //   slides/*.pdf                 any name; one chunk per page (short pages merged); cited "<file title> slides, p. X"
+//   tutorials/*.pdf              tutorial sheets, treated like slides; cited "<file title> tutorial, p. X"
 //   notes/*.md                   Obsidian notes; frontmatter + [[links]] stripped; cited "Notes: <note title>"
 //                                ![[image.png]] embeds are returned as ImageRefs (captioned at ingest)
 //   papers/*.pdf                 research papers: the ABSTRACT is one low-weight chunk; the body is indexed too
@@ -12,11 +13,11 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-export type SourceKind = "transcript" | "slides" | "notes" | "paper";
-export type ChunkKind = "transcript" | "slides" | "notes" | "image" | "abstract" | "paper";
+export type SourceKind = "transcript" | "slides" | "tutorial" | "notes" | "paper";
+export type ChunkKind = "transcript" | "slides" | "tutorial" | "notes" | "image" | "abstract" | "paper";
 
 export interface Source {
-  /** "L1", "S-week01-llm-introduction", "N-intro-to-llm-s-week-2", "P-attention-is-all-you-need" */
+  /** "L1", "S-week01-llm-introduction", "T-tutorial-3", "N-intro-to-llm-s-week-2", "P-attention-is-all-you-need" */
   key: string;
   kind: SourceKind;
   title: string;
@@ -156,7 +157,9 @@ async function pdfPages(file: string): Promise<string[]> {
   return (text as string[]).map((t) => t.replace(/\s+/g, " ").trim());
 }
 
+/** Slide decks and tutorial sheets: one chunk per page (short pages merged); kind follows the source. */
 export async function chunkSlides(file: string, src: Source): Promise<Chunk[]> {
+  const kind: ChunkKind = src.kind === "tutorial" ? "tutorial" : "slides";
   const pages = await pdfPages(file);
   const out: Chunk[] = [];
   let acc = "";
@@ -166,7 +169,7 @@ export async function chunkSlides(file: string, src: Source): Promise<Chunk[]> {
     acc = acc ? `${acc} ${t}` : t;
     if (words(acc) >= 40 || i === pages.length - 1) {
       if (words(acc) >= 8) {
-        out.push({ id: `${src.key}-p${firstPage}`, source: src.key, kind: "slides", lecture: src.lecture, title: src.title, section: null, page: firstPage, text: acc.split(/\s+/).slice(0, 220).join(" "), weight: 1, paper: null, image: null });
+        out.push({ id: `${src.key}-p${firstPage}`, source: src.key, kind, lecture: src.lecture, title: src.title, section: null, page: firstPage, text: acc.split(/\s+/).slice(0, 220).join(" "), weight: 1, paper: null, image: null });
       }
       acc = "";
     }
@@ -278,6 +281,11 @@ export async function loadMaterial(courseDir: string): Promise<{ sources: Source
     sources.push(src);
     chunks.push(...(await chunkSlides(path.join(courseDir, "slides", f), src)));
   }
+  for (const f of await ls("tutorials", /\.pdf$/i)) {
+    const src: Source = { key: `T-${slug(f.replace(/\.pdf$/i, ""))}`, kind: "tutorial", title: titleFromFile(f), lecture: null, date: null, file: f };
+    sources.push(src);
+    chunks.push(...(await chunkSlides(path.join(courseDir, "tutorials", f), src)));
+  }
   for (const f of await ls("notes", /\.md$/i)) {
     const src: Source = { key: `N-${slug(f.replace(/\.md$/i, ""))}`, kind: "notes", title: f.replace(/\.md$/i, ""), lecture: null, date: null, file: f };
     const r = chunkNote(await readFile(path.join(courseDir, "notes", f), "utf8"), src);
@@ -304,6 +312,8 @@ export function citeLabel(c: Pick<Chunk, "kind" | "lecture" | "title" | "page">)
     }
     case "slides":
       return `${c.title} slides, p. ${c.page}`;
+    case "tutorial":
+      return `${c.title} tutorial, p. ${c.page}`;
     case "notes":
       return `Notes: ${c.title}`;
     case "image":

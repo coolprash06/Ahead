@@ -1,13 +1,13 @@
 // Re-ingest a course's material into Qdrant and re-derive its topic map.
 //
 //   npm run ingest                       (all courses in src/lib/rag/courses.ts)
-//   npm run ingest -- llm                (one course)
+//   npm run ingest -- llm                (one course: id or folder name, e.g. llm, os, popl / ppl, toc)
 //   npm run ingest -- llm --dry-run      (read + chunk only: prints sources, chunks, figures; no AI, no Qdrant)
 //   npm run ingest -- llm --no-images    (skip figure captions)
 //   npm run ingest -- llm --no-topics    (re-index only, keep the current topic map; chunks get no topic tags)
 //
 // 1. Reads data/courses/<dir>/ (see src/lib/rag/material.ts): transcripts/*.txt, slides/*.pdf (any name),
-//    notes/*.md (Obsidian), papers/*.pdf (abstract = low-weight chunk; body indexed for "discussed in detail").
+//    tutorials/*.pdf (like slides), notes/*.md (Obsidian), papers/*.pdf (abstract = low-weight chunk; body indexed for "discussed in detail").
 // 2. Figures: every ![[image.png]] embedded in a note is captioned once by the vision model
 //    (qwen/qwen3.8-27b), cached by file hash in data/courses/<dir>/.cache/captions.json, and indexed as a
 //    chunk = caption + the note text around it. Failures are skipped with a warning.
@@ -30,7 +30,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { BUILD_MODEL, describeImage, extractJson, VISION_MODEL } from "../src/lib/llm";
-import { MATERIAL, type MaterialMeta, type MaterialSource, type MaterialTopic } from "../src/lib/rag/courses";
+import { MATERIAL, resolveCourseId, type MaterialMeta, type MaterialSource, type MaterialTopic } from "../src/lib/rag/courses";
 import { citeLabel, loadMaterial, type Chunk, type ImageRef, type Source } from "../src/lib/rag/material";
 import { recreateCollection, upsertTexts } from "../src/lib/rag/qdrant";
 
@@ -80,6 +80,8 @@ async function buildJson<T>(label: string, opts: Omit<Parameters<typeof extractJ
 
 // ---------- figures ----------
 
+let courseTitle = "";
+
 async function captionFigures(courseDir: string, images: ImageRef[], sources: Source[]): Promise<Chunk[]> {
   const cacheFile = path.join(courseDir, ".cache", "captions.json");
   const cache: Record<string, string> = JSON.parse(await readFile(cacheFile, "utf8").catch(() => "{}"));
@@ -100,7 +102,7 @@ async function captionFigures(courseDir: string, images: ImageRef[], sources: So
         const caption = await patient(`caption ${ref.file}`, () =>
           describeImage(
             `data:image/${ext};base64,${bytes.toString("base64")}`,
-            `This image is from a student's notes for a university "Intro to LLMs" course (note: "${ref.noteTitle}"${ref.section ? `, section "${ref.section}"` : ""}). ` +
+            `This image is from a student's notes for a university "${courseTitle}" course (note: "${ref.noteTitle}"${ref.section ? `, section "${ref.section}"` : ""}). ` +
               "Describe it in detail for someone who cannot see it: what kind of figure it is (diagram, slide, chart, table, equation, screenshot), " +
               "ALL readable text, labels and formulas, and how the parts connect (arrows, flow, layers). Then one sentence on the concept it illustrates. " +
               "Plain text, no preamble, at most 200 words.",
@@ -145,7 +147,7 @@ interface Unit {
   key: string;
   code: string; // short label for the merge listing: L1, S2, N3, P
   label: string; // legend line
-  kind: "transcript" | "slides" | "notes" | "abstracts";
+  kind: "transcript" | "slides" | "tutorial" | "notes" | "abstracts";
   chunks: Chunk[];
 }
 
@@ -169,6 +171,7 @@ const outlineOf = (cs: Chunk[]) =>
 const UNIT_TEXT: Record<Unit["kind"], string> = {
   transcript: "one lecture transcript (speech-to-text, may have typos)",
   slides: "one lecture slide deck (text extracted per page)",
+  tutorial: "one tutorial sheet (problems and worked solutions, text extracted per page)",
   notes: "one page of a student's study notes (figure descriptions included)",
   abstracts: "the abstracts of the research papers on the course reading list",
 };
@@ -186,7 +189,7 @@ async function unitTopics(u: Unit) {
       schemaName: "source_topics",
       reasoningEffort: "low",
       system:
-        `You map ${UNIT_TEXT[u.kind]} from an 'Intro to LLMs' university course to the topics it teaches. ` +
+        `You map ${UNIT_TEXT[u.kind]} from an '${courseTitle}' university course to the topics it teaches. ` +
         `Return ${topicCount(u)} (the main subjects a student would ask about or be examined on), ` +
         "each a short textbook-style name (e.g. 'Quantization', 'Recurrent Neural Networks', 'Self-attention'), a one-sentence summary, " +
         "and the ids of the chunks that teach it. EVERY chunk id must appear under at least one topic.",
@@ -249,7 +252,7 @@ async function mergeOnce(items: { id: string; label: string; summary: string; me
       reasoningEffort: "low",
       system:
         "You build a course topic map from per-source topics (ids like T1; the code in brackets says which source(s) it came from: " +
-        "L = lecture transcript, S = slide deck, N = student notes, P = paper abstracts). Group items that are the SAME topic taught in " +
+        `L = lecture transcript, S = slide deck, ${ctx.legend.includes("U1 =") ? "U = tutorial sheet, " : ""}N = student notes, P = paper abstracts). Group items that are the SAME topic taught in ` +
         "DIFFERENT sources into one canonical topic with a textbook-style name (e.g. word2vec in a slide deck and in the notes). Items from " +
         "the same source are different topics: keep them separate unless they are near-duplicates. Never fold distinct topics into a broad " +
         "umbrella (e.g. keep Quantization separate from Fine-tuning, RNNs separate from Transformers). " +
@@ -319,6 +322,7 @@ export async function mergeTopics(lts: LectureTopic[], ctx: MergeContext, codeOf
 
 async function ingest(courseId: string, opts: { topics: boolean; images: boolean; dryRun: boolean }) {
   const m = MATERIAL[courseId]!;
+  courseTitle = m.title;
   const dir = path.join("data", "courses", m.dir);
   stepFile = path.join(dir, ".cache", "topics.json");
   steps = JSON.parse(await readFile(stepFile, "utf8").catch(() => "{}"));
@@ -327,7 +331,7 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
   const { sources, lectures, chunks: textChunks, images } = await loadMaterial(dir);
   const count = (k: Source["kind"]) => sources.filter((s) => s.kind === k).length;
   console.log(
-    `${courseId}: ${count("transcript")} transcript(s), ${count("slides")} slide deck(s), ${count("notes")} note(s), ${count("paper")} paper(s); ` +
+    `${courseId}: ${count("transcript")} transcript(s), ${count("slides")} slide deck(s), ${count("tutorial")} tutorial sheet(s), ${count("notes")} note(s), ${count("paper")} paper(s); ` +
       `${textChunks.length} text chunks; ${images.length} figure(s) embedded in notes`,
   );
   if (opts.dryRun) {
@@ -340,7 +344,10 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
     for (const s of sources.filter((x) => x.kind === "paper")) console.log(`\n  ${s.title} abstract: ${textChunks.find((c) => c.source === s.key)!.text.slice(0, 220)}…`);
     return;
   }
-  if (!textChunks.length) return console.log("  nothing to ingest");
+  if (!textChunks.length) {
+    console.log(`  nothing to ingest: add material under ${dir}/ (transcripts/, slides/, tutorials/, notes/, papers/)`);
+    return;
+  }
 
   // Figures: caption chunks sit right after their note's text chunks.
   const figures = opts.images && images.length ? await captionFigures(dir, images, sources) : [];
@@ -350,12 +357,14 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
   // Units the topic step reads (paper bodies are left out: they inherit their abstract's topics).
   const units: Unit[] = [];
   let sN = 0;
+  let uN = 0;
   let nN = 0;
   for (const s of sources) {
     const cs = chunks.filter((c) => c.source === s.key && c.kind !== "abstract" && c.kind !== "paper");
     if (!cs.length) continue;
     if (s.kind === "transcript") units.push({ key: s.key, code: `L${s.lecture}`, label: `Lecture ${s.lecture}: ${s.title}`, kind: "transcript", chunks: cs });
     else if (s.kind === "slides") units.push({ key: s.key, code: `S${++sN}`, label: `Slides: ${s.title}`, kind: "slides", chunks: cs });
+    else if (s.kind === "tutorial") units.push({ key: s.key, code: `U${++uN}`, label: `Tutorial: ${s.title}`, kind: "tutorial", chunks: cs });
     else if (s.kind === "notes") units.push({ key: s.key, code: `N${++nN}`, label: `Notes: ${s.title}`, kind: "notes", chunks: cs });
   }
   const abstracts = chunks.filter((c) => c.kind === "abstract");
@@ -436,14 +445,15 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
   await recreateCollection(m.collection);
   await upsertTexts(
     m.collection,
+    courseId,
     chunks.map((c, i) => ({
       id: i + 1,
       // Heading helps both BM25 and the dense model place the chunk.
       text: `${c.title}${c.section ? ` - ${c.section}` : ""}\n${c.text}`,
-      payload: { ...c, cite: citeLabel(c), topics: chunkTopics.get(c.id) ?? [] },
+      payload: { ...c, course: courseId, cite: citeLabel(c), topics: chunkTopics.get(c.id) ?? [] },
     })),
   );
-  console.log(`  upserted ${chunks.length} chunks into ${m.collection}`);
+  console.log(`  upserted ${chunks.length} chunks into ${m.collection} (every point tagged course="${courseId}")`);
 
   const srcMeta: MaterialSource[] = sources.map((s) => ({
     key: s.key,
@@ -473,8 +483,9 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
 if (/ingest-course/.test(process.argv[1] ?? "")) {
   const args = process.argv.slice(2);
   const ids = args.filter((a) => !a.startsWith("--"));
-  for (const id of ids.length ? ids : Object.keys(MATERIAL)) {
-    if (!MATERIAL[id]) throw new Error(`Unknown course "${id}". Known: ${Object.keys(MATERIAL).join(", ")}`);
+  for (const arg of ids.length ? ids : Object.keys(MATERIAL)) {
+    const id = resolveCourseId(arg);
+    if (!id) throw new Error(`Unknown course "${arg}". Known: ${Object.values(MATERIAL).map((x) => `${x.courseId} (${x.dir})`).join(", ")}`);
     await ingest(id, { topics: !args.includes("--no-topics"), images: !args.includes("--no-images"), dryRun: args.includes("--dry-run") });
   }
 }

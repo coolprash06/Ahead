@@ -9,11 +9,13 @@ import { PRIVACY_NOTE } from "@/lib/brand";
 import { PredictorPanel } from "./PredictorPanel";
 import type { ChatAnswer, Citation, Scope } from "@/lib/ai/chat";
 import type { CuratorProposal } from "@/lib/ai/curator";
-import { materialFor, type MaterialMeta, type MaterialTopic } from "@/lib/rag/courses";
+import { committedExamCount } from "@/lib/predict";
+import { MATERIAL_FOLDERS, materialFor, materialStatus, notesCoverage, type CourseMaterial, type MaterialMeta, type MaterialStatus, type MaterialTopic } from "@/lib/rag/courses";
 import { postWithStatus } from "@/lib/statusStream";
 import { getState, update, useAppState } from "@/lib/store";
 import {
   applyProposal,
+  approachSummary,
   curatorContext,
   describeProposal,
   doubtSlice,
@@ -22,6 +24,9 @@ import {
   recordCheck,
   rejectProposal,
   setPaperDetailed,
+  STYLE_LABEL,
+  subjectProfile,
+  subjectStrength,
   topicLevel,
   UNMATCHED,
   weakTopics,
@@ -33,7 +38,13 @@ import {
 } from "@/lib/twin";
 import type { AppState } from "@/lib/types";
 import { Markdown } from "./Markdown";
+import { STATUS_BADGE, STRENGTH_TONE, styleLine } from "./SubjectsView";
 import { Badge, Card, CourseChip, Loading } from "./ui";
+
+/** Starter questions per subject (others: built from the topic map). */
+const SUGGEST: Record<string, string[]> = {
+  llm: ["How is RAG different from just asking the LLM?", "What's the difference between term-based and embedding-based retrieval?", "What is HNSW?"],
+};
 
 interface Msg {
   role: "student" | "tutor";
@@ -72,12 +83,16 @@ export function CourseView({ courseId }: { courseId: string }) {
   if (!course || !m) {
     return (
       <Card>
-        <p className="text-sm text-zinc-600">No lecture material for this course yet. </p>
-        <Link href="/" className="text-sm text-indigo-600 underline">Back to Today</Link>
+        <p className="text-sm text-zinc-600">Unknown subject. </p>
+        <Link href="/subjects" className="text-sm text-indigo-600 underline">Back to Subjects</Link>
       </Card>
     );
   }
-  return <CourseInner s={s} courseId={courseId} courseTitle={course.title} chip={<CourseChip course={course} />} topics={m.meta.topics} lectures={m.meta.lectures} meta={m.meta} />;
+  // No topic map yet: show the course handout's topics (levels from grades / what the student said).
+  const fromHandout = !m.meta.topics.length;
+  const topics: MaterialTopic[] = fromHandout ? course.topics.map((t) => ({ id: t.id, name: t.name, summary: "", lectures: [], prerequisites: [], chunkCount: 0 })) : m.meta.topics;
+  const status = materialStatus(m, committedExamCount(courseId));
+  return <CourseInner key={courseId} s={s} courseId={courseId} courseTitle={course.title} chip={<CourseChip course={course} />} topics={topics} fromHandout={fromHandout} lectures={m.meta.lectures} meta={m.meta} material={m} status={status} />;
 }
 
 function CourseInner({
@@ -86,16 +101,22 @@ function CourseInner({
   courseTitle,
   chip,
   topics,
+  fromHandout,
   lectures,
   meta,
+  material,
+  status,
 }: {
   s: AppState;
   courseId: string;
   courseTitle: string;
   chip: React.ReactNode;
   topics: MaterialTopic[];
+  fromHandout: boolean;
   lectures: { n: number; date: string | null; title: string; slides: boolean }[];
   meta: MaterialMeta;
+  material: CourseMaterial;
+  status: MaterialStatus;
 }) {
   const twin = s.twin!;
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -272,24 +293,36 @@ function CourseInner({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         {chip}
-        <h1 className="text-2xl font-semibold tracking-tight">{courseTitle}: ask a doubt</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{courseTitle}</h1>
+        <Badge tone={STATUS_BADGE[status.level].tone}>{STATUS_BADGE[status.level].text}</Badge>
         <span className="text-xs text-zinc-500">
-          {meta.sources?.length
-            ? `${meta.sources.filter((x) => x.kind !== "paper").length} sources searchable`
-            : `${lectures.length} lecture${lectures.length === 1 ? "" : "s"} searchable`}
+          {status.level === "empty"
+            ? "nothing searchable yet"
+            : meta.sources?.length
+              ? `${meta.sources.filter((x) => x.kind !== "paper").length} sources searchable`
+              : `${lectures.length} lecture${lectures.length === 1 ? "" : "s"} searchable`}
         </span>
       </div>
+      {status.level === "partial" && (
+        <p className="-mt-3 text-xs text-amber-800">
+          {status.line} <span className="text-zinc-500">Not added yet: {status.missing.map((x) => x.split(" ")[0]).join(", ")}</span>
+        </p>
+      )}
 
       {pending.length > 0 && <Proposals pending={pending} twin={twin} />}
 
       <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
+        {status.level === "empty" ? (
+          <EmptyMaterial courseTitle={courseTitle} dir={material.dir} />
+        ) : (
         <Card className="flex min-h-[60vh] flex-col p-0">
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
             {msgs.length === 0 && (
               <div className="space-y-3 text-sm text-zinc-600">
-                <p>Ask anything about the course. Answers come from your lectures, slides and notes with citations, pitched at your level for each topic, and end with one quick check question.</p>
+                <p>Ask anything about {courseTitle}. Answers come only from this subject&apos;s material, with citations, pitched at your level for each topic and in the way that works for you in this subject, and end with one quick check question.</p>
+                <p className="text-xs text-zinc-500">{status.line}</p>
                 <div className="flex flex-wrap gap-2">
-                  {["How is RAG different from just asking the LLM?", "What's the difference between term-based and embedding-based retrieval?", "What is HNSW?"].map((x) => (
+                  {(SUGGEST[courseId] ?? topics.slice(0, 3).map((t) => `What is ${t.name}?`)).map((x) => (
                     <button key={x} onClick={() => send(x)} className="rounded-full border border-zinc-300 px-3 py-1 text-xs hover:bg-zinc-100">
                       {x}
                     </button>
@@ -400,15 +433,17 @@ function CourseInner({
             </div>
           </div>
         </Card>
+        )}
 
         <div className="space-y-4">
-          <TopicMap topics={topics} twin={twin} courseId={courseId} />
-          <MaterialPanel meta={meta} lectures={lectures} twin={twin} courseId={courseId} />
+          <SubjectTwin twin={twin} courseId={courseId} courseTitle={courseTitle} material={material} />
+          <TopicMap topics={topics} twin={twin} courseId={courseId} fromHandout={fromHandout} />
+          {status.level !== "empty" && <MaterialPanel meta={meta} lectures={lectures} twin={twin} courseId={courseId} />}
           <p className="text-[11px] leading-snug text-zinc-500">{PRIVACY_NOTE}</p>
         </div>
       </div>
 
-      <PredictorPanel s={s} courseId={courseId} />
+      <PredictorPanel s={s} courseId={courseId} noTopics={fromHandout} dir={material.dir} />
     </div>
   );
 }
@@ -421,7 +456,7 @@ function MaterialPanel({ meta, lectures, twin, courseId }: { meta: MaterialMeta;
   return (
     <Card className="space-y-3 p-4">
       <h2 className="text-sm font-medium">Course material</h2>
-      <div>
+      {lectures.length > 0 && <div>
         <h3 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Lectures</h3>
         <ul className="space-y-0.5 text-xs text-zinc-600">
           {lectures.map((l) => (
@@ -432,12 +467,20 @@ function MaterialPanel({ meta, lectures, twin, courseId }: { meta: MaterialMeta;
             </li>
           ))}
         </ul>
-      </div>
+      </div>}
       {of("slides").length > 0 && (
         <div>
           <h3 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Slides</h3>
           <ul className="space-y-0.5 text-xs text-zinc-600">
             {of("slides").map((x) => <li key={x.key}>{x.title}</li>)}
+          </ul>
+        </div>
+      )}
+      {of("tutorial").length > 0 && (
+        <div>
+          <h3 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Tutorials</h3>
+          <ul className="space-y-0.5 text-xs text-zinc-600">
+            {of("tutorial").map((x) => <li key={x.key}>{x.title}</li>)}
           </ul>
         </div>
       )}
@@ -479,7 +522,7 @@ function MaterialPanel({ meta, lectures, twin, courseId }: { meta: MaterialMeta;
   );
 }
 
-function TopicMap({ topics, twin, courseId }: { topics: MaterialTopic[]; twin: Twin; courseId: string }) {
+function TopicMap({ topics, twin, courseId, fromHandout }: { topics: MaterialTopic[]; twin: Twin; courseId: string; fromHandout: boolean }) {
   const weak = weakTopics(twin, courseId);
   const byId = new Map(topics.map((t) => [t.id, t]));
   if (!topics.length) return null;
@@ -508,7 +551,11 @@ function TopicMap({ topics, twin, courseId }: { topics: MaterialTopic[]; twin: T
           );
         })}
       </ul>
-      <p className="mt-2 text-[11px] text-zinc-400">Hover a level to see why. Topics and links were extracted from your lectures, slides, notes and paper abstracts.</p>
+      <p className="mt-2 text-[11px] text-zinc-400">
+        {fromHandout
+          ? "From the course handout: no material yet, so levels come from your grades and what you told Ahead. Hover a level to see why."
+          : "Hover a level to see why. Topics and links were extracted from this subject's lectures, slides, tutorials, notes and paper abstracts."}
+      </p>
     </Card>
   );
 }
@@ -548,5 +595,65 @@ function Proposals({ pending, twin }: { pending: TwinProposal[]; twin: Twin }) {
         })}
       </div>
     </section>
+  );
+}
+
+function EmptyMaterial({ courseTitle, dir }: { courseTitle: string; dir: string }) {
+  return (
+    <Card className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold">No material for {courseTitle} yet</h2>
+        <p className="text-sm text-zinc-600">The doubt chat, topic map and predicted questions are built from this subject&apos;s own material. Fill any of these folders:</p>
+      </div>
+      <ul className="space-y-1 font-mono text-xs text-zinc-700">
+        {MATERIAL_FOLDERS.map((f) => (
+          <li key={f.folder}>
+            data/courses/{dir}/{f.folder}/ <span className="font-sans text-zinc-500">· {f.label}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="rounded-lg bg-zinc-50 p-3 font-mono text-xs text-zinc-700">
+        npm run ingest -- {dir}
+        <br />
+        npm run predict -- {dir} <span className="font-sans text-zinc-500">(once past papers are in)</span>
+      </div>
+      <p className="text-xs text-zinc-500">
+        Your plan and exam risk for this subject already work (<Link href="/" className="underline">Today</Link>, <Link href="/plan" className="underline">Plan</Link>): they come from the course handout and your grades, not from the material.
+      </p>
+    </Card>
+  );
+}
+
+/** This subject's side of the twin (strength, style, what worked here, confusions, notes coverage). */
+function SubjectTwin({ twin, courseId, courseTitle, material }: { twin: Twin; courseId: string; courseTitle: string; material: CourseMaterial }) {
+  const st = subjectStrength(twin, courseId);
+  const pr = subjectProfile(twin, courseId);
+  const a = approachSummary(twin, courseId);
+  const own = (x: ExplanationStyle) => (a.fromSubject.includes(x) ? "" : " (default)");
+  const notes = notesCoverage(material, "Your");
+  return (
+    <Card className="space-y-2 p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="text-sm font-medium">Your twin in this subject</h2>
+        <span title={st.why}>
+          <Badge tone={STRENGTH_TONE[st.level]}>{st.level}</Badge>
+        </span>
+      </div>
+      <ul className="space-y-1 text-xs text-zinc-600">
+        <li>{styleLine(twin, courseId)}</li>
+        {(a.worked.length > 0 || a.failed.length > 0) && (
+          <li>
+            {a.worked.length > 0 && <span className="text-emerald-700">works: {a.worked.map((x) => STYLE_LABEL[x] + own(x)).join(", ")}</span>}
+            {a.worked.length > 0 && a.failed.length > 0 && " · "}
+            {a.failed.length > 0 && <span className="text-red-700">avoid: {a.failed.map((x) => STYLE_LABEL[x] + own(x)).join(", ")}</span>}
+          </li>
+        )}
+        {pr.recurringConfusions.length > 0 && <li>Keeps coming back to: {pr.recurringConfusions.join(", ")}</li>}
+        <li>{notes.line}</li>
+      </ul>
+      <p className="text-[11px] text-zinc-400">
+        The chat explains {courseTitle} this way. Only chats about this subject change it. <Link href="/twin" className="underline">Edit on Your Twin</Link>
+      </p>
+    </Card>
   );
 }

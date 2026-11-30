@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { curate } from "@/lib/ai/curator";
 import { statusStream } from "@/lib/llm";
+import { materialFor } from "@/lib/rag/courses";
 
 export const maxDuration = 60;
 
@@ -23,5 +24,8 @@ const Body = z.object({
 export async function POST(request: Request) {
   const parsed = Body.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Bad request." }, { status: 400 });
-  return statusStream((status) => curate(parsed.data, status));
+  // Scoped to ONE subject: proposals may only name that subject's own topics (from the server's map, not the client's list).
+  const m = materialFor(parsed.data.courseId);
+  if (!m || !m.meta.topics.length) return Response.json({ error: "No topic map for this subject yet." }, { status: 404 });
+  return statusStream((status) => curate({ ...parsed.data, topics: m.meta.topics.map((t) => t.name) }, status));
 }

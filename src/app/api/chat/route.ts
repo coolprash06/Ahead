@@ -5,8 +5,8 @@
 import { z } from "zod";
 import { answerDoubt } from "@/lib/ai/chat";
 import { RouteError, statusStream } from "@/lib/llm";
-import { materialFor } from "@/lib/rag/courses";
-import { LEVELS, STYLES } from "@/lib/twin";
+import { materialFor, materialStatus } from "@/lib/rag/courses";
+import { LEVELS, STRENGTHS, STYLES } from "@/lib/twin";
 
 export const maxDuration = 60;
 
@@ -20,6 +20,7 @@ const Body = z.object({
   tried: z.array(Style).max(6),
   slice: z
     .object({
+      strength: z.enum(STRENGTHS),
       styles: z.array(Style).max(6),
       depth: z.enum(["short", "detailed"]),
       mathComfort: z.number().min(1).max(5),
@@ -41,7 +42,8 @@ export async function POST(request: Request) {
   if (!parsed.success) return Response.json({ error: "Bad request." }, { status: 400 });
   const body = parsed.data;
   if (body.turns.at(-1)!.role !== "student") return Response.json({ error: "Last turn must be the student's." }, { status: 400 });
-  if (!materialFor(body.courseId)) return Response.json({ error: "No course material for this course yet." }, { status: 404 });
+  const m = materialFor(body.courseId);
+  if (!m || materialStatus(m).level === "empty") return Response.json({ error: "No course material for this subject yet: add files under data/courses/ and run npm run ingest." }, { status: 404 });
 
   return statusStream(async (status) => {
     status("Searching the lectures…");

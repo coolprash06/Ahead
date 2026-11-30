@@ -38,10 +38,12 @@ export interface ChatRequest {
 
 interface ChunkPayload {
   id: string;
+  /** Subject id: every search is filtered on it (strict per-subject isolation). */
+  course: string;
   source: string;
   lecture: number | null;
   title: string;
-  kind: "transcript" | "slides" | "notes" | "image" | "abstract" | "paper";
+  kind: "transcript" | "slides" | "tutorial" | "notes" | "image" | "abstract" | "paper";
   section: string | null;
   page: number | null;
   text: string;
@@ -96,8 +98,15 @@ const LEVEL_RULE: Record<Level, string> = {
 function profileLines(s: DoubtSlice | null, topics: string[], tried: ExplanationStyle[]): string[] {
   if (!s) return ["No student profile: use intermediate level."];
   const lv = topics.filter((t) => s.levels[t]).map((t) => `${t}: ${s.levels[t]}`);
+  const STRENGTH_RULE: Record<DoubtSlice["strength"], string> = {
+    weak: "struggling in this subject overall: keep it gentle and concrete",
+    "weak-to-intermediate": "still building confidence in this subject: intuition before formalism",
+    intermediate: "doing fine in this subject",
+    strong: "strong in this subject: be concise and precise, skip the basics",
+  };
   const lines = [
-    `Level per topic: ${lv.join("; ") || "intermediate"}.`,
+    `This subject: ${STRENGTH_RULE[s.strength]}. Use the per-topic level below for the pitch.`,
+    `Level per topic: ${lv.join("; ") || (s.strength === "strong" ? "advanced" : s.strength === "intermediate" ? "intermediate" : "beginner")}.`,
     `Prefers: ${s.styles.join(", ")}; length ${s.depth === "short" ? "short (<=150 words)" : "detailed (<=300 words)"}; math comfort ${s.mathComfort}/5${s.prefersCode ? "; likes small code snippets" : ""}; language ${s.language}.`,
   ];
   if (s.worked.length) lines.push(`Approaches that worked for them before: ${s.worked.join(", ")}.`);
@@ -136,7 +145,7 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn, model?:
   const followUp = !!req.pendingCheck || FOLLOW_UP.test(last) || last.split(/\s+/).length < 4;
   const query = followUp && req.anchorQuestion ? `${req.anchorQuestion} ${last}` : last;
 
-  const hits = await hybridSearch<ChunkPayload>(m.collection, query.slice(0, 500), 5, req.detailedPapers ?? []);
+  const hits = await hybridSearch<ChunkPayload>(m.collection, req.courseId, query.slice(0, 500), 5, req.detailedPapers ?? []);
   const chunks = hits.map((h) => h.payload);
 
   // Topics the excerpts are about, most frequent first.

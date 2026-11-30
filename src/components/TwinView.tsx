@@ -14,12 +14,20 @@ import { postWithStatus } from "@/lib/statusStream";
 import { getState, update, useAppState } from "@/lib/store";
 import {
   approachSummary,
+  blankCourse,
+  editSubjectApproach,
+  editSubjectProfile,
+  effectiveLearning,
+  profilePath,
+  STRENGTHS,
+  subjectProfile,
+  subjectStrength,
+  type Strength,
   coursePercent,
   describeProposal,
   editApproach,
   editCourse,
   editPhrasing,
-  editRecurring,
   editTopicLevel,
   editTrait,
   fallbackSummary,
@@ -41,7 +49,9 @@ import {
   type Twin,
   type TwinCourse,
 } from "@/lib/twin";
+import { MATERIAL, materialFor, notesCoverage } from "@/lib/rag/courses";
 import type { AppState, Course } from "@/lib/types";
+import { STRENGTH_TONE } from "./SubjectsView";
 import { Badge, Card, CourseChip, Loading } from "./ui";
 
 const LEVEL_TONE: Record<Level, "red" | "amber" | "green"> = { beginner: "red", intermediate: "amber", advanced: "green" };
@@ -88,6 +98,7 @@ function TwinInner({ s, twin }: { s: AppState; twin: Twin }) {
           <Timeline twin={twin} />
         </div>
       </div>
+      <SubjectProfiles s={s} twin={twin} />
       <section className="space-y-3">
         <h2 className="text-lg font-semibold tracking-tight">Your courses</h2>
         {s.courses.map((c) => (
@@ -253,13 +264,12 @@ function Traits({ s, twin }: { s: AppState; twin: Twin }) {
     { path: "learning.mathComfort", label: "Comfort with maths", value: `${l.mathComfort}/5`, editor: (d) => <EditNumber value={l.mathComfort} min={1} max={5} suffix="/5" onSave={(v) => (setTwin((t) => editTrait(t, "learning", "mathComfort", Math.round(v))), d())} /> },
     { path: "learning.prefersCode", label: "Likes code snippets", value: l.prefersCode ? "Yes" : "No", editor: (d) => <EditSelect value={l.prefersCode ? "yes" : "no"} options={["yes", "no"]} onSave={(v) => (setTwin((t) => editTrait(t, "learning", "prefersCode", v === "yes")), d())} /> },
     { path: "doubts.phrasing", label: "How you ask questions", value: twin.doubts.phrasing ?? "not known yet", usage: "Learned from the questions you ask in the doubt chat.", editor: (d) => <EditSelect value={twin.doubts.phrasing ?? ""} options={["", ...PHRASINGS]} onSave={(v) => (setTwin((t) => editPhrasing(t, (v || null) as Twin["doubts"]["phrasing"])), d())} /> },
-    { path: "doubts.recurringConfusions", label: "Keeps coming back to", value: twin.doubts.recurringConfusions.join("; ") || "nothing yet", usage: "Topics you've asked about 3+ times in the doubt chat.", editor: (d) => <EditText value={twin.doubts.recurringConfusions.join("; ")} onSave={(v) => (setTwin((t) => editRecurring(t, v.split(";").map((x) => x.trim()).filter(Boolean))), d())} /> },
   ];
   return (
     <Card className="space-y-5">
       <TraitGroup title="How you work" hint={`Learned from ${b.basedOnTasks} finished tasks`} twin={twin} items={work} />
       <TraitGroup title="Goals" twin={twin} items={goals} />
-      <TraitGroup title="How you learn" twin={twin} items={learn} />
+      <TraitGroup title="How you learn" hint="Global defaults: each subject below can override them" twin={twin} items={learn} />
     </Card>
   );
 }
@@ -375,8 +385,8 @@ function WhatWorks({ twin }: { twin: Twin }) {
   const f = twin.approaches.failed;
   return (
     <Card>
-      <h2 className="text-sm font-semibold">What works for you</h2>
-      <p className="mb-3 text-[11px] text-zinc-500">From your answers to the doubt chat&apos;s check questions: an approach &quot;landed&quot; when you got the check right after it.</p>
+      <h2 className="text-sm font-semibold">What works for you, across all subjects</h2>
+      <p className="mb-3 text-[11px] text-zinc-500">From your answers to the doubt chat&apos;s check questions in every subject: an approach &quot;landed&quot; when you got the check right after it. A subject&apos;s own results (below) win over these inside that subject.</p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {STYLES.map((st) => {
           const verdict = sum.worked.includes(st) ? "worked" : sum.failed.includes(st) ? "failed" : null;
@@ -425,7 +435,7 @@ function Timeline({ twin }: { twin: Twin }) {
       <h2 className="text-sm font-semibold">What Ahead has learned</h2>
       <p className="mb-3 text-[11px] text-zinc-500">After each doubt-chat session the Twin Curator proposes updates, quoting what you said. Nothing changes until you accept.</p>
       {twin.pending.length > 0 && (
-        <Link href="/course/llm" className="mb-3 block rounded-md bg-indigo-50 px-2 py-1.5 text-xs text-indigo-800 hover:bg-indigo-100">
+        <Link href={`/course/${twin.pending[0]!.courseId}`} className="mb-3 block rounded-md bg-indigo-50 px-2 py-1.5 text-xs text-indigo-800 hover:bg-indigo-100">
           {twin.pending.length} proposal{twin.pending.length === 1 ? "" : "s"} waiting for you →
         </Link>
       )}
@@ -440,6 +450,7 @@ function Timeline({ twin }: { twin: Twin }) {
                 <span>{new Date(e.decidedAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>
                 <Badge tone={e.outcome === "accepted" ? "green" : "zinc"}>{e.outcome}</Badge>
                 <span>{Math.round(e.confidence * 100)}% sure</span>
+                <span className="rounded bg-zinc-100 px-1.5 text-zinc-600" title="Only this subject's profile was changed">{(e.courseId === "ppl" ? "POPL" : e.courseId).toUpperCase()}</span>
               </div>
               <p className={`text-sm ${e.outcome === "rejected" ? "text-zinc-500 line-through decoration-zinc-300" : "text-zinc-900"}`}>{describeProposal(e)}</p>
               <blockquote className="mt-0.5 border-l-2 border-indigo-200 pl-2 text-xs italic text-zinc-600">You said: “{e.evidence}”</blockquote>
@@ -694,7 +705,7 @@ function diffSituation(twin: Twin, p: ParsedSituation, courses: Course[]): Chang
     const cpath = (k: string) => `academics.courses.${c.courseId}.${k}`;
     const setCourse = (t: Twin, fn: (x: TwinCourse) => TwinCourse): Twin => {
       const has = !!twinCourse(t, c.courseId);
-      const courses2 = has ? t.academics.courses.map((x) => (x.courseId === c.courseId ? fn(x) : x)) : [...t.academics.courses, fn({ courseId: c.courseId, grades: [], targetGrade: null, confidence: null, weakTopics: [], strongTopics: [], notes: "" })];
+      const courses2 = has ? t.academics.courses.map((x) => (x.courseId === c.courseId ? fn(x) : x)) : [...t.academics.courses, fn(blankCourse(c.courseId))];
       return { ...t, academics: { ...t.academics, courses: courses2 } };
     };
     for (const [list, other, word] of [["weakTopics", "strongTopics", "weak"], ["strongTopics", "weakTopics", "strong"]] as const) {
@@ -859,6 +870,187 @@ function UpdatePanel({ s, twin }: { s: AppState; twin: Twin }) {
           <p className="text-[11px] text-zinc-500">Ahead&apos;s AI reads this and suggests changes with the words it read them from. Nothing changes until you apply, and fields you set yourself are never touched.</p>
         </div>
       )}
+    </Card>
+  );
+}
+
+// ---------------- per-subject profiles ----------------
+
+const DEPTHS = ["short", "detailed"] as const;
+
+/** One card per subject, side by side: the subject's overrides of the global defaults + what was learned there. */
+function SubjectProfiles({ s, twin }: { s: AppState; twin: Twin }) {
+  const subjects = Object.keys(MATERIAL)
+    .map((id) => s.courses.find((c) => c.id === id))
+    .filter((c): c is Course => !!c);
+  return (
+    <section className="space-y-3">
+      <div>
+        <h2 className="text-lg font-semibold tracking-tight">Your twin, per subject</h2>
+        <p className="text-xs text-zinc-500">
+          Each subject keeps its own strength, explanation style, what worked, recurring confusions and notes coverage. Anything not set falls back to your global defaults above (marked &quot;default&quot;). The Twin Curator only updates the subject a chat was about.
+        </p>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {subjects.map((c) => (
+          <SubjectProfileCard key={c.id} course={c} twin={twin} />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function SubjectProfileCard({ course, twin }: { course: Course; twin: Twin }) {
+  const cid = course.id;
+  const [editStyles, setEditStyles] = useState(false);
+  const st = subjectStrength(twin, cid);
+  const pr = subjectProfile(twin, cid);
+  const L = effectiveLearning(twin, cid);
+  const a = approachSummary(twin, cid);
+  const m = materialFor(cid);
+  const notes = notesCoverage(m, "Your");
+  const topicNames = m?.meta.topics.length ? m.meta.topics.map((t) => t.name) : course.topics.map((t) => t.name);
+  const levels = topicNames.map((n) => topicLevel(twin, cid, n).level);
+  const count = (l: Level) => levels.filter((x) => x === l).length;
+  const pathTag = (k: string) => (L.fromSubject.includes(k as never) ? <Tag tag={sourceTag(twin, profilePath(cid, k))} /> : <Tag tag="default" />);
+  const chats = Object.values(pr.approaches.worked).reduce((x, n) => x + (n ?? 0), 0) + Object.values(pr.approaches.failed).reduce((x, n) => x + (n ?? 0), 0);
+  const row = "flex flex-wrap items-center gap-1.5";
+  const sel = "rounded border border-zinc-300 px-1 py-0.5 text-[11px]";
+  return (
+    <Card className="space-y-3 p-4">
+      <div className="flex items-center gap-2">
+        <CourseChip course={course} />
+        <Link href={`/course/${cid}`} className="truncate text-sm font-semibold hover:underline">
+          {course.title}
+        </Link>
+      </div>
+
+      <div className="space-y-1">
+        <div className={row}>
+          <span className="text-[11px] text-zinc-500">Strength</span>
+          <Badge tone={STRENGTH_TONE[st.level]}>{st.level}</Badge>
+          <Tag tag={st.tag} />
+        </div>
+        <p className="text-[11px] text-zinc-500">{st.why}</p>
+        <select
+          className={sel}
+          value={pr.strength ?? ""}
+          onChange={(e) => setTwin((t) => editSubjectProfile(t, cid, "strength", (e.target.value || null) as Strength | null))}
+        >
+          <option value="">from grades</option>
+          {STRENGTHS.map((x) => (
+            <option key={x} value={x}>
+              {x}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="space-y-1">
+        <div className={row}>
+          <span className="text-[11px] text-zinc-500">Explain with</span>
+          <span className="text-xs font-medium text-zinc-900">{L.styles.map((x) => STYLE_LABEL[x]).join(", ")}</span>
+          {pathTag("styles")}
+        </div>
+        {L.fromSubject.includes("styles") && twin.reasons[profilePath(cid, "styles")] && <p className="text-[11px] text-zinc-500">{twin.reasons[profilePath(cid, "styles")]}</p>}
+        {editStyles ? (
+          <EditMulti value={L.styles} options={[...STYLES]} labels={STYLE_LABEL} onSave={(v) => (setTwin((t) => editSubjectProfile(t, cid, "styles", v.length ? (v as ExplanationStyle[]) : null)), setEditStyles(false))} />
+        ) : (
+          <div className="flex gap-2 text-[11px]">
+            <button onClick={() => setEditStyles(true)} className="text-indigo-600 hover:underline">
+              Edit
+            </button>
+            {pr.styles && (
+              <button onClick={() => setTwin((t) => editSubjectProfile(t, cid, "styles", null))} className="text-zinc-500 underline">
+                use default
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-1">
+          <div className={row}>
+            <span className="text-[11px] text-zinc-500">Length</span>
+            {pathTag("depth")}
+          </div>
+          <select className={sel} value={pr.depth ?? ""} onChange={(e) => setTwin((t) => editSubjectProfile(t, cid, "depth", (e.target.value || null) as "short" | "detailed" | null))}>
+            <option value="">default ({twin.learning.depth})</option>
+            {DEPTHS.map((x) => (
+              <option key={x} value={x}>
+                {x}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1">
+          <div className={row}>
+            <span className="text-[11px] text-zinc-500">Maths</span>
+            {pathTag("mathComfort")}
+          </div>
+          <select className={sel} value={pr.mathComfort ?? ""} onChange={(e) => setTwin((t) => editSubjectProfile(t, cid, "mathComfort", e.target.value ? Number(e.target.value) : null))}>
+            <option value="">default ({twin.learning.mathComfort}/5)</option>
+            {[1, 2, 3, 4, 5].map((x) => (
+              <option key={x} value={x}>
+                {x}/5
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="space-y-1">
+        <span className="text-[11px] text-zinc-500">What worked here {chats ? `(${chats} checks in this subject)` : "(no chats in this subject yet)"}</span>
+        <div className="flex flex-wrap gap-1">
+          {a.worked.map((x) => (
+            <button
+              key={x}
+              title={a.fromSubject.includes(x) ? "From this subject's chats. Click: \"doesn't work here\"" : "Your global setting (no chats in this subject). Click: \"doesn't work here\""}
+              onClick={() => setTwin((t) => editSubjectApproach(t, cid, x, "failed"))}
+              className={`rounded-full px-2 py-0.5 text-[11px] ${a.fromSubject.includes(x) ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" : "bg-zinc-50 text-zinc-500 ring-1 ring-zinc-200"}`}
+            >
+              ✓ {STYLE_LABEL[x]}
+            </button>
+          ))}
+          {a.failed.map((x) => (
+            <button
+              key={x}
+              title={a.fromSubject.includes(x) ? "From this subject's chats. Click: \"works here\"" : "Your global setting (no chats in this subject). Click: \"works here\""}
+              onClick={() => setTwin((t) => editSubjectApproach(t, cid, x, "worked"))}
+              className={`rounded-full px-2 py-0.5 text-[11px] ${a.fromSubject.includes(x) ? "bg-red-50 text-red-700 ring-1 ring-red-200" : "bg-zinc-50 text-zinc-500 ring-1 ring-zinc-200"}`}
+            >
+              ✗ {STYLE_LABEL[x]}
+            </button>
+          ))}
+          {!a.worked.length && !a.failed.length && <span className="text-[11px] text-zinc-400">nothing yet</span>}
+        </div>
+      </div>
+
+      <div className="space-y-0.5">
+        <span className="text-[11px] text-zinc-500">Keeps coming back to</span>
+        <p className="text-xs text-zinc-800">{pr.recurringConfusions.join("; ") || <span className="text-zinc-400">nothing yet</span>}</p>
+      </div>
+
+      <div className="space-y-0.5">
+        <span className="text-[11px] text-zinc-500">Topic levels ({topicNames.length} topics{m?.meta.topics.length ? "" : ", from the handout"})</span>
+        <div className="flex flex-wrap gap-1 text-[11px]">
+          <Badge tone="red">{count("beginner")} beginner</Badge>
+          <Badge tone="amber">{count("intermediate")} intermediate</Badge>
+          <Badge tone="green">{count("advanced")} advanced</Badge>
+        </div>
+      </div>
+
+      <div className="space-y-0.5">
+        <div className={row}>
+          <span className="text-[11px] text-zinc-500">Notes quality</span>
+          {notes.quality && <Badge tone={notes.quality === "good" ? "green" : notes.quality === "partial" ? "amber" : "red"}>{notes.quality}</Badge>}
+          <span title="Measured: share of this subject's topics that your own notes were tagged with at ingest.">
+            <Tag tag="learned from usage" />
+          </span>
+        </div>
+        <p className="text-xs text-zinc-700">{notes.line}</p>
+      </div>
     </Card>
   );
 }

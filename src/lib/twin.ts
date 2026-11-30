@@ -7,7 +7,14 @@
 //     "usage"    learned from how they use the app (behaviour learner below)
 //     "chat"     proposed by the Twin Curator from a doubt-chat session and
 //                accepted by the student ("inferred from chat")
-// - Other features never read the whole twin: they call getTwinContext(purpose)
+// - Two layers: GLOBAL defaults (learning style, depth, maths comfort, phrasing…) and a
+//   per-SUBJECT profile (TwinCourse.profile) that overrides them for one subject:
+//   strength, explanation style/length/maths, recurring confusions, approaches that
+//   worked/failed there, phrasing. Notes quality is measured from the material
+//   (notesCoverage in rag/courses.ts), never guessed. Readers resolve subject first,
+//   then global (effectiveLearning / approachSummary(t, courseId)).
+// - The Curator only ever writes into the profile of the subject the chat was about.
+// - Other features never read the whole twin: they call getTwinContext(purpose, courseId)
 //   and get a short text slice with only the fields that purpose needs. That
 //   slice is the only twin data that leaves the browser (in that one request).
 
@@ -65,8 +72,40 @@ export interface GradeEntry {
   outOf: number;
 }
 
+/** How the student is doing in a subject overall (drives the default pitch of explanations). */
+export const STRENGTHS = ["weak", "weak-to-intermediate", "intermediate", "strong"] as const;
+export type Strength = (typeof STRENGTHS)[number];
+export type Phrasing = "vague" | "precise" | "conceptual" | "procedural";
+export type ApproachCounts = { worked: Partial<Record<ExplanationStyle, number>>; failed: Partial<Record<ExplanationStyle, number>> };
+
+/**
+ * Per-subject layer of the twin. Every null / empty field falls back to the global default
+ * (Twin.learning, Twin.approaches, Twin.doubts.phrasing). Provenance lives in Twin.sources under
+ * `academics.courses.<id>.profile.<field>`.
+ */
+export interface SubjectProfile {
+  /** null = estimated from grades (subjectStrength()). */
+  strength: Strength | null;
+  styles: ExplanationStyle[] | null;
+  depth: "short" | "detailed" | null;
+  mathComfort: number | null;
+  phrasing: Phrasing | null;
+  /** Topics of THIS subject asked about RECURRING_AT+ times, or accepted from the Curator. */
+  recurringConfusions: string[];
+  /** Check-question outcomes per explanation approach, in this subject's chats only. */
+  approaches: ApproachCounts;
+  /** "Works for me / doesn't" set by the student for this subject. */
+  approachPins: Partial<Record<ExplanationStyle, "worked" | "failed">>;
+}
+
+export function blankProfile(): SubjectProfile {
+  return { strength: null, styles: null, depth: null, mathComfort: null, phrasing: null, recurringConfusions: [], approaches: { worked: {}, failed: {} }, approachPins: {} };
+}
+
 export interface TwinCourse {
   courseId: string;
+  /** Per-subject overrides of the global defaults (normalizeTwin fills it for older states). */
+  profile: SubjectProfile;
   grades: GradeEntry[];
   targetGrade: Grade | null;
   /** Self-rated, 1 (lost) .. 5 (on top of it). */
@@ -206,6 +245,55 @@ export function twinCourse(t: Twin, courseId: string): TwinCourse | undefined {
   return t.academics.courses.find((c) => c.courseId === courseId);
 }
 
+/** The subject's profile (blank = everything falls back to the global defaults). */
+export function subjectProfile(t: Twin, courseId: string): SubjectProfile {
+  return twinCourse(t, courseId)?.profile ?? blankProfile();
+}
+
+export const profilePath = (courseId: string, key: string) => `academics.courses.${courseId}.profile.${key}`;
+
+/** Overall strength in a subject: what the student said / accepted, else from grades. */
+export function subjectStrength(t: Twin, courseId: string): { level: Strength; why: string; tag: SourceTag } {
+  const pr = subjectProfile(t, courseId);
+  const path = profilePath(courseId, "strength");
+  if (pr.strength) return { level: pr.strength, why: t.reasons[path] ?? (t.sources[path] === "chat" ? "From a chat session (you accepted it)." : "You set this."), tag: sourceTag(t, path) };
+  const p = coursePercent(twinCourse(t, courseId));
+  if (p == null) return { level: "intermediate", why: "No grades or chats yet: starting in the middle.", tag: "default" };
+  const level: Strength = p < 50 ? "weak" : p < 65 ? "weak-to-intermediate" : p < 80 ? "intermediate" : "strong";
+  return { level, why: `From your grades in this subject so far (${p}%).`, tag: "you told us" };
+}
+
+/** Learning preferences for one subject: the subject's override where set, else the global default. */
+export interface EffectiveLearning {
+  styles: ExplanationStyle[];
+  depth: "short" | "detailed";
+  mathComfort: number;
+  prefersCode: boolean;
+  language: string;
+  phrasing: Phrasing | null;
+  /** Which fields came from the subject profile (the rest are global defaults). */
+  fromSubject: ("styles" | "depth" | "mathComfort" | "phrasing")[];
+}
+
+export function effectiveLearning(t: Twin, courseId?: string): EffectiveLearning {
+  const pr = courseId ? subjectProfile(t, courseId) : blankProfile();
+  const fromSubject: EffectiveLearning["fromSubject"] = [];
+  const pick = <V,>(k: EffectiveLearning["fromSubject"][number], sub: V | null, glob: V): V => {
+    const has = sub !== null && !(Array.isArray(sub) && !sub.length);
+    if (has) fromSubject.push(k);
+    return has ? (sub as V) : glob;
+  };
+  return {
+    styles: pick("styles", pr.styles, t.learning.styles),
+    depth: pick("depth", pr.depth, t.learning.depth),
+    mathComfort: pick("mathComfort", pr.mathComfort, t.learning.mathComfort),
+    phrasing: pick("phrasing", pr.phrasing, t.doubts.phrasing),
+    prefersCode: t.learning.prefersCode,
+    language: t.learning.language,
+    fromSubject,
+  };
+}
+
 /** Percent scored so far in a course (null if no grades entered). */
 export function coursePercent(c: TwinCourse | undefined): number | null {
   if (!c || !c.grades.length) return null;
@@ -216,9 +304,10 @@ export function coursePercent(c: TwinCourse | undefined): number | null {
 
 /** Weak topics = what the student said + what keeps coming up in doubts. */
 export function weakTopics(t: Twin, courseId?: string): string[] {
-  const said = t.academics.courses.filter((c) => !courseId || c.courseId === courseId).flatMap((c) => c.weakTopics);
-  const asked = t.doubts.log.filter((d) => !courseId || d.courseId === courseId).map((d) => d.topic);
-  const recurring = t.doubts.recurringConfusions.filter((x) => asked.includes(x));
+  const cs = t.academics.courses.filter((c) => !courseId || c.courseId === courseId);
+  const said = cs.flatMap((c) => c.weakTopics);
+  // Recurring confusions are per subject, so one subject's never mark another's topics weak.
+  const recurring = cs.flatMap((c) => c.profile?.recurringConfusions ?? []);
   return [...new Set([...said, ...recurring])];
 }
 
@@ -343,8 +432,17 @@ export function logDoubt(t: Twin, d: Omit<DoubtEntry, "at">, phrasing?: Twin["do
           .sort((a, b) => b[1] - a[1])
           .map(([k]) => k);
   if (t.sources["doubts.phrasing"] === "you") phrasing = undefined;
+  // Per subject: topics of THIS subject asked RECURRING_AT+ times (kept as-is if the student edited the list).
+  let academics = t.academics;
+  if (d.topic !== UNMATCHED && t.sources[profilePath(d.courseId, "recurringConfusions")] !== "you") {
+    const counts = new Map<string, number>();
+    for (const x of log) if (x.courseId === d.courseId && x.topic !== UNMATCHED) counts.set(x.topic, (counts.get(x.topic) ?? 0) + 1);
+    const fromLog = [...counts.entries()].filter(([, n]) => n >= RECURRING_AT).map(([k]) => k);
+    academics = withProfile(t, d.courseId, (pr) => ({ ...pr, recurringConfusions: [...new Set([...pr.recurringConfusions, ...fromLog])] })).academics;
+  }
   return {
     ...t,
+    academics,
     doubts: { log, topicCounts, recurringConfusions, phrasing: phrasing ?? t.doubts.phrasing },
     sources: { ...t.sources, "doubts.phrasing": phrasing ? "usage" : (t.sources["doubts.phrasing"] ?? "usage") },
     updatedAt: new Date().toISOString(),
@@ -374,7 +472,17 @@ export function normalizeTwin(t: Twin): Twin {
     summary: t.summary ?? null,
     approachPins: t.approachPins ?? {},
     detailedPapers: t.detailedPapers ?? {},
+    academics: { ...t.academics, courses: t.academics.courses.map((c) => ({ ...c, profile: { ...blankProfile(), ...(c.profile ?? {}) } })) },
   };
+}
+
+/** Update (creating if needed) one subject's TwinCourse + profile. */
+function withProfile(t: Twin, courseId: string, fn: (pr: SubjectProfile) => SubjectProfile): Twin {
+  const cur = twinCourse(t, courseId);
+  const base = cur ?? blankCourse(courseId);
+  const next = { ...base, profile: fn(base.profile ?? blankProfile()) };
+  const courses = cur ? t.academics.courses.map((c) => (c.courseId === courseId ? next : c)) : [...t.academics.courses, next];
+  return { ...t, academics: { ...t.academics, courses } };
 }
 
 /** Mark a paper as discussed in detail in class (its full text becomes searchable) or back to abstract-only. */
@@ -436,23 +544,43 @@ export function recordCheck(t: Twin, courseId: string, topic: string, verdict: C
   const prev = t.topics[key] ?? { level: null, checks: NO_CHECKS };
   const topics = { ...t.topics, [key]: { ...prev, checks: { ...prev.checks, [verdict]: prev.checks[verdict] + 1 } } };
   const approaches = { worked: { ...t.approaches.worked }, failed: { ...t.approaches.failed } };
+  let next: Twin = t;
   if (approach && verdict !== "partly") {
-    const bucket = verdict === "understood" ? approaches.worked : approaches.failed;
-    bucket[approach] = (bucket[approach] ?? 0) + 1;
+    const k = verdict === "understood" ? "worked" : "failed";
+    approaches[k][approach] = (approaches[k][approach] ?? 0) + 1;
+    // The subject's own counts (what its explanations are tuned by); the global ones are the all-subject total.
+    next = withProfile(t, courseId, (pr) => ({ ...pr, approaches: { ...pr.approaches, [k]: { ...pr.approaches[k], [approach]: (pr.approaches[k][approach] ?? 0) + 1 } } }));
   }
-  return { ...t, topics, approaches, sources: { ...t.sources, approaches: "usage" }, updatedAt: new Date().toISOString() };
+  return { ...next, topics, approaches, sources: { ...t.sources, approaches: "usage", [profilePath(courseId, "approaches")]: "usage" }, updatedAt: new Date().toISOString() };
 }
 
-/** Approaches that landed more often than they failed, and vice versa. */
-export function approachSummary(t: Twin): { worked: ExplanationStyle[]; failed: ExplanationStyle[] } {
-  const w = t.approaches.worked;
-  const f = t.approaches.failed;
-  const pins = t.approachPins ?? {};
-  const all = [...new Set([...Object.keys(w), ...Object.keys(f), ...Object.keys(pins)])] as ExplanationStyle[];
-  const verdict = (a: ExplanationStyle) => pins[a] ?? ((w[a] ?? 0) > (f[a] ?? 0) ? "worked" : (f[a] ?? 0) > (w[a] ?? 0) ? "failed" : null);
+function verdictsOf(c: ApproachCounts, pins: Partial<Record<ExplanationStyle, "worked" | "failed">>): Map<ExplanationStyle, "worked" | "failed"> {
+  const all = [...new Set([...Object.keys(c.worked), ...Object.keys(c.failed), ...Object.keys(pins)])] as ExplanationStyle[];
+  const out = new Map<ExplanationStyle, "worked" | "failed">();
+  for (const a of all) {
+    const w = c.worked[a] ?? 0;
+    const f = c.failed[a] ?? 0;
+    const v = pins[a] ?? (w > f ? "worked" : f > w ? "failed" : null);
+    if (v) out.set(a, v);
+  }
+  return out;
+}
+
+/**
+ * Approaches that landed more often than they failed, and vice versa. Without a courseId: all subjects' chats
+ * combined + the student's pins. With a courseId: the subject's own verdict per approach first (its chats +
+ * pins); the fallback is only what the student pinned globally, never another subject's chat results.
+ */
+export function approachSummary(t: Twin, courseId?: string): { worked: ExplanationStyle[]; failed: ExplanationStyle[]; fromSubject: ExplanationStyle[] } {
+  const global = verdictsOf(courseId ? { worked: {}, failed: {} } : t.approaches, t.approachPins ?? {});
+  const pr = courseId ? subjectProfile(t, courseId) : null;
+  const sub = pr ? verdictsOf(pr.approaches, pr.approachPins) : new Map<ExplanationStyle, "worked" | "failed">();
+  const merged = new Map([...global, ...sub]);
+  const all = [...merged.keys()];
   return {
-    worked: all.filter((a) => verdict(a) === "worked"),
-    failed: all.filter((a) => verdict(a) === "failed"),
+    worked: all.filter((a) => merged.get(a) === "worked"),
+    failed: all.filter((a) => merged.get(a) === "failed"),
+    fromSubject: [...sub.keys()],
   };
 }
 
@@ -462,6 +590,8 @@ export function approachSummary(t: Twin): { worked: ExplanationStyle[]; failed: 
  * carries just the retrieved topics' levels.
  */
 export interface DoubtSlice {
+  /** Overall strength in this subject (sets the default pitch). */
+  strength: Strength;
   styles: ExplanationStyle[];
   depth: Twin["learning"]["depth"];
   mathComfort: number;
@@ -481,17 +611,22 @@ export function doubtSlice(s: Pick<AppState, "twin">, courseId: string, topicNam
   if (!t) return null;
   const levels: Record<string, Level> = {};
   for (const n of topicNames) levels[n] = topicLevel(t, courseId, n).level;
+  // Subject profile first, global defaults where the subject has nothing.
+  const L = effectiveLearning(t, courseId);
+  const a = approachSummary(t, courseId);
   return {
-    styles: t.learning.styles,
-    depth: t.learning.depth,
-    mathComfort: t.learning.mathComfort,
-    prefersCode: t.learning.prefersCode,
-    language: t.learning.language,
-    phrasing: t.doubts.phrasing,
+    strength: subjectStrength(t, courseId).level,
+    styles: L.styles,
+    depth: L.depth,
+    mathComfort: L.mathComfort,
+    prefersCode: L.prefersCode,
+    language: L.language,
+    phrasing: L.phrasing,
     weak: weakTopics(t, courseId),
     strong: twinCourse(t, courseId)?.strongTopics ?? [],
     levels,
-    ...approachSummary(t),
+    worked: a.worked,
+    failed: a.failed,
   };
 }
 
@@ -520,16 +655,16 @@ export function proposalBlocked(t: Twin, p: ProposalDraft): string | null {
       return said && tc && hasTopic(tc.weakTopics, p.topic) ? "you listed it as weak" : null;
     case "recurring_confusion":
       if (!p.topic) return "invalid";
-      if (t.sources["doubts.recurringConfusions"] === "you") return "you edited this list";
-      return hasTopic(t.doubts.recurringConfusions, p.topic) ? "already recorded" : null;
+      if (t.sources[profilePath(p.courseId, "recurringConfusions")] === "you") return "you edited this list";
+      return hasTopic(subjectProfile(t, p.courseId).recurringConfusions, p.topic) ? "already recorded" : null;
     case "approach_worked":
     case "approach_failed":
       if (!(STYLES as readonly string[]).includes(p.value)) return "invalid";
-      return t.approachPins?.[p.value as ExplanationStyle] ? "you set this" : null;
+      return subjectProfile(t, p.courseId).approachPins[p.value as ExplanationStyle] ? "you set this for this subject" : null;
     case "doubt_phrasing":
       if (!["vague", "precise", "conceptual", "procedural"].includes(p.value)) return "invalid";
-      if (t.sources["doubts.phrasing"] === "you") return "you set this";
-      return t.doubts.phrasing === p.value ? "no change" : null;
+      if (t.sources[profilePath(p.courseId, "phrasing")] === "you") return "you set this";
+      return effectiveLearning(t, p.courseId).phrasing === p.value ? "no change" : null;
   }
 }
 
@@ -542,7 +677,7 @@ export function applyProposal(t: Twin, p: TwinProposal): Twin {
   const topic = p.topic ?? "";
   const editCourse = (fn: (c: TwinCourse) => TwinCourse) => {
     const cur = twinCourse(t, p.courseId);
-    const base: TwinCourse = cur ?? { courseId: p.courseId, grades: [], targetGrade: null, confidence: null, weakTopics: [], strongTopics: [], notes: "" };
+    const base: TwinCourse = cur ?? blankCourse(p.courseId);
     const courses = cur ? t.academics.courses.map((c) => (c.courseId === p.courseId ? fn(c) : c)) : [...t.academics.courses, fn(base)];
     next = { ...next, academics: { ...next.academics, courses } };
   };
@@ -562,21 +697,22 @@ export function applyProposal(t: Twin, p: TwinProposal): Twin {
       editCourse((c) => ({ ...c, strongTopics: [...c.strongTopics, topic], weakTopics: c.weakTopics.filter((x) => !same(x, topic)) }));
       sources[`academics.courses.${p.courseId}.strongTopics.${topic}`] = "chat";
       break;
+    // The fields below only ever change THIS subject's profile (never the global defaults).
     case "recurring_confusion":
-      next = { ...next, doubts: { ...t.doubts, recurringConfusions: [...t.doubts.recurringConfusions, topic] } };
-      sources[`doubts.recurringConfusions.${topic}`] = "chat";
+      next = withProfile(next, p.courseId, (pr) => ({ ...pr, recurringConfusions: [...pr.recurringConfusions, topic] }));
+      sources[profilePath(p.courseId, `recurringConfusions.${topic}`)] = "chat";
       break;
     case "approach_worked":
     case "approach_failed": {
       const k = p.field === "approach_worked" ? "worked" : "failed";
       const a = p.value as ExplanationStyle;
-      next = { ...next, approaches: { ...t.approaches, [k]: { ...t.approaches[k], [a]: (t.approaches[k][a] ?? 0) + 2 } } };
-      sources[`approaches.${k}.${a}`] = "chat";
+      next = withProfile(next, p.courseId, (pr) => ({ ...pr, approaches: { ...pr.approaches, [k]: { ...pr.approaches[k], [a]: (pr.approaches[k][a] ?? 0) + 2 } } }));
+      sources[profilePath(p.courseId, `approaches.${k}.${a}`)] = "chat";
       break;
     }
     case "doubt_phrasing":
-      next = { ...next, doubts: { ...t.doubts, phrasing: p.value as Twin["doubts"]["phrasing"] } };
-      sources["doubts.phrasing"] = "chat";
+      next = withProfile(next, p.courseId, (pr) => ({ ...pr, phrasing: p.value as Phrasing }));
+      sources[profilePath(p.courseId, "phrasing")] = "chat";
       break;
   }
   const history = [...t.history, { ...p, outcome: "accepted" as const, decidedAt: new Date().toISOString() }].slice(-HISTORY_MAX);
@@ -592,14 +728,18 @@ export function curatorContext(t: Twin, courseId: string, topics: string[]): { t
   const out = [`Levels: ${lines.join("; ") || "none yet"}.`];
   if (tc?.weakTopics.length) out.push(`Weak: ${tc.weakTopics.join("; ")}.`);
   if (tc?.strongTopics.length) out.push(`Strong: ${tc.strongTopics.join("; ")}.`);
-  if (t.doubts.recurringConfusions.length) out.push(`Recurring confusions: ${t.doubts.recurringConfusions.join("; ")}.`);
-  const a = approachSummary(t);
-  out.push(`Preferred styles: ${t.learning.styles.join(", ")}. Worked: ${a.worked.join(", ") || "-"}. Failed: ${a.failed.join(", ") || "-"}.`);
-  if (t.doubts.phrasing) out.push(`Doubt phrasing: ${t.doubts.phrasing}.`);
+  // Only THIS subject's profile (subject values, global defaults where it has none).
+  const pr = subjectProfile(t, courseId);
+  const L = effectiveLearning(t, courseId);
+  out.unshift(`Subject strength: ${subjectStrength(t, courseId).level}.`);
+  if (pr.recurringConfusions.length) out.push(`Recurring confusions in this subject: ${pr.recurringConfusions.join("; ")}.`);
+  const a = approachSummary(t, courseId);
+  out.push(`Preferred styles here: ${L.styles.join(", ")}. Worked: ${a.worked.join(", ") || "-"}. Failed: ${a.failed.join(", ") || "-"}.`);
+  if (L.phrasing) out.push(`Doubt phrasing: ${L.phrasing}.`);
   const locked: string[] = [];
   for (const x of topics) if (t.sources[`topics.${topicKey(courseId, x)}.level`] === "you") locked.push(`level of ${x}`);
   if (t.sources["academics.courses"] === "you") locked.push("removing the student's own weak/strong topics");
-  if (t.sources["doubts.phrasing"] === "you") locked.push("doubt_phrasing");
+  if (t.sources[profilePath(courseId, "phrasing")] === "you") locked.push("doubt_phrasing");
   return { twin: out.join("\n"), locked };
 }
 
@@ -653,7 +793,33 @@ export function editRecurring(t: Twin, list: string[]): Twin {
 }
 
 export function blankCourse(courseId: string): TwinCourse {
-  return { courseId, grades: [], targetGrade: null, confidence: null, weakTopics: [], strongTopics: [], notes: "" };
+  return { courseId, profile: blankProfile(), grades: [], targetGrade: null, confidence: null, weakTopics: [], strongTopics: [], notes: "" };
+}
+
+export type ProfileEditable = "strength" | "styles" | "depth" | "mathComfort" | "phrasing" | "recurringConfusions";
+
+/** The student edits (or, with null, resets to the default) one field of a subject profile. */
+export function editSubjectProfile<K extends ProfileEditable>(t: Twin, courseId: string, key: K, value: SubjectProfile[K] | null): Twin {
+  const empty = key === "recurringConfusions" ? [] : null;
+  const next = withProfile(t, courseId, (pr) => ({ ...pr, [key]: value ?? empty }));
+  const path = profilePath(courseId, key);
+  if (value !== null) return { ...next, ...stamp(t, path) };
+  const sources = { ...t.sources };
+  const edited = { ...t.edited };
+  delete sources[path];
+  delete edited[path];
+  return { ...next, sources, edited, updatedAt: new Date().toISOString() };
+}
+
+/** "Works for me / doesn't" for one approach in one subject (null = back to what the chats show). */
+export function editSubjectApproach(t: Twin, courseId: string, style: ExplanationStyle, verdict: "worked" | "failed" | null): Twin {
+  const next = withProfile(t, courseId, (pr) => {
+    const approachPins = { ...pr.approachPins };
+    if (verdict) approachPins[style] = verdict;
+    else delete approachPins[style];
+    return { ...pr, approachPins };
+  });
+  return { ...next, ...stamp(t, profilePath(courseId, `approaches.${style}`)) };
 }
 
 /** The student edits one field of a course (grades, target, weak/strong topics…). */
@@ -704,7 +870,12 @@ export function summaryContext(s: Pick<AppState, "twin" | "courses">): string {
     `Learns via: ${(a.worked.length ? a.worked : t.learning.styles).join(", ")}${a.failed.length ? `; not via ${a.failed.join(", ")}` : ""}.`,
   ];
   for (const c of t.academics.courses) {
-    const bits = [c.strongTopics.length ? `strong in ${c.strongTopics.join(", ")}` : "", c.weakTopics.length ? `struggling with ${c.weakTopics.join(", ")}` : ""].filter(Boolean);
+    const L = effectiveLearning(t, c.courseId);
+    const bits = [
+      `${subjectStrength(t, c.courseId).level} overall${L.fromSubject.includes("styles") ? `, prefers ${L.styles.join(" + ")}${L.fromSubject.includes("depth") ? `, ${L.depth} answers` : ""}` : ""}`,
+      c.strongTopics.length ? `strong in ${c.strongTopics.join(", ")}` : "",
+      c.weakTopics.length ? `struggling with ${c.weakTopics.join(", ")}` : "",
+    ].filter(Boolean);
     if (bits.length) lines.push(`${name(c.courseId)}: ${bits.join("; ")}.`);
   }
   if (t.academics.cgpa != null) lines.push(`CGPA ${t.academics.cgpa}${t.academics.targetCgpa ? `, aiming for ${t.academics.targetCgpa}` : ""}.`);
@@ -732,6 +903,8 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 /**
  * The ONLY way twin data reaches an LLM prompt: a short text slice with just
  * the fields `purpose` needs. Kept small (~60-150 tokens) for Groq's free tier.
+ * With a courseId the SUBJECT profile comes first (strength, style, approaches,
+ * confusions of that subject), falling back to the global defaults.
  */
 export function getTwinContext(s: Pick<AppState, "twin" | "courses">, purpose: TwinPurpose, courseId?: string): string {
   const t = s.twin;
@@ -743,14 +916,21 @@ export function getTwinContext(s: Pick<AppState, "twin" | "courses">, purpose: T
 
   switch (purpose) {
     case "doubt": {
-      lines.push(`Explain using: ${t.learning.styles.join(", ")}. Length: ${t.learning.depth}.`);
-      lines.push(`Math comfort ${t.learning.mathComfort}/5${t.learning.prefersCode ? "; likes code snippets" : ""}. Language: ${t.learning.language}.`);
+      // Subject profile first; global defaults only where the subject has nothing.
+      const L = effectiveLearning(t, courseId);
+      const a = approachSummary(t, courseId);
+      if (courseId) lines.push(`${name(courseId)}: ${subjectStrength(t, courseId).level} overall.`);
+      lines.push(`Explain using: ${L.styles.join(", ")}. Length: ${L.depth}.`);
+      lines.push(`Math comfort ${L.mathComfort}/5${L.prefersCode ? "; likes code snippets" : ""}. Language: ${L.language}.`);
+      if (a.worked.length || a.failed.length) lines.push(`Worked before: ${a.worked.join(", ") || "-"}; failed: ${a.failed.join(", ") || "-"}.`);
       if (weak.length) lines.push(`Known weak topics: ${weak.join("; ")}.`);
+      if (courseId && subjectProfile(t, courseId).recurringConfusions.length) lines.push(`Keeps coming back to: ${subjectProfile(t, courseId).recurringConfusions.join("; ")}.`);
       if (tc?.strongTopics.length) lines.push(`Comfortable with: ${tc.strongTopics.join("; ")} (good anchors for analogies).`);
-      if (t.doubts.phrasing) lines.push(`Their questions tend to be ${t.doubts.phrasing}.`);
+      if (L.phrasing) lines.push(`Their questions tend to be ${L.phrasing}.`);
       break;
     }
     case "predictor": {
+      if (courseId) lines.push(`${name(courseId)}: ${subjectStrength(t, courseId).level} overall.`);
       if (weak.length) lines.push(`Student's weak topics: ${weak.join("; ")}.`);
       if (tc?.strongTopics.length) lines.push(`Strong: ${tc.strongTopics.join("; ")}.`);
       if (tc?.targetGrade) lines.push(`Target grade: ${tc.targetGrade}.`);
@@ -793,31 +973,59 @@ export function internalBufferDays(t: Twin | undefined): number {
 
 // ---------------- demo twin ----------------
 
-/** Twin for the seeded demo student (week ~11, bombed OS midsem). Behaviour is then learned from the seed history. */
+/**
+ * Twin for the seeded demo student (week ~11). Behaviour is then learned from the seed history.
+ * Subjects deliberately differ, so the per-subject twin is visible:
+ *   OS   strong at the concepts (bombed the midsem on time), prefers short formal answers; formal landed in chat.
+ *   LLM  weak-to-intermediate, prefers analogies + examples, maths comfort 2; notes coverage measured from the material.
+ *   PPL / TOC  no chat data yet: blank profile, strength from grades only (+ the weak/strong topics the student named).
+ * The global defaults are what the student said overall; the global approach counts are the all-subject totals.
+ */
 export function demoTwin(today: ISODate): Twin {
   const t = emptyTwin(today);
+  const os = "academics.courses.os.profile";
+  const llm = "academics.courses.llm.profile";
   return {
     ...t,
     context: {
       weekOfSemester: 11,
       onboardedOn: today,
       situation:
-        "Week 11. Bombed the OS midsem (14/30), synchronization and deadlocks went badly. PPL midsem was okay. Haven't really started the PPL interpreter. TOC pumping lemma still confuses me. In the LLM course, embeddings clicked but quantization and RAG evaluation lost me. I usually do assignments the night before. Want to get my CGPA from 7.4 to 8.",
+        "Week 11. OS concepts click for me and I like short, formal answers there, but I bombed the OS midsem (14/30) on time: synchronization and deadlocks went badly. PPL midsem was okay. Haven't really started the PPL interpreter. TOC pumping lemma still confuses me. In the LLM course I'm still finding my feet: embeddings clicked but quantization and RAG evaluation lost me, analogies help. I usually do assignments the night before. Want to get my CGPA from 7.4 to 8.",
     },
     academics: {
       cgpa: 7.4,
       targetCgpa: 8.0,
       courses: [
-        { courseId: "os", grades: [{ component: "Quiz 1", score: 3, outOf: 5 }, { component: "Assignment 1", score: 6.5, outOf: 8 }, { component: "Midsem", score: 14, outOf: 30 }, { component: "Lab evaluation", score: 4, outOf: 5 }], targetGrade: "B", confidence: 2, weakTopics: ["Synchronization", "Deadlocks"], strongTopics: ["Processes and threads"], notes: "Bombed the midsem." },
-        { courseId: "ppl", grades: [{ component: "Assignment 1", score: 5, outOf: 6 }, { component: "Quiz 1", score: 5, outOf: 7 }, { component: "Midsem", score: 19, outOf: 30 }], targetGrade: "A-", confidence: 3, weakTopics: ["Type systems and type inference"], strongTopics: ["Functional programming in Racket"], notes: "" },
-        { courseId: "toc", grades: [{ component: "Tutorial test 1", score: 3.5, outOf: 5 }, { component: "Midsem", score: 21, outOf: 30 }, { component: "Tutorial test 2", score: 3, outOf: 5 }], targetGrade: "B", confidence: 3, weakTopics: ["Regular expressions and the pumping lemma"], strongTopics: ["DFA and NFA"], notes: "" },
-        { courseId: "llm", grades: [{ component: "Quiz 1", score: 8, outOf: 10 }], targetGrade: "A", confidence: 4, weakTopics: ["Quantization and Mixed-Precision Training", "Evaluation, Robustness, and Counterfactuals"], strongTopics: ["Embeddings and Tokenization"], notes: "Favourite course." },
+        {
+          courseId: "os",
+          profile: { ...blankProfile(), strength: "strong", styles: ["formal", "step-by-step"], depth: "short", mathComfort: 4, approaches: { worked: { formal: 3, "step-by-step": 1 }, failed: { analogy: 1 } } },
+          grades: [{ component: "Quiz 1", score: 3, outOf: 5 }, { component: "Assignment 1", score: 6.5, outOf: 8 }, { component: "Midsem", score: 14, outOf: 30 }, { component: "Lab evaluation", score: 4, outOf: 5 }],
+          targetGrade: "B",
+          confidence: 2,
+          weakTopics: ["Synchronization", "Deadlocks"],
+          strongTopics: ["Processes and threads"],
+          notes: "Bombed the midsem on time, not on understanding.",
+        },
+        { courseId: "ppl", profile: blankProfile(), grades: [{ component: "Assignment 1", score: 5, outOf: 6 }, { component: "Quiz 1", score: 5, outOf: 7 }, { component: "Midsem", score: 19, outOf: 30 }], targetGrade: "A-", confidence: 3, weakTopics: ["Type systems and type inference"], strongTopics: ["Functional programming in Racket"], notes: "" },
+        { courseId: "toc", profile: blankProfile(), grades: [{ component: "Tutorial test 1", score: 3.5, outOf: 5 }, { component: "Midsem", score: 21, outOf: 30 }, { component: "Tutorial test 2", score: 3, outOf: 5 }], targetGrade: "B", confidence: 3, weakTopics: ["Regular expressions and the pumping lemma"], strongTopics: ["DFA and NFA"], notes: "" },
+        {
+          courseId: "llm",
+          profile: { ...blankProfile(), strength: "weak-to-intermediate", styles: ["analogy", "example"], mathComfort: 2, approaches: { worked: { analogy: 4, example: 2 }, failed: { formal: 3 } } },
+          grades: [{ component: "Quiz 1", score: 8, outOf: 10 }],
+          targetGrade: "A",
+          confidence: 4,
+          weakTopics: ["Quantization and Mixed-Precision Training", "Evaluation, Robustness, and Counterfactuals"],
+          strongTopics: ["Embeddings and Tokenization"],
+          notes: "Favourite course.",
+        },
       ],
     },
-    learning: { styles: ["analogy", "example"], depth: "short", prefersCode: true, mathComfort: 2, language: "English" },
+    // Global defaults: used for any subject that doesn't override them (PPL, TOC).
+    learning: { styles: ["example", "step-by-step"], depth: "short", prefersCode: true, mathComfort: 3, language: "English" },
     goals: { primary: "grade-up", hoursPerWeek: 25, constraints: [] },
-    // Chat outcomes so far: analogies landed, formal definitions didn't (incl. accepted Curator proposals below).
-    approaches: { worked: { analogy: 4, example: 2 }, failed: { formal: 3 } },
+    // All-subject totals of the chat outcomes (formal: landed in OS, failed in LLMs -> no global verdict).
+    approaches: { worked: { analogy: 4, example: 2, formal: 3, "step-by-step": 1 }, failed: { formal: 3, analogy: 1 } },
     topics: { [topicKey("llm", "Embeddings and Tokenization")]: { level: null, checks: { understood: 3, partly: 0, not_yet: 0 } } },
     history: demoHistory(today),
     sources: {
@@ -825,20 +1033,37 @@ export function demoTwin(today: ISODate): Twin {
       "academics.targetCgpa": "you",
       "academics.courses": "you",
       "context.weekOfSemester": "inferred",
-      "learning.styles": "you",
+      "learning.styles": "inferred",
       "learning.depth": "you",
       "learning.prefersCode": "inferred",
-      "learning.mathComfort": "you",
       "goals.primary": "inferred",
       "goals.hoursPerWeek": "you",
-      "approaches.worked.analogy": "chat",
-      "approaches.failed.formal": "chat",
       approaches: "usage",
-    },
+      [`${os}.strength`]: "you",
+      [`${os}.styles`]: "you",
+      [`${os}.depth`]: "you",
+      [`${os}.mathComfort`]: "inferred",
+      [`${os}.approaches.worked.formal`]: "chat",
+      [`${os}.approaches`]: "usage",
+      [`${llm}.strength`]: "inferred",
+      [`${llm}.styles`]: "you",
+      [`${llm}.mathComfort`]: "you",
+      [`${llm}.approaches.worked.analogy`]: "chat",
+      [`${llm}.approaches.failed.formal`]: "chat",
+      [`${llm}.approaches`]: "usage",
+    } as Record<string, Source>,
     reasons: {
       "context.weekOfSemester": 'You wrote: "Week 11."',
       "goals.primary": 'You wrote: "Want to get my CGPA from 7.4 to 8."',
+      "learning.styles": "The starting point for any subject you haven't said more about yet.",
       "learning.prefersCode": "You mentioned the interpreter and RAG pipeline assignments and asked for code in chat.",
+      [`${os}.strength`]: 'You wrote: "OS concepts click for me" (the midsem went badly "on time", not on understanding).',
+      [`${os}.styles`]: 'You wrote: "I like short, formal answers there."',
+      [`${os}.depth`]: 'You wrote: "I like short, formal answers there."',
+      [`${os}.mathComfort`]: "Formal definitions landed in 3 of your OS chats.",
+      [`${llm}.strength`]: "You wrote: \"In the LLM course I'm still finding my feet.\" (Your 8/10 quiz alone would say strong.)",
+      [`${llm}.styles`]: 'You wrote: "analogies help."',
+      [`${llm}.mathComfort`]: "You asked for explanations without the maths in an LLM chat.",
       "academics.courses.llm.weakTopics.Quantization and Mixed-Precision Training": 'You wrote: "quantization and RAG evaluation lost me."',
       "academics.courses.llm.weakTopics.Evaluation, Robustness, and Counterfactuals": 'You wrote: "quantization and RAG evaluation lost me."',
       "academics.courses.llm.strongTopics.Embeddings and Tokenization": 'You wrote: "embeddings clicked", and you got 3 check questions on it right.',
@@ -852,9 +1077,9 @@ export function demoTwin(today: ISODate): Twin {
 /** Earlier Twin Curator decisions for the demo student, so the timeline tells a story. */
 function demoHistory(today: ISODate): CuratorEvent[] {
   const at = (daysAgo: number, h: number) => new Date(new Date(`${today}T00:00:00`).getTime() - daysAgo * 864e5 + h * 36e5).toISOString();
-  const ev = (id: string, daysAgo: number, field: CuratorField, topic: string | null, value: string, evidence: string, outcome: CuratorEvent["outcome"], confidence: number): CuratorEvent => ({
+  const ev = (id: string, daysAgo: number, field: CuratorField, topic: string | null, value: string, evidence: string, outcome: CuratorEvent["outcome"], confidence: number, courseId = "llm"): CuratorEvent => ({
     id: `demo-${id}`,
-    courseId: "llm",
+    courseId,
     field,
     topic,
     value,
@@ -868,6 +1093,7 @@ function demoHistory(today: ISODate): CuratorEvent[] {
     ev("1", 12, "approach_worked", null, "analogy", "oh okay the library index analogy actually makes it click", "accepted", 0.85),
     ev("2", 12, "doubt_phrasing", null, "vague", "wait what", "rejected", 0.55),
     ev("3", 8, "approach_failed", null, "formal", "too many symbols, can you say it without the maths", "accepted", 0.8),
+    ev("3b", 6, "approach_worked", null, "formal", "ok the formal definition with the four conditions is way clearer than the story", "accepted", 0.8, "os"),
     ev("4", 5, "strong_topic", "Embeddings and Tokenization", "Embeddings and Tokenization", "so similar meanings end up close together in the vector space, that's why cosine works", "accepted", 0.75),
     ev("5", 2, "topic_level", "Vector Databases", "advanced", "HNSW is just a skip list but in graph form right", "rejected", 0.6),
   ];

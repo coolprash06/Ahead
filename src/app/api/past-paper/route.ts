@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   }
   const file = form.get("file");
   const m = materialFor(String(form.get("courseId") ?? ""));
-  if (!m) return Response.json({ error: "No course material for this course yet." }, { status: 404 });
+  if (!m || !m.meta.topics.length) return Response.json({ error: "This subject has no topic map yet: add its material and run npm run ingest first, so questions can be mapped to its topics." }, { status: 404 });
   if (!(file instanceof File)) return Response.json({ error: "No file uploaded." }, { status: 400 });
   if (file.size > MAX_BYTES) return Response.json({ error: "That PDF is over 4 MB." }, { status: 413 });
 
