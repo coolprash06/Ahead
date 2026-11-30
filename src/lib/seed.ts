@@ -33,7 +33,12 @@ import { MATERIAL } from "./rag/courses";
  */
 function llmTopics(): Course["topics"] {
   const m = MATERIAL.llm!.meta;
-  const perLecture = m.lectures.reduce((a, l) => a + l.chunks, 0) / Math.max(1, m.lectures.length) || 1;
+  // A "lecture" = one taught session: a transcript or a slide deck. Notes and figures add chunks to the
+  // topics they cover but are not extra sessions, so they are spread over the sessions here.
+  const src = m.sources?.filter((s) => s.kind !== "paper");
+  const sessions = src ? src.filter((s) => s.kind === "transcript" || s.kind === "slides").length : m.lectures.length;
+  const material = src ? m.topics.reduce((a, t) => a + t.chunkCount, 0) : m.lectures.reduce((a, l) => a + l.chunks, 0);
+  const perLecture = material / Math.max(1, sessions) || 1;
   return m.topics.map((t) => ({ id: `llm-${t.id}`, name: t.name, lectures: Math.max(0.1, Math.round((t.chunkCount / perLecture) * 10) / 10) }));
 }
 

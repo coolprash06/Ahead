@@ -188,6 +188,30 @@ export async function extractJson<T>(opts: {
   throw new RouteError("Today's AI quota is used up and the backup model is unavailable. Please try again later.", 503);
 }
 
+// ---------- vision (ingest-time image captions) ----------
+
+export const VISION_MODEL = () => process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
+
+/** Plain-text description of an image (data: URL). Strips any <think> block the model emits. */
+export async function describeImage(dataUrl: string, prompt: string): Promise<string> {
+  const res = await groq().chat.completions.create({
+    model: VISION_MODEL(),
+    temperature: 0.2,
+    max_completion_tokens: 900,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: prompt },
+          { type: "image_url", image_url: { url: dataUrl } },
+        ],
+      },
+    ],
+  });
+  const text = res.choices[0]?.message?.content ?? "";
+  return text.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim();
+}
+
 // ---------- status streaming for API routes ----------
 // Route handlers that call the LLM return NDJSON: zero or more
 // {"type":"status","message":...} lines, then one {"type":"result",...} or

@@ -8,7 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIVACY_NOTE } from "@/lib/brand";
 import type { ChatAnswer, Citation, Scope } from "@/lib/ai/chat";
 import type { CuratorProposal } from "@/lib/ai/curator";
-import { materialFor, type MaterialTopic } from "@/lib/rag/courses";
+import { materialFor, type MaterialMeta, type MaterialTopic } from "@/lib/rag/courses";
 import { postWithStatus } from "@/lib/statusStream";
 import { getState, update, useAppState } from "@/lib/store";
 import {
@@ -20,6 +20,7 @@ import {
   proposalBlocked,
   recordCheck,
   rejectProposal,
+  setPaperDetailed,
   topicLevel,
   UNMATCHED,
   weakTopics,
@@ -75,7 +76,7 @@ export function CourseView({ courseId }: { courseId: string }) {
       </Card>
     );
   }
-  return <CourseInner s={s} courseId={courseId} courseTitle={course.title} chip={<CourseChip course={course} />} topics={m.meta.topics} lectures={m.meta.lectures} />;
+  return <CourseInner s={s} courseId={courseId} courseTitle={course.title} chip={<CourseChip course={course} />} topics={m.meta.topics} lectures={m.meta.lectures} meta={m.meta} />;
 }
 
 function CourseInner({
@@ -85,6 +86,7 @@ function CourseInner({
   chip,
   topics,
   lectures,
+  meta,
 }: {
   s: AppState;
   courseId: string;
@@ -92,6 +94,7 @@ function CourseInner({
   chip: React.ReactNode;
   topics: MaterialTopic[];
   lectures: { n: number; date: string | null; title: string; slides: boolean }[];
+  meta: MaterialMeta;
 }) {
   const twin = s.twin!;
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -205,6 +208,7 @@ function CourseInner({
             pendingCheck: cur.check,
             tried: cur.tried.slice(-5),
             slice: doubtSlice(st, courseId, topicNames),
+            detailedPapers: st.twin?.detailedPapers?.[courseId] ?? [],
           }),
         },
         setBusy,
@@ -269,7 +273,9 @@ function CourseInner({
         {chip}
         <h1 className="text-2xl font-semibold tracking-tight">{courseTitle}: ask a doubt</h1>
         <span className="text-xs text-zinc-500">
-          {lectures.length} lecture{lectures.length === 1 ? "" : "s"} searchable
+          {meta.sources?.length
+            ? `${meta.sources.filter((x) => x.kind !== "paper").length} sources searchable`
+            : `${lectures.length} lecture${lectures.length === 1 ? "" : "s"} searchable`}
         </span>
       </div>
 
@@ -280,7 +286,7 @@ function CourseInner({
           <div className="flex-1 space-y-4 overflow-y-auto p-5">
             {msgs.length === 0 && (
               <div className="space-y-3 text-sm text-zinc-600">
-                <p>Ask anything about the lectures. Answers come from the lecture transcripts with citations, pitched at your level for each topic, and end with one quick check question.</p>
+                <p>Ask anything about the course. Answers come from your lectures, slides and notes with citations, pitched at your level for each topic, and end with one quick check question.</p>
                 <div className="flex flex-wrap gap-2">
                   {["How is RAG different from just asking the LLM?", "What's the difference between term-based and embedding-based retrieval?", "What is HNSW?"].map((x) => (
                     <button key={x} onClick={() => send(x)} className="rounded-full border border-zinc-300 px-3 py-1 text-xs hover:bg-zinc-100">
@@ -396,23 +402,77 @@ function CourseInner({
 
         <div className="space-y-4">
           <TopicMap topics={topics} twin={twin} courseId={courseId} />
-          <Card className="p-4">
-            <h2 className="mb-1 text-sm font-medium">Lectures</h2>
-            <ul className="space-y-0.5 text-xs text-zinc-600">
-              {lectures.map((l) => (
-                <li key={l.n}>
-                  Lecture {l.n}
-                  {l.title !== `Lecture ${l.n}` ? `: ${l.title}` : ""}
-                  {l.date ? ` · ${l.date}` : ""}
-                  {l.slides ? " · slides" : ""}
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <MaterialPanel meta={meta} lectures={lectures} twin={twin} courseId={courseId} />
           <p className="text-[11px] leading-snug text-zinc-500">{PRIVACY_NOTE}</p>
         </div>
       </div>
     </div>
+  );
+}
+
+function MaterialPanel({ meta, lectures, twin, courseId }: { meta: MaterialMeta; lectures: { n: number; date: string | null; title: string }[]; twin: Twin; courseId: string }) {
+  const src = meta.sources ?? [];
+  const detailed = new Set(twin.detailedPapers?.[courseId] ?? []);
+  const of = (k: string) => src.filter((x) => x.kind === k);
+  const papers = of("paper");
+  return (
+    <Card className="space-y-3 p-4">
+      <h2 className="text-sm font-medium">Course material</h2>
+      <div>
+        <h3 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Lectures</h3>
+        <ul className="space-y-0.5 text-xs text-zinc-600">
+          {lectures.map((l) => (
+            <li key={l.n}>
+              Lecture {l.n}
+              {l.title !== `Lecture ${l.n}` ? `: ${l.title}` : ""}
+              {l.date ? ` · ${l.date}` : ""}
+            </li>
+          ))}
+        </ul>
+      </div>
+      {of("slides").length > 0 && (
+        <div>
+          <h3 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Slides</h3>
+          <ul className="space-y-0.5 text-xs text-zinc-600">
+            {of("slides").map((x) => <li key={x.key}>{x.title}</li>)}
+          </ul>
+        </div>
+      )}
+      {of("notes").length > 0 && (
+        <div>
+          <h3 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Your notes</h3>
+          <ul className="space-y-0.5 text-xs text-zinc-600">
+            {of("notes").map((x) => (
+              <li key={x.key}>
+                {x.title}
+                {x.figures ? <span className="text-zinc-400"> · {x.figures} figure{x.figures === 1 ? "" : "s"}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {papers.length > 0 && (
+        <div>
+          <h3 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Papers</h3>
+          <ul className="space-y-1.5 text-xs text-zinc-600">
+            {papers.map((x) => {
+              const slug = x.key.replace(/^P-/, "");
+              const on = detailed.has(slug);
+              return (
+                <li key={x.key}>
+                  <div className="text-zinc-800">{x.title}</div>
+                  <label className="flex cursor-pointer items-center gap-1.5 text-[11px]">
+                    <input type="checkbox" checked={on} onChange={(e) => update((s) => (s.twin ? { ...s, twin: setPaperDetailed(s.twin, courseId, slug, e.target.checked) } : s))} />
+                    Discussed in detail in class
+                  </label>
+                  <div className="text-[11px] text-zinc-400">{on ? "Full paper is searched." : "Only the abstract is used, at low weight."}</div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </Card>
   );
 }
 
@@ -445,7 +505,7 @@ function TopicMap({ topics, twin, courseId }: { topics: MaterialTopic[]; twin: T
           );
         })}
       </ul>
-      <p className="mt-2 text-[11px] text-zinc-400">Hover a level to see why. Topics and links were extracted from the lectures.</p>
+      <p className="mt-2 text-[11px] text-zinc-400">Hover a level to see why. Topics and links were extracted from your lectures, slides, notes and paper abstracts.</p>
     </Card>
   );
 }

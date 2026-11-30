@@ -33,6 +33,7 @@ const Body = z.object({
       failed: z.array(Style).max(6),
     })
     .nullable(),
+  detailedPapers: z.array(z.string().max(80)).max(30).optional(),
 });
 
 export async function POST(request: Request) {

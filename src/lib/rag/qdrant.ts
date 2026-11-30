@@ -34,6 +34,10 @@ export async function recreateCollection(name: string) {
     vectors: { dense: { size: 384, distance: "Cosine" } },
     sparse_vectors: { bm25: { modifier: "idf" } },
   });
+  // Keyword indexes for the paper filter (Qdrant Cloud may refuse unindexed filters).
+  for (const field of ["kind", "paper"]) {
+    await qdrant("PUT", `/collections/${name}/index?wait=true`, { field_name: field, field_schema: "keyword" });
+  }
 }
 
 export async function upsertTexts(name: string, points: { id: number; text: string; payload: Record<string, unknown> }[]) {
@@ -54,15 +58,39 @@ export interface Hit<P> {
   payload: P;
 }
 
-export async function hybridSearch<P>(name: string, query: string, limit = 5): Promise<Hit<P>[]> {
-  const res = await qdrant<{ points: Hit<P>[] }>("POST", `/collections/${name}/points/query`, {
-    prefetch: [
-      { query: { text: query, model: DENSE_MODEL }, using: "dense", limit: 20 },
-      { query: { text: query, model: SPARSE_MODEL }, using: "bm25", limit: 20 },
+/**
+ * Hybrid search over course material. Paper BODY chunks (kind "paper") are only
+ * searched for papers in `detailedPapers` (the student marked them "discussed in
+ * detail in class"); abstracts always are. Each hit's fused score is multiplied
+ * by its payload `weight` (paper abstract 0.3, body 0.5, course material 1), so
+ * papers only win when nothing in the course material is close.
+ */
+export async function hybridSearch<P extends { weight?: number }>(name: string, query: string, limit = 5, detailedPapers: string[] = []): Promise<Hit<P>[]> {
+  const hideBodies = {
+    must_not: [
+      {
+        must: [{ key: "kind", match: { value: "paper" } }],
+        ...(detailedPapers.length ? { must_not: [{ key: "paper", match: { any: detailedPapers } }] } : {}),
+      },
     ],
-    query: { fusion: "rrf" },
-    limit,
-    with_payload: true,
+  };
+  const run = (filter?: unknown) =>
+    qdrant<{ points: Hit<P>[] }>("POST", `/collections/${name}/points/query`, {
+      prefetch: [
+        { query: { text: query, model: DENSE_MODEL }, using: "dense", limit: 20, ...(filter ? { filter } : {}) },
+        { query: { text: query, model: SPARSE_MODEL }, using: "bm25", limit: 20, ...(filter ? { filter } : {}) },
+      ],
+      query: { fusion: "rrf" },
+      limit: limit + 5,
+      with_payload: true,
+    });
+  // A collection indexed before papers existed has no "kind" index (and no paper chunks): search it unfiltered.
+  const res = await run(hideBodies).catch((err: unknown) => {
+    if (err instanceof Error && /Index required/i.test(err.message)) return run();
+    throw err;
   });
-  return res.points;
+  return res.points
+    .map((h) => ({ ...h, score: h.score * (h.payload.weight ?? 1) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit);
 }

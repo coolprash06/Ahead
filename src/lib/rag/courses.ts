@@ -8,17 +8,32 @@ export interface MaterialTopic {
   id: string;
   name: string;
   summary: string;
-  /** Lectures that cover it. */
+  /** Lectures (transcripts) that cover it. */
   lectures: number[];
+  /** Source keys that cover it (transcripts "L1", slides "S-…", notes "N-…", papers "P-…"). */
+  sources?: string[];
   /** Topic ids this one builds on (the lite knowledge graph). */
   prerequisites: string[];
-  /** Chunks tagged with it: a rough "time spent" signal. */
+  /** Course-material chunks tagged with it (transcripts, slides, notes, figures; not papers): a rough "time spent" signal. */
   chunkCount: number;
+}
+
+export interface MaterialSource {
+  key: string;
+  kind: "transcript" | "slides" | "notes" | "paper";
+  title: string;
+  lecture: number | null;
+  /** Chunks indexed (for papers: abstract + body). */
+  chunks: number;
+  /** Notes: figures captioned. */
+  figures?: number;
 }
 
 export interface MaterialMeta {
   builtAt: string | null;
   lectures: { n: number; date: string | null; title: string; chunks: number; slides: boolean }[];
+  /** Every indexed source (older maps: absent). */
+  sources?: MaterialSource[];
   topics: MaterialTopic[];
 }
 

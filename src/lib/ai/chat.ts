@@ -32,16 +32,23 @@ export interface ChatRequest {
   /** Approaches already used on this topic in this session. */
   tried: ExplanationStyle[];
   slice: DoubtSlice | null;
+  /** Paper slugs the student marked "discussed in detail in class": their full text is searchable (else abstract only). */
+  detailedPapers?: string[];
 }
 
 interface ChunkPayload {
   id: string;
-  lecture: number;
-  lectureTitle: string;
-  kind: "transcript" | "slides";
+  source: string;
+  lecture: number | null;
+  title: string;
+  kind: "transcript" | "slides" | "notes" | "image" | "abstract" | "paper";
   section: string | null;
   page: number | null;
   text: string;
+  weight: number;
+  paper: string | null;
+  /** Figure file (notes/), for image-caption chunks. */
+  image: string | null;
   cite: string;
   topics: string[];
 }
@@ -51,6 +58,8 @@ export interface Citation {
   label: string;
   section: string | null;
   passage: string;
+  /** Figure file name when the cited chunk is an image caption (shown via /api/course-image). */
+  image?: string | null;
 }
 
 export const SCOPES = ["lecture", "related", "unrelated"] as const;
@@ -126,7 +135,7 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
   const followUp = !!req.pendingCheck || FOLLOW_UP.test(last) || last.split(/\s+/).length < 4;
   const query = followUp && req.anchorQuestion ? `${req.anchorQuestion} ${last}` : last;
 
-  const hits = await hybridSearch<ChunkPayload>(m.collection, query.slice(0, 500), 5);
+  const hits = await hybridSearch<ChunkPayload>(m.collection, query.slice(0, 500), 5, req.detailedPapers ?? []);
   const chunks = hits.map((h) => h.payload);
 
   // Topics the excerpts are about, most frequent first.
@@ -191,7 +200,7 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
       const c = chunks[n - 1]!;
       const q = a.citations.find((x) => x.n === n)?.quote?.trim();
       const ok = q && q.split(/\s+/).length >= 3 && norm(c.text).includes(norm(q));
-      return { n, label: c.cite, section: c.section, passage: ok ? q! : c.text.split(/\s+/).slice(0, 40).join(" ") + "…" };
+      return { n, label: c.cite, section: c.section, passage: ok ? q! : c.text.split(/\s+/).slice(0, 40).join(" ") + "…", image: c.image ?? null };
     });
 
   return {

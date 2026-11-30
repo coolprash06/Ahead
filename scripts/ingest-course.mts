@@ -1,29 +1,34 @@
 // Re-ingest a course's material into Qdrant and re-derive its topic map.
 //
-//   npm run ingest              (all courses in src/lib/rag/courses.ts)
-//   npm run ingest -- llm       (one course)
-//   npm run ingest -- llm --no-topics   (re-index only, keep the current topic map)
+//   npm run ingest                       (all courses in src/lib/rag/courses.ts)
+//   npm run ingest -- llm                (one course)
+//   npm run ingest -- llm --dry-run      (read + chunk only: prints sources, chunks, figures; no AI, no Qdrant)
+//   npm run ingest -- llm --no-images    (skip figure captions)
+//   npm run ingest -- llm --no-topics    (re-index only, keep the current topic map; chunks get no topic tags)
 //
-// 1. Reads data/courses/<dir>/transcripts/*.txt and slides/*.pdf, chunks them.
-// 2. Topics, from ALL lectures (gpt-oss-120b):
-//    a. one call per lecture: its topics + which chunks teach each (a second
-//       small call assigns any chunks the first one skipped);
-//    b. merge: the model only GROUPS lecture topics (by short ids T1, T2…) and
-//       names prerequisite links. Code guarantees every lecture topic survives
-//       (unclaimed ones become their own topic), so no lecture can vanish.
-//       Merged in batches if the list is too long for the free-tier token limit.
-//    c. fails loudly if a lecture ends up with no topic or <90% of chunks were
-//       assigned by the model (the rest inherit from neighbouring chunks).
-// 3. Recreates the Qdrant collection and upserts every chunk (hybrid: dense
-//    MiniLM + BM25, embedded by Qdrant Cloud Inference), tagged with its topics.
-// 4. Writes src/lib/rag/generated/<dir>.json (lecture list + topic map, no transcript text).
+// 1. Reads data/courses/<dir>/ (see src/lib/rag/material.ts): transcripts/*.txt, slides/*.pdf (any name),
+//    notes/*.md (Obsidian), papers/*.pdf (abstract = low-weight chunk; body indexed for "discussed in detail").
+// 2. Figures: every ![[image.png]] embedded in a note is captioned once by the vision model
+//    (qwen/qwen3.8-27b), cached by file hash in data/courses/<dir>/.cache/captions.json, and indexed as a
+//    chunk = caption + the note text around it. Failures are skipped with a warning.
+// 3. Topics (gpt-oss-120b):
+//    a. one call per source (each lecture transcript, slide deck, note; all paper abstracts together):
+//       its topics + which chunks teach each (a second small call assigns chunks the first one skipped);
+//    b. merge: the model only GROUPS source topics (by short ids T1, T2…), reusing the current map's topic
+//       names where it is the same topic (keeps the twin's topic names stable). Code guarantees every source
+//       topic survives. Merged in batches if the list is too long for the free-tier token limit.
+//    c. fails loudly if a source ends up with no topic or <90% of chunks were assigned by the model.
+//    Paper body chunks inherit their paper abstract's topics and never count toward a topic's chunkCount.
+// 4. Recreates the Qdrant collection and upserts every chunk (hybrid: dense MiniLM + BM25).
+// 5. Writes src/lib/rag/generated/<dir>.json (sources + topic map, no material text).
 
-import { writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { extractJson } from "../src/lib/llm";
-import { MATERIAL, type MaterialMeta, type MaterialTopic } from "../src/lib/rag/courses";
-import { citeLabel, loadMaterial, type Chunk, type Lecture } from "../src/lib/rag/material";
+import { describeImage, extractJson, VISION_MODEL } from "../src/lib/llm";
+import { MATERIAL, type MaterialMeta, type MaterialSource, type MaterialTopic } from "../src/lib/rag/courses";
+import { citeLabel, loadMaterial, type Chunk, type ImageRef, type Source } from "../src/lib/rag/material";
 import { recreateCollection, upsertTexts } from "../src/lib/rag/qdrant";
 
 process.env.LLM_NO_FALLBACK = "1"; // topic quality: 120b only, we wait out rate limits instead
@@ -46,11 +51,81 @@ async function patient<T>(label: string, fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// ---------- a. per-lecture topics ----------
+// ---------- figures ----------
+
+async function captionFigures(courseDir: string, images: ImageRef[], sources: Source[]): Promise<Chunk[]> {
+  const cacheFile = path.join(courseDir, ".cache", "captions.json");
+  const cache: Record<string, string> = JSON.parse(await readFile(cacheFile, "utf8").catch(() => "{}"));
+  const out: Chunk[] = [];
+  let made = 0;
+  let failed = 0;
+  for (const [i, ref] of images.entries()) {
+    const file = path.join(courseDir, "notes", ref.file);
+    const bytes = await readFile(file).catch(() => null);
+    if (!bytes) {
+      console.log(`  figure ${ref.file}: file not found in notes/, skipped`);
+      continue;
+    }
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    if (!cache[hash]) {
+      const ext = path.extname(ref.file).slice(1).toLowerCase().replace("jpg", "jpeg");
+      try {
+        const caption = await patient(`caption ${ref.file}`, () =>
+          describeImage(
+            `data:image/${ext};base64,${bytes.toString("base64")}`,
+            `This image is from a student's notes for a university "Intro to LLMs" course (note: "${ref.noteTitle}"${ref.section ? `, section "${ref.section}"` : ""}). ` +
+              "Describe it in detail for someone who cannot see it: what kind of figure it is (diagram, slide, chart, table, equation, screenshot), " +
+              "ALL readable text, labels and formulas, and how the parts connect (arrows, flow, layers). Then one sentence on the concept it illustrates. " +
+              "Plain text, no preamble, at most 200 words.",
+          ),
+        );
+        if (!caption) throw new Error("empty caption");
+        cache[hash] = clean(caption);
+        made++;
+        await mkdir(path.dirname(cacheFile), { recursive: true });
+        await writeFile(cacheFile, JSON.stringify(cache, null, 2) + "\n");
+      } catch (err) {
+        failed++;
+        console.log(`  figure ${ref.file}: caption failed (${err instanceof Error ? err.message.slice(0, 80) : "error"}), skipped`);
+        continue;
+      }
+    }
+    const src = sources.find((s) => s.key === ref.source)!;
+    const n = out.filter((c) => c.source === ref.source).length + 1;
+    out.push({
+      id: `${ref.source}-img${n}`,
+      source: ref.source,
+      kind: "image",
+      lecture: null,
+      title: src.title,
+      section: ref.section,
+      page: null,
+      text: `Figure: ${cache[hash]}\nContext from the note: ${ref.before} [figure] ${ref.after}`.slice(0, 2200),
+      weight: 1,
+      paper: null,
+      image: ref.file,
+    });
+    if ((i + 1) % 5 === 0) console.log(`  figures: ${i + 1}/${images.length}`);
+  }
+  console.log(`  figures: ${out.length}/${images.length} indexed (${made} newly captioned by ${VISION_MODEL()}, ${failed} failed, rest from cache)`);
+  return out;
+}
+
+// ---------- a. per-source topics ----------
+
+/** A unit the topic step reads at once: one transcript / slide deck / note, or all paper abstracts. */
+interface Unit {
+  key: string;
+  code: string; // short label for the merge listing: L1, S2, N3, P
+  label: string; // legend line
+  kind: "transcript" | "slides" | "notes" | "abstracts";
+  chunks: Chunk[];
+}
 
 export interface LectureTopic {
-  key: string; // "T7"
-  lecture: number;
+  key: string; // "L1#0"
+  /** Unit key (source key, or "papers"). */
+  source: string;
   name: string;
   summary: string;
   chunks: string[];
@@ -62,37 +137,49 @@ const LectureTopics = z.object({
 const Assign = z.object({ assignments: z.array(z.object({ chunk: z.string(), topic: z.number().int() })) });
 
 const outlineOf = (cs: Chunk[]) =>
-  cs.map((c) => `${c.id}${c.section ? ` [${c.section}]` : ""}: ${c.text.split(/\s+/).slice(0, 28).join(" ")}…`).join("\n");
+  cs.map((c) => `${c.id}${c.section ? ` [${c.section}]` : ""}: ${c.text.split(/\s+/).slice(0, c.kind === "abstract" ? 70 : 28).join(" ")}…`).join("\n");
 
-async function lectureTopics(lec: Lecture, chunks: Chunk[]) {
-  const ids = new Set(chunks.map((c) => c.id));
-  const { data } = await patient(`lecture ${lec.n}`, () =>
+const UNIT_TEXT: Record<Unit["kind"], string> = {
+  transcript: "one lecture transcript (speech-to-text, may have typos)",
+  slides: "one lecture slide deck (text extracted per page)",
+  notes: "one page of a student's study notes (figure descriptions included)",
+  abstracts: "the abstracts of the research papers on the course reading list",
+};
+
+function topicCount(u: Unit): string {
+  if (u.kind === "abstracts") return "1-2 topics per paper";
+  const n = Math.round(u.chunks.length / 9);
+  return u.kind === "notes" ? `about ${Math.min(5, Math.max(1, n))} topics` : `about ${Math.min(6, Math.max(2, n))} topics`;
+}
+
+async function unitTopics(u: Unit) {
+  const ids = new Set(u.chunks.map((c) => c.id));
+  const { data } = await patient(u.code, () =>
     extractJson({
       schema: LectureTopics,
-      schemaName: "lecture_topics",
+      schemaName: "source_topics",
       reasoningEffort: "low",
       system:
-        "You map one university lecture (an 'Intro to LLMs' course; speech-to-text transcript, may have typos) to the topics it teaches. " +
-        `Return about ${Math.min(6, Math.max(3, Math.round(chunks.length / 9)))} topics (the lecture's main subjects a student would ask about), ` +
-        "each a short textbook-style name (e.g. 'Quantization', 'Function calling'), a one-sentence summary, " +
+        `You map ${UNIT_TEXT[u.kind]} from an 'Intro to LLMs' university course to the topics it teaches. ` +
+        `Return ${topicCount(u)} (the main subjects a student would ask about or be examined on), ` +
+        "each a short textbook-style name (e.g. 'Quantization', 'Recurrent Neural Networks', 'Self-attention'), a one-sentence summary, " +
         "and the ids of the chunks that teach it. EVERY chunk id must appear under at least one topic.",
-      user: `Lecture ${lec.n}: ${lec.title}\n\n${outlineOf(chunks)}`,
+      user: `${u.label}\n\n${outlineOf(u.chunks)}`,
     }),
   );
   const topics = data.topics
     .map((t) => ({ name: clean(t.name), summary: clean(t.summary), chunks: t.chunks.filter((c) => ids.has(c)) }))
     .filter((t) => t.name);
-  if (!topics.length) throw new Error(`Lecture ${lec.n}: the model returned no topics.`);
+  if (!topics.length) throw new Error(`${u.label}: the model returned no topics.`);
 
-  // Second pass: assign chunks the first call skipped (small call: only those chunks).
-  const missing = chunks.filter((c) => !topics.some((t) => t.chunks.includes(c.id)));
+  const missing = u.chunks.filter((c) => !topics.some((t) => t.chunks.includes(c.id)));
   if (missing.length) {
-    const { data: a } = await patient(`lecture ${lec.n} assign`, () =>
+    const { data: a } = await patient(`${u.code} assign`, () =>
       extractJson({
         schema: Assign,
         schemaName: "assign_chunks",
         reasoningEffort: "low",
-        system: "Assign each lecture chunk to the best-fitting topic number. Every chunk gets exactly one topic.",
+        system: "Assign each course-material chunk to the best-fitting topic number. Every chunk gets exactly one topic.",
         user: `Topics:\n${topics.map((t, i) => `${i + 1}. ${t.name}: ${t.summary}`).join("\n")}\n\nChunks:\n${outlineOf(missing)}`,
       }),
     );
@@ -109,7 +196,7 @@ async function lectureTopics(lec: Lecture, chunks: Chunk[]) {
 interface Group {
   name: string;
   summary: string;
-  members: string[]; // lecture topic keys
+  members: string[]; // source topic keys
   prerequisites: string[]; // group names
 }
 
@@ -124,21 +211,30 @@ const Merged = z.object({
   ),
 });
 
-async function mergeOnce(items: { id: string; label: string; summary: string; members: string[] }[], label: string): Promise<Group[]> {
+export interface MergeContext {
+  /** Legend for the source codes in item labels. */
+  legend: string;
+  /** Current topic names to reuse verbatim when a group is the same topic. */
+  anchors: string[];
+}
+
+async function mergeOnce(items: { id: string; label: string; summary: string; members: string[] }[], label: string, ctx: MergeContext): Promise<Group[]> {
   const listing = items.map((it) => `${it.id} ${it.label}: ${it.summary}`).join("\n");
   const { data } = await patient(label, () =>
     extractJson({
       schema: Merged,
       schemaName: "course_topics",
-      reasoningEffort: "medium",
+      reasoningEffort: "low",
       system:
-        "You build a course topic map from per-lecture topics (ids like T1; '(L2)' = lecture 2). Group items that are the SAME topic " +
-        "taught in DIFFERENT lectures into one canonical topic with a textbook-style name (e.g. embeddings in L1 and L4). Items from the same " +
-        "lecture are different topics: keep them separate unless they are near-duplicates. Never fold distinct topics into a broad umbrella " +
-        "(e.g. keep Quantization separate from Fine-tuning). " +
+        "You build a course topic map from per-source topics (ids like T1; the code in brackets says which source(s) it came from: " +
+        "L = lecture transcript, S = slide deck, N = student notes, P = paper abstracts). Group items that are the SAME topic taught in " +
+        "DIFFERENT sources into one canonical topic with a textbook-style name (e.g. word2vec in a slide deck and in the notes). Items from " +
+        "the same source are different topics: keep them separate unless they are near-duplicates. Never fold distinct topics into a broad " +
+        "umbrella (e.g. keep Quantization separate from Fine-tuning, RNNs separate from Transformers). " +
+        (ctx.anchors.length ? `When a group is the same topic as one of these EXISTING names, use that exact name: ${ctx.anchors.join(" | ")}. ` : "") +
         "EVERY input id must appear in exactly one topic's members: never drop an item. For each topic, list prerequisites: names of other " +
         "topics in your output a student must understand first (e.g. RAG needs Embeddings). No cycles; [] when none.",
-      user: listing,
+      user: `Sources: ${ctx.legend}\n\n${listing}`,
     }),
   );
   const byId = new Map(items.map((it) => [it.id, it]));
@@ -150,72 +246,117 @@ async function mergeOnce(items: { id: string; label: string; summary: string; me
     mine.forEach((x) => claimed.add(x));
     groups.push({ name: clean(t.name), summary: clean(t.summary), members: mine.flatMap((x) => byId.get(x)!.members), prerequisites: t.prerequisites.map(clean) });
   }
-  // Any item the model left out survives as its own topic.
   const dropped = items.filter((it) => !claimed.has(it.id));
   if (dropped.length) console.log(`  ${label}: model left out ${dropped.map((d) => d.id).join(", ")}; kept as their own topics`);
-  for (const it of dropped) groups.push({ name: it.label.replace(/^\(L[\d,]+\)\s*/, ""), summary: it.summary, members: it.members, prerequisites: [] });
+  for (const it of dropped) groups.push({ name: it.label.replace(/^\([^)]*\)\s*/, ""), summary: it.summary, members: it.members, prerequisites: [] });
   return groups;
 }
 
-export async function mergeTopics(lts: LectureTopic[]): Promise<Group[]> {
-  const asItems = (gs: { name: string; summary: string; members: string[] }[]) =>
+export async function mergeTopics(lts: LectureTopic[], ctx: MergeContext, codeOf: (unitKey: string) => string = (k) => k): Promise<Group[]> {
+  const asItems = (gs: { name: string; summary: string; members: string[] }[], summaryChars: number) =>
     gs.map((g, i) => {
-      const lecs = [...new Set(g.members.map((k) => lts.find((t) => t.key === k)!.lecture))].sort((a, b) => a - b);
-      return { id: `T${i + 1}`, label: `(L${lecs.join(",")}) ${g.name}`, summary: g.summary.slice(0, 160), members: g.members };
+      const codes = [...new Set(g.members.map((k) => codeOf(lts.find((t) => t.key === k)!.source)))];
+      return { id: `T${i + 1}`, label: `(${codes.join(",")}) ${g.name}`, summary: g.summary.slice(0, summaryChars), members: g.members };
     });
-  const items = asItems(lts.map((t) => ({ name: t.name, summary: t.summary, members: [t.key] })));
-  const size = items.reduce((a, it) => a + it.label.length + it.summary.length + 8, 0);
-  if (size <= MERGE_BUDGET_CHARS) return mergeOnce(items, "merge");
+  const sizeOf = (its: { label: string; summary: string }[]) => its.reduce((a, it) => a + it.label.length + it.summary.length + 8, 0);
 
-  // Too long for one call: merge each batch of lectures, then merge the results.
-  const batches: (typeof items)[] = [];
-  let cur: typeof items = [];
-  let curSize = 0;
-  for (const it of items) {
-    const s = it.label.length + it.summary.length + 8;
-    if (cur.length && curSize + s > MERGE_BUDGET_CHARS) {
-      batches.push(cur);
-      cur = [];
-      curSize = 0;
+  let groups: { name: string; summary: string; members: string[]; prerequisites?: string[] }[] = lts.map((t) => ({ name: t.name, summary: t.summary, members: [t.key] }));
+  for (let round = 1; ; round++) {
+    let items = asItems(groups, 160);
+    if (sizeOf(items) <= MERGE_BUDGET_CHARS) return mergeOnce(items, round === 1 ? "merge" : "merge final", ctx);
+    if (round > 1 && sizeOf(asItems(groups, 90)) <= MERGE_BUDGET_CHARS * 1.3) {
+      items = asItems(groups, 90); // close enough after batching: one final call with shorter summaries
+      return mergeOnce(items, "merge final", ctx);
     }
-    cur.push(it);
-    curSize += s;
+
+    // Too long for one call: merge batches of neighbouring items, then go again on the result.
+    const batches: (typeof items)[] = [];
+    let cur: typeof items = [];
+    let curSize = 0;
+    for (const it of items) {
+      const s = it.label.length + it.summary.length + 8;
+      if (cur.length && curSize + s > MERGE_BUDGET_CHARS) {
+        batches.push(cur);
+        cur = [];
+        curSize = 0;
+      }
+      cur.push(it);
+      curSize += s;
+    }
+    if (cur.length) batches.push(cur);
+    const next: Group[] = [];
+    for (const [i, b] of batches.entries()) next.push(...(await mergeOnce(b, `merge round ${round} batch ${i + 1}/${batches.length}`, ctx)));
+    if (next.length >= groups.length) {
+      console.log(`  merge: no further grouping possible (${next.length} topics); stopping`);
+      return next;
+    }
+    groups = next;
   }
-  if (cur.length) batches.push(cur);
-  const partial: Group[] = [];
-  for (const [i, b] of batches.entries()) partial.push(...(await mergeOnce(b, `merge batch ${i + 1}/${batches.length}`)));
-  return mergeOnce(asItems(partial), "merge final");
 }
 
 // ---------- ingest ----------
 
-async function ingest(courseId: string, withTopics: boolean) {
+async function ingest(courseId: string, opts: { topics: boolean; images: boolean; dryRun: boolean }) {
   const m = MATERIAL[courseId]!;
   const dir = path.join("data", "courses", m.dir);
-  const { lectures, chunks } = await loadMaterial(dir);
-  console.log(`${courseId}: ${lectures.length} lecture(s), ${chunks.length} chunks`);
-  if (!chunks.length) return console.log("  nothing to ingest");
+  const { sources, lectures, chunks: textChunks, images } = await loadMaterial(dir);
+  const count = (k: Source["kind"]) => sources.filter((s) => s.kind === k).length;
+  console.log(
+    `${courseId}: ${count("transcript")} transcript(s), ${count("slides")} slide deck(s), ${count("notes")} note(s), ${count("paper")} paper(s); ` +
+      `${textChunks.length} text chunks; ${images.length} figure(s) embedded in notes`,
+  );
+  if (opts.dryRun) {
+    for (const s of sources) {
+      const cs = textChunks.filter((c) => c.source === s.key);
+      const extra = s.kind === "paper" ? ` (abstract ${cs.find((c) => c.kind === "abstract")!.text.split(/\s+/).length} words + ${cs.length - 1} body chunks)` : "";
+      const figs = images.filter((i) => i.source === s.key).length;
+      console.log(`  ${s.key.padEnd(44)} ${String(cs.length).padStart(4)} chunks${extra}${figs ? `, ${figs} figures` : ""}  cite: "${citeLabel({ ...cs[0]!, kind: cs[0]!.kind })}"`);
+    }
+    for (const s of sources.filter((x) => x.kind === "paper")) console.log(`\n  ${s.title} abstract: ${textChunks.find((c) => c.source === s.key)!.text.slice(0, 220)}…`);
+    return;
+  }
+  if (!textChunks.length) return console.log("  nothing to ingest");
+
+  // Figures: caption chunks sit right after their note's text chunks.
+  const figures = opts.images && images.length ? await captionFigures(dir, images, sources) : [];
+  const chunks: Chunk[] = [];
+  for (const s of sources) chunks.push(...textChunks.filter((c) => c.source === s.key), ...figures.filter((c) => c.source === s.key));
+
+  // Units the topic step reads (paper bodies are left out: they inherit their abstract's topics).
+  const units: Unit[] = [];
+  let sN = 0;
+  let nN = 0;
+  for (const s of sources) {
+    const cs = chunks.filter((c) => c.source === s.key && c.kind !== "abstract" && c.kind !== "paper");
+    if (!cs.length) continue;
+    if (s.kind === "transcript") units.push({ key: s.key, code: `L${s.lecture}`, label: `Lecture ${s.lecture}: ${s.title}`, kind: "transcript", chunks: cs });
+    else if (s.kind === "slides") units.push({ key: s.key, code: `S${++sN}`, label: `Slides: ${s.title}`, kind: "slides", chunks: cs });
+    else if (s.kind === "notes") units.push({ key: s.key, code: `N${++nN}`, label: `Notes: ${s.title}`, kind: "notes", chunks: cs });
+  }
+  const abstracts = chunks.filter((c) => c.kind === "abstract");
+  if (abstracts.length) units.push({ key: "papers", code: "P", label: `Paper abstracts: ${sources.filter((s) => s.kind === "paper").map((s) => s.title).join("; ")}`, kind: "abstracts", chunks: abstracts });
 
   let topics: MaterialTopic[] = m.meta.topics;
   const chunkTopics = new Map<string, string[]>();
-  if (withTopics) {
+  if (opts.topics) {
     const lts: LectureTopic[] = [];
-    for (const lec of lectures) {
-      const lc = chunks.filter((c) => c.lecture === lec.n);
-      const ts = await lectureTopics(lec, lc);
-      for (const t of ts) lts.push({ ...t, key: `L${lec.n}#${lts.length}`, lecture: lec.n });
+    for (const u of units) {
+      const ts = await unitTopics(u);
+      for (const t of ts) lts.push({ ...t, key: `${u.code}#${lts.length}`, source: u.key });
       const covered = new Set(ts.flatMap((t) => t.chunks)).size;
-      console.log(`  L${lec.n} (${covered}/${lc.length} chunks): ${ts.map((t) => t.name).join(" | ")}`);
+      console.log(`  ${u.code} ${u.label.slice(0, 50)} (${covered}/${u.chunks.length} chunks): ${ts.map((t) => t.name).join(" | ")}`);
     }
 
     // c. coverage check (model-assigned, before neighbour inheritance)
+    const unitChunks = units.flatMap((u) => u.chunks);
     const assigned = new Set(lts.flatMap((t) => t.chunks));
-    const coverage = assigned.size / chunks.length;
-    console.log(`  model-assigned coverage: ${assigned.size}/${chunks.length} (${Math.round(coverage * 100)}%)`);
+    const coverage = assigned.size / unitChunks.length;
+    console.log(`  model-assigned coverage: ${assigned.size}/${unitChunks.length} (${Math.round(coverage * 100)}%)`);
     if (coverage < MIN_COVERAGE) throw new Error(`Only ${Math.round(coverage * 100)}% of chunks were assigned to a topic (need ${MIN_COVERAGE * 100}%). Re-run.`);
 
-    const groups = await mergeTopics(lts);
-    // Unique names (two groups could get the same name).
+    const codeOf = new Map(units.map((u) => [u.key, u.code]));
+    const legend = units.map((u) => `${u.code} = ${u.label.slice(0, 70)}`).join("; ");
+    const groups = await mergeTopics(lts, { legend, anchors: m.meta.topics.map((t) => t.name) }, (k) => codeOf.get(k) ?? k);
     const seen = new Map<string, number>();
     for (const g of groups) {
       const n = (seen.get(norm(g.name)) ?? 0) + 1;
@@ -227,34 +368,41 @@ async function ingest(courseId: string, withTopics: boolean) {
       for (const key of g.members)
         for (const cid of lts.find((t) => t.key === key)!.chunks) chunkTopics.set(cid, [...new Set([...(chunkTopics.get(cid) ?? []), g.name])]);
 
-    topics = groups.map((g) => {
-      const tagged = chunks.filter((c) => chunkTopics.get(c.id)?.includes(g.name));
-      const memberLectures = g.members.map((k) => lts.find((t) => t.key === k)!.lecture);
-      return {
-        id: slug(g.name),
-        name: g.name,
-        summary: g.summary,
-        lectures: [...new Set([...memberLectures, ...tagged.map((c) => c.lecture)])].sort((a, b) => a - b),
-        prerequisites: [...new Set(g.prerequisites.map((p) => nameToId.get(norm(p))).filter((x): x is string => !!x && x !== slug(g.name)))],
-        chunkCount: tagged.length,
-      };
-    });
-
-    for (const lec of lectures) {
-      if (!topics.some((t) => t.lectures.includes(lec.n))) throw new Error(`Lecture ${lec.n} has no topic in the merged map.`);
+    topics = groups.map((g) => ({
+      id: slug(g.name),
+      name: g.name,
+      summary: g.summary,
+      lectures: [],
+      sources: [],
+      prerequisites: [...new Set(g.prerequisites.map((p) => nameToId.get(norm(p))).filter((x): x is string => !!x && x !== slug(g.name)))],
+      chunkCount: 0,
+    }));
+    for (const u of units) {
+      if (!lts.some((t) => t.source === u.key)) throw new Error(`${u.label} has no topic.`);
     }
   }
 
-  // Remaining unassigned chunks inherit from the nearest assigned chunk in the same lecture.
+  // Unassigned chunks inherit from the nearest assigned chunk of the same source.
   for (const c of chunks) {
-    if (chunkTopics.get(c.id)?.length) continue;
-    const same = chunks.filter((x) => x.lecture === c.lecture && chunkTopics.get(x.id)?.length);
+    if (c.kind === "paper" || chunkTopics.get(c.id)?.length) continue;
     const idx = chunks.indexOf(c);
-    const near = same.sort((a, b) => Math.abs(chunks.indexOf(a) - idx) - Math.abs(chunks.indexOf(b) - idx))[0];
+    const near = chunks
+      .filter((x) => x.source === c.source && x.kind !== "paper" && chunkTopics.get(x.id)?.length)
+      .sort((a, b) => Math.abs(chunks.indexOf(a) - idx) - Math.abs(chunks.indexOf(b) - idx))[0];
     chunkTopics.set(c.id, near ? chunkTopics.get(near.id)! : []);
   }
-  if (withTopics) {
-    for (const t of topics) t.chunkCount = chunks.filter((c) => chunkTopics.get(c.id)?.includes(t.name)).length;
+  // Paper body chunks inherit their abstract's topics.
+  for (const c of chunks) if (c.kind === "paper") chunkTopics.set(c.id, chunkTopics.get(`${c.source}-abs`) ?? []);
+
+  if (opts.topics) {
+    for (const t of topics) {
+      const tagged = chunks.filter((c) => c.kind !== "paper" && chunkTopics.get(c.id)?.includes(t.name));
+      t.lectures = [...new Set(tagged.map((c) => c.lecture).filter((n): n is number => n !== null))].sort((a, b) => a - b);
+      t.sources = [...new Set(tagged.map((c) => c.source))];
+      t.chunkCount = tagged.filter((c) => c.weight === 1).length;
+    }
+    const lost = m.meta.topics.map((t) => t.name).filter((n) => !topics.some((t) => t.name === n));
+    if (lost.length) console.log(`  NOTE: these previous topic names are gone (twin entries keyed by them won't match): ${lost.join(" | ")}`);
   }
 
   // Index
@@ -264,29 +412,34 @@ async function ingest(courseId: string, withTopics: boolean) {
     chunks.map((c, i) => ({
       id: i + 1,
       // Heading helps both BM25 and the dense model place the chunk.
-      text: `${c.lectureTitle}${c.section ? ` - ${c.section}` : ""}\n${c.text}`,
+      text: `${c.title}${c.section ? ` - ${c.section}` : ""}\n${c.text}`,
       payload: { ...c, cite: citeLabel(c), topics: chunkTopics.get(c.id) ?? [] },
     })),
   );
   console.log(`  upserted ${chunks.length} chunks into ${m.collection}`);
 
+  const srcMeta: MaterialSource[] = sources.map((s) => ({
+    key: s.key,
+    kind: s.kind,
+    title: s.title,
+    lecture: s.lecture,
+    chunks: chunks.filter((c) => c.source === s.key).length,
+    ...(s.kind === "notes" ? { figures: chunks.filter((c) => c.source === s.key && c.kind === "image").length } : {}),
+  }));
   const meta: MaterialMeta = {
     builtAt: new Date().toISOString(),
-    lectures: lectures.map((l) => ({
-      n: l.n,
-      date: l.date,
-      title: l.title,
-      chunks: chunks.filter((c) => c.lecture === l.n).length,
-      slides: chunks.some((c) => c.lecture === l.n && c.kind === "slides"),
-    })),
+    lectures: lectures.map((l) => ({ n: l.lecture, date: l.date, title: l.title, chunks: chunks.filter((c) => c.source === l.key).length, slides: false })),
+    sources: srcMeta,
     topics,
   };
   const out = path.join("src", "lib", "rag", "generated", `${m.dir}.json`);
   await writeFile(out, JSON.stringify(meta, null, 2) + "\n");
   const untagged = chunks.filter((c) => !chunkTopics.get(c.id)?.length).length;
   console.log(`  wrote ${out}: ${topics.length} topics; chunks without a topic: ${untagged}`);
-  for (const l of meta.lectures) console.log(`    Lecture ${l.n}: ${l.title}${l.date ? ` (${l.date})` : ""}, ${l.chunks} chunks`);
-  for (const t of topics) console.log(`    - ${t.name} (L${t.lectures.join(",")}; ${t.chunkCount} chunks)${t.prerequisites.length ? ` <- ${t.prerequisites.join(", ")}` : ""}`);
+  for (const s of srcMeta) console.log(`    ${s.key}: ${s.title}, ${s.chunks} chunks${s.figures ? `, ${s.figures} figures` : ""}`);
+  const codeOfSource = (k: string) => (k.startsWith("L") ? k : k.split("-")[0]);
+  for (const t of topics)
+    console.log(`    - ${t.name} (${(t.sources ?? []).map(codeOfSource).join(",")}; ${t.chunkCount} chunks)${t.prerequisites.length ? ` <- ${t.prerequisites.join(", ")}` : ""}`);
 }
 
 // Run only when executed directly (eval scripts import mergeTopics).
@@ -295,6 +448,6 @@ if (/ingest-course/.test(process.argv[1] ?? "")) {
   const ids = args.filter((a) => !a.startsWith("--"));
   for (const id of ids.length ? ids : Object.keys(MATERIAL)) {
     if (!MATERIAL[id]) throw new Error(`Unknown course "${id}". Known: ${Object.keys(MATERIAL).join(", ")}`);
-    await ingest(id, !args.includes("--no-topics"));
+    await ingest(id, { topics: !args.includes("--no-topics"), images: !args.includes("--no-images"), dryRun: args.includes("--dry-run") });
   }
 }

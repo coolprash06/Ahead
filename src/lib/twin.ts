@@ -154,6 +154,8 @@ export interface Twin {
   summary: { text: string; at: string } | null;
   /** Approaches the student said work / don't work for them: these beat the chat's counts. */
   approachPins: Partial<Record<ExplanationStyle, "worked" | "failed">>;
+  /** Papers the student marked "discussed in detail in class", per course (paper slugs). Others: abstract only. */
+  detailedPapers: Record<string, string[]>;
 }
 
 export interface CuratorEvent extends TwinProposal {
@@ -196,6 +198,7 @@ export function emptyTwin(today: ISODate): Twin {
     history: [],
     summary: null,
     approachPins: {},
+    detailedPapers: {},
   };
 }
 
@@ -370,7 +373,15 @@ export function normalizeTwin(t: Twin): Twin {
     history: t.history ?? [],
     summary: t.summary ?? null,
     approachPins: t.approachPins ?? {},
+    detailedPapers: t.detailedPapers ?? {},
   };
+}
+
+/** Mark a paper as discussed in detail in class (its full text becomes searchable) or back to abstract-only. */
+export function setPaperDetailed(t: Twin, courseId: string, paper: string, detailed: boolean): Twin {
+  const cur = t.detailedPapers[courseId] ?? [];
+  const next = detailed ? [...new Set([...cur, paper])] : cur.filter((p) => p !== paper);
+  return { ...t, detailedPapers: { ...t.detailedPapers, [courseId]: next }, updatedAt: new Date().toISOString() };
 }
 
 export interface LevelEstimate {
