@@ -53,7 +53,7 @@ export interface Citation {
 const Answer = z.object({
   reply_to_check: z.enum(["understood", "partly", "not_yet", "not_a_reply"]),
   confused: z.boolean().describe("student says they are still confused / didn't get it"),
-  topic: z.string().describe("one topic name from the list, or 'Other'"),
+  topic: z.string().describe("one topic name from the list, or 'unmatched'"),
   level: z.enum(LEVELS),
   approach: z.enum(STYLES),
   prerequisite: z.string().nullable().describe("weak prerequisite explained first, else null"),
@@ -147,7 +147,8 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
       ? "FIRST judge the student's reply to your check question: reply_to_check = understood (correct), partly (on the right track, something missing or wrong) or not_yet (wrong, or 'I don't know'). Use not_a_reply only if they clearly ignore it and ask something new."
       : "reply_to_check = not_a_reply.",
     `If reply_to_check is partly/not_yet or the student is confused: re-explain using approach "${nextApproach(req)}" (set approach to it), one level simpler than before, and begin with "Let me try another way:". If understood: confirm in one line and add one small next step.`,
-    `End with exactly ONE short NEW check question in check_question (not inside answer; never repeat an earlier one). topic must be one of: ${allTopics.join("; ")}; or "Other". approach = the main approach you used.`,
+    `End with exactly ONE short NEW check question in check_question (not inside answer; never repeat an earlier one). It must test only what THIS answer explained, so the student can answer it from your answer alone: never ask about a term or concept the answer didn't explain.`,
+    `topic = the one listed topic that clearly covers the student's question: ${allTopics.join("; ")}. If none clearly covers it, topic = "unmatched" (never force the nearest one). approach = the main approach you used.`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -177,7 +178,8 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
   return {
     answer: a.answer,
     checkQuestion: a.check_question?.trim() || null,
-    topic: a.topic === "Other" ? null : (allTopics.find((t) => sameTopic(t, a.topic)) ?? null),
+    // Exact (normalised) name match only: a loose match would re-introduce forced labels.
+    topic: allTopics.find((t) => norm(t) === norm(a.topic)) ?? null,
     level: a.level,
     approach: a.approach,
     prerequisite: a.prerequisite,

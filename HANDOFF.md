@@ -45,6 +45,16 @@ ask → check → "Not yet" → re-explained simpler + other approach → "Got i
   real topic yet, so the prerequisite refresher won't trigger in the demo until seed topics are aligned.
 - `.gitignore`: real transcripts + slides PDFs ignored; `transcripts/sample-lecture.txt` committed. `.env.example` has empty `QDRANT_URL`/`QDRANT_API_KEY`.
 
+### Step 1 fixes (~02:30, after the user ingested 4 lectures / 152 chunks)
+- Old merge silently dropped L2-4 (relied on the model echoing "L1:name" keys; no survival/coverage checks). New ingest: per-lecture
+  topics (~1 per 9 chunks, 3-6) + a second call for chunks the first skipped; merge groups by short ids (T1…) and code keeps any item the
+  model leaves out; same-lecture items stay separate; batched if the listing is >~2.3k tokens. Fails loudly if a lecture has no topic or
+  <90% of chunks were model-assigned; leftovers inherit from the nearest chunk in the same lecture. Prints lectures + full topic list.
+  `eval/out/merge-check.mts` tests the merge on a synthetic 4-lecture list (21/21 items kept).
+- Chat: topic must clearly cover the question, else `"unmatched"` (exact name match only); unmatched doubts are logged but never counted
+  toward a topic (`twin.UNMATCHED`). Check question must test only what that answer explained.
+- Header parser tolerates a missing `---`. `/course/[id]` reads params inside `<Suspense>` (Next 16 cacheComponents).
+
 ## The pivot: "AI Twin" (approved by the user)
 Ahead builds a model of each student (the twin) and every feature uses the slice it needs.
 **Dropped:** OULAD training, the separate what-if coach.

@@ -41,12 +41,21 @@ export function parseTranscript(raw: string, file: string): { lecture: Lecture; 
   const text = raw.replace(/\r\n/g, "\n").replace(/^﻿/, "");
   const fromName = Number(/(\d+)/.exec(path.basename(file))?.[1] ?? 0);
   const sep = /^---\s*$/m.exec(text);
-  const head = sep ? text.slice(0, sep.index) : "";
-  const field = (k: string) => new RegExp(`^${k}:\\s*(.+)$`, "mi").exec(head)?.[1]?.trim() ?? null;
+  let head = sep ? text.slice(0, sep.index) : "";
+  let body = sep ? text.slice(sep.index + sep[0].length) : text;
+  if (!sep) {
+    // Tolerate a header without the --- line: leading "Lecture:/Date:/Title:" lines.
+    const m = /^(?:\s*(?:Lecture|Date|Title):[^\n]*\n)+/i.exec(text);
+    if (m) {
+      head = m[0];
+      body = text.slice(m[0].length);
+    }
+  }
+  const field = (k: string) => new RegExp(`^\\s*${k}:[ \\t]*(\\S[^\\n]*)$`, "mi").exec(head)?.[1]?.trim() ?? null;
   const n = Number(field("Lecture")) || fromName;
   return {
     lecture: { n, date: field("Date"), title: field("Title") ?? `Lecture ${n}`, file: path.basename(file) },
-    body: sep ? text.slice(sep.index + sep[0].length) : text,
+    body,
   };
 }
 

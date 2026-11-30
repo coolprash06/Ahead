@@ -1,5 +1,5 @@
 {
-  "builtAt": "2026-11-30T20:35:40.918Z",
+  "builtAt": "2026-11-30T20:50:13.624Z",
   "lectures": [
     {
       "n": 1,
@@ -7,75 +7,99 @@
       "title": "Lecture 1",
       "chunks": 58,
       "slides": false
+    },
+    {
+      "n": 2,
+      "date": null,
+      "title": "Lecture 2",
+      "chunks": 37,
+      "slides": false
+    },
+    {
+      "n": 3,
+      "date": null,
+      "title": "Lecture 3",
+      "chunks": 20,
+      "slides": false
+    },
+    {
+      "n": 4,
+      "date": null,
+      "title": "Lecture 4",
+      "chunks": 37,
+      "slides": false
     }
   ],
   "topics": [
     {
-      "id": "dense-retrieval-foundations",
-      "name": "Dense Retrieval Foundations",
-      "summary": "Introduces dense word embeddings, term-frequency weighting, and vector similarity search, including chunking and vector database indexing structures such as HNSW and inverted files.",
+      "id": "embeddings-and-vector-retrieval",
+      "name": "Embeddings and Vector Retrieval",
+      "summary": "Introduces dense word embeddings, their semantic meaning, and vector similarity measures for retrieving relevant documents.",
       "lectures": [
         1
       ],
       "prerequisites": [],
-      "chunkCount": 20
+      "chunkCount": 12
+    },
+    {
+      "id": "vector-databases-and-similarity-search",
+      "name": "Vector Databases and Similarity Search",
+      "summary": "Covers storage, indexing (HNSW, inverted files), payload metadata, and commercial vector search services for efficient high-dimensional similarity lookup.",
+      "lectures": [
+        1
+      ],
+      "prerequisites": [
+        "embeddings-and-vector-retrieval"
+      ],
+      "chunkCount": 8
     },
     {
       "id": "retrieval-augmented-generation-rag-foundations",
       "name": "Retrieval-Augmented Generation (RAG) Foundations",
-      "summary": "Describes the basic RAG pipeline: retrieve relevant chunks, augment the user query, and feed the combined context to a generative LLM.",
+      "summary": "Describes the basic RAG pipeline: query augmentation, dense retrieval, context insertion, and generation of answers.",
       "lectures": [
         1
       ],
       "prerequisites": [
-        "dense-retrieval-foundations"
+        "embeddings-and-vector-retrieval",
+        "vector-databases-and-similarity-search"
       ],
-      "chunkCount": 7
+      "chunkCount": 11
     },
     {
-      "id": "advanced-rag-architectures",
-      "name": "Advanced RAG Architectures",
-      "summary": "Covers extensions to the basic RAG pipeline such as query rewriting, iterative retrieval, plug-and-play modules, and handling of non-textual data (tables, CSVs).",
+      "id": "advanced-rag-architectures-hybrid-retrieval",
+      "name": "Advanced RAG Architectures & Hybrid Retrieval",
+      "summary": "Explores modular RAG components, iterative retrieval, and combining vector stores with knowledge-graph retrieval for richer answers.",
       "lectures": [
         1
       ],
       "prerequisites": [
-        "retrieval-augmented-generation-rag-foundations"
+        "retrieval-augmented-generation-rag-foundations",
+        "vector-databases-and-similarity-search"
       ],
-      "chunkCount": 15
+      "chunkCount": 14
     },
     {
-      "id": "rag-evaluation-methods",
-      "name": "RAG Evaluation Methods",
-      "summary": "Introduces metrics for assessing retrieval and generation quality, including relevance, faithfulness, precision/recall, and outlines evaluation frameworks.",
+      "id": "evaluation-metrics-for-retrieval-and-generation",
+      "name": "Evaluation Metrics for Retrieval and Generation",
+      "summary": "Introduces precision/recall, relevance, faithfulness, robustness, and other quantitative measures to assess RAG systems.",
       "lectures": [
         1
       ],
       "prerequisites": [
-        "retrieval-augmented-generation-rag-foundations"
+        "retrieval-augmented-generation-rag-foundations",
+        "advanced-rag-architectures-hybrid-retrieval"
       ],
-      "chunkCount": 5
+      "chunkCount": 6
     },
     {
-      "id": "legal-ethical-and-robustness-considerations",
-      "name": "Legal, Ethical, and Robustness Considerations",
-      "summary": "Discusses data copyright, counterfactual robustness, bias, and best practices for responsible deployment of RAG systems.",
+      "id": "legal-ethical-and-governance-considerations",
+      "name": "Legal, Ethical, and Governance Considerations",
+      "summary": "Highlights copyright, data-infringement, regulatory, and responsible-AI issues when external knowledge is used with LLMs.",
       "lectures": [
         1
       ],
       "prerequisites": [],
-      "chunkCount": 4
-    },
-    {
-      "id": "agent-based-automation-for-rag",
-      "name": "Agent-Based Automation for RAG",
-      "summary": "Introduces autonomous agents that orchestrate multiple retrieval and generation steps, enabling complex workflows and self-directed information seeking.",
-      "lectures": [
-        1
-      ],
-      "prerequisites": [
-        "advanced-rag-architectures"
-      ],
       "chunkCount": 2
     }
   ]

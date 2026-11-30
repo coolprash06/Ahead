@@ -297,9 +297,12 @@ export function refreshTwin(s: AppState): AppState {
 
 // ---------------- doubts (doubt chat -> twin) ----------------
 
+/** Topic label for doubts that no course topic clearly covers: logged, never counted toward a topic. */
+export const UNMATCHED = "unmatched";
+
 export function logDoubt(t: Twin, d: Omit<DoubtEntry, "at">, phrasing?: Twin["doubts"]["phrasing"]): Twin {
   const log = [...t.doubts.log, { ...d, at: new Date().toISOString() }].slice(-DOUBT_LOG_MAX);
-  const topicCounts = { ...t.doubts.topicCounts, [d.topic]: (t.doubts.topicCounts[d.topic] ?? 0) + 1 };
+  const topicCounts = d.topic === UNMATCHED ? t.doubts.topicCounts : { ...t.doubts.topicCounts, [d.topic]: (t.doubts.topicCounts[d.topic] ?? 0) + 1 };
   const recurringConfusions = Object.entries(topicCounts)
     .filter(([, n]) => n >= RECURRING_AT)
     .sort((a, b) => b[1] - a[1])

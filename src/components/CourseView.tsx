@@ -20,6 +20,7 @@ import {
   recordCheck,
   rejectProposal,
   topicLevel,
+  UNMATCHED,
   weakTopics,
   type CheckVerdict,
   type ExplanationStyle,
@@ -217,12 +218,13 @@ function CourseInner({
       // Outcome of the previous explanation -> twin (usage).
       const verdict: CheckVerdict | null = res.verdict ?? (res.confused ? "not_yet" : null);
       const isNewQuestion = !verdict && !res.followUp;
-      const topic = res.topic ?? cur.topic;
+      // A new question that matches no topic stays unmatched (never inherits the previous topic).
+      const topic = isNewQuestion ? res.topic : (res.topic ?? cur.topic);
       update((x) => {
         if (!x.twin) return x;
         let t = x.twin;
         if (verdict && cur.topic) t = recordCheck(t, courseId, cur.topic, verdict, cur.approach);
-        if (isNewQuestion) t = logDoubt(t, { courseId, topic: res.topic ?? "General", question: q.slice(0, 300) });
+        if (isNewQuestion) t = logDoubt(t, { courseId, topic: res.topic ?? UNMATCHED, question: q.slice(0, 300) });
         return { ...x, twin: t };
       });
 
@@ -295,7 +297,11 @@ function CourseInner({
                     </p>
                   )}
                   <div className="flex flex-wrap gap-1.5 text-[11px] text-zinc-500">
-                    {msg.topic && <span className="rounded bg-zinc-100 px-1.5 py-0.5">{msg.topic}</span>}
+                    {msg.topic ? (
+                      <span className="rounded bg-zinc-100 px-1.5 py-0.5">{msg.topic}</span>
+                    ) : (
+                      <span className="rounded bg-zinc-100 px-1.5 py-0.5" title="No lecture topic clearly covers this question, so it is not counted against any topic.">unmatched topic</span>
+                    )}
                     {msg.level && <span className="rounded bg-zinc-100 px-1.5 py-0.5">pitched at {msg.level}</span>}
                     {msg.approach && <span className="rounded bg-zinc-100 px-1.5 py-0.5">via {msg.approach}</span>}
                     {msg.prerequisite && <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">refreshed prerequisite: {msg.prerequisite}</span>}
