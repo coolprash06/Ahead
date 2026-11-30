@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { addDays, formatDayMonth, formatShort, relativeDay } from "@/lib/dates";
 import { weekLoads } from "@/lib/crunch";
-import { applyRecovery, assessRisks, type AssessmentRisk } from "@/lib/risk";
+import { applyRecovery, assessRisks, combinedRecovery, type AssessmentRisk } from "@/lib/risk";
 import { update } from "@/lib/store";
 import type { AppState, Course } from "@/lib/types";
 import { CourseChip, hours, shortName } from "./ui";
@@ -27,6 +27,7 @@ export function RiskPanel({ s }: { s: AppState }) {
   const farHigh = farAll.filter((r) => r.band === "high");
   const far = farAll.filter((r) => r.band !== "high");
   const shown = near.filter((r) => r.band !== "low").slice(0, 3);
+  const combined = combinedRecovery(s, [...shown, ...farHigh]);
 
   // Share of each course's grade at risk (next 3 weeks). Percentages of
   // different courses' grades are never added together.
@@ -87,6 +88,30 @@ export function RiskPanel({ s }: { s: AppState }) {
                     : "none of this work is scheduled yet."}
                 </>
               ))}
+          </p>
+        </div>
+      )}
+
+      {combined && (
+        <div className={`border-b border-zinc-100 px-5 py-3 text-sm ${combined.realistic ? "bg-zinc-50" : "bg-amber-50/70"}`}>
+          <p className="text-zinc-700">
+            <strong>To fix all {combined.count} together:</strong> ~{hours(combined.perDay)}/day until {formatShort(combined.until)} (your plan has ~
+            {hours(combined.capacityPerDay)}/day; you&apos;ve averaged {hours(combined.pace)}/day lately).
+            {combined.realistic ? (
+              <> That fits if you stick to the plan{combined.perDay > combined.capacityPerDay ? " and add the hours below" : ""}.</>
+            ) : (
+              <>
+                {" "}
+                That&apos;s more than you can realistically add. Defer{" "}
+                {combined.defer.map((d, i) => (
+                  <span key={d.label}>
+                    {i > 0 && " and "}
+                    <strong>{d.label}</strong> ({hours(d.hours)}, {d.marks.toFixed(1)}% of grade at risk)
+                  </span>
+                ))}{" "}
+                first: it buys the fewest marks per hour. Then ~{hours(combined.perDayAfterDefer)}/day covers the rest.
+              </>
+            )}
           </p>
         </div>
       )}

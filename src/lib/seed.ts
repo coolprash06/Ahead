@@ -24,6 +24,18 @@ import type { AppState, Assessment, AssessmentKind, Course, PlanStep, Task } fro
 // AI-generated step breakdowns, cached so the demo never needs a live LLM call.
 // Regenerate with: npx tsx --env-file=.env.local eval/gen-seed-steps.mts
 import seedSteps from "./seed-steps.json";
+import { MATERIAL } from "./rag/courses";
+
+/**
+ * Intro to LLMs topics in teaching order, from the ingested topic map. The
+ * "lectures" weight is lecture-equivalents of material (chunks / average
+ * chunks per lecture), so revision time follows how long each topic was taught.
+ */
+function llmTopics(): Course["topics"] {
+  const m = MATERIAL.llm!.meta;
+  const perLecture = m.lectures.reduce((a, l) => a + l.chunks, 0) / Math.max(1, m.lectures.length) || 1;
+  return m.topics.map((t) => ({ id: `llm-${t.id}`, name: t.name, lectures: Math.max(0.1, Math.round((t.chunkCount / perLecture) * 10) / 10) }));
+}
 
 const COURSES: Course[] = [
   {
@@ -84,25 +96,15 @@ const COURSES: Course[] = [
     ],
   },
   {
-    // PLACEHOLDER code and scheme; topics get aligned with the real course material.
+    // PLACEHOLDER code and scheme. Topics are the real ones, read from the
+    // ingest's topic map, so the seed always matches what the doubt chat uses.
     id: "llm",
     short: "LLM",
     code: "LLM 101",
     title: "Introduction to Large Language Models",
     color: "#8b5cf6",
     source: "seed",
-    topics: [
-      { id: "llm-tok", name: "Tokenization", lectures: 2 },
-      { id: "llm-emb", name: "Word embeddings", lectures: 3 },
-      { id: "llm-lm", name: "Language modelling and n-grams", lectures: 2 },
-      { id: "llm-attn", name: "Attention and the transformer", lectures: 4 },
-      { id: "llm-pre", name: "Pretraining and scaling laws", lectures: 3 },
-      { id: "llm-ft", name: "Fine-tuning and instruction tuning", lectures: 3 },
-      { id: "llm-rlhf", name: "RLHF and alignment", lectures: 2 },
-      { id: "llm-prompt", name: "Prompting and in-context learning", lectures: 2 },
-      { id: "llm-rag", name: "Retrieval-augmented generation", lectures: 3 },
-      { id: "llm-eval", name: "Evaluating LLMs", lectures: 2 },
-    ],
+    topics: llmTopics(),
   },
 ];
 
@@ -133,11 +135,13 @@ const SCHEDULE: Row[] = [
   ["toc", "q1", "Quiz", "quiz", 10, 19, [5, 7]],
   ["toc", "comp", "Comprehensive exam", "compre", 40, 37, [0, 8]],
 
+  // Topic ranges follow the topic map's order: 0-7 lecture 1 (embeddings .. governance),
+  // 8-11 lecture 2 (agents), 12-14 lecture 3 (fine-tuning, memory, quantization).
   ["llm", "q1", "Quiz 1", "quiz", 10, -25, [0, 2]],
-  ["llm", "mid", "Midsem", "midsem", 25, -18, [0, 4]],
+  ["llm", "mid", "Midsem", "midsem", 25, -18, [0, 7]],
   ["llm", "a1", "Assignment: Build a mini RAG pipeline", "assignment", 15, 24],
-  ["llm", "q2", "Quiz 2", "quiz", 10, 27, [5, 8]],
-  ["llm", "comp", "Comprehensive exam", "compre", 40, 34, [0, 9]],
+  ["llm", "q2", "Quiz 2", "quiz", 10, 27, [8, 14]],
+  ["llm", "comp", "Comprehensive exam", "compre", 40, 34, [0, 14]],
 ];
 
 /** One-line briefs for the build-and-submit assessments (input to the AI step breakdown). */

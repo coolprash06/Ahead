@@ -7,7 +7,7 @@ import { capacityOn, completeTask, deferTask, doneOn, isProjectedLate, reopenTas
 import { update, useAppState } from "@/lib/store";
 import type { AppState, Assessment, Course, Task } from "@/lib/types";
 import { RiskPanel } from "./RiskPanel";
-import { Badge, Card, CourseChip, hours, Loading, shortName } from "./ui";
+import { Badge, Card, CourseChip, factorText, hours, Loading, mergeChunks, shortName } from "./ui";
 
 const LONG_DATE = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -118,7 +118,7 @@ function TaskRow({ s, t, a, c, f }: { s: AppState; t: Task; a: Assessment; c: Co
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-sm tabular-nums text-zinc-500" title={`Estimate ${hours(t.estHours)} × your ${f.factor}× factor`}>
+          <span className="text-sm tabular-nums text-zinc-500" title={`Estimate ${hours(t.estHours)} × your ${factorText(f.factor)} factor`}>
             ~{hours(eff)}
           </span>
           {!logging && (
@@ -214,15 +214,16 @@ function ComingUp({
                 <p className="text-xs text-zinc-400">free</p>
               ) : (
                 <ul className="mt-1 space-y-0.5">
-                  {ts.map((t) => {
+                  {mergeChunks(ts, (t) => effectiveHours(t, f)).map(({ key, task: t, hours: hh }) => {
                     const a = aById.get(t.assessmentId)!;
                     const c = cById.get(a.courseId)!;
                     return (
-                      <li key={t.id} className="flex items-center gap-1.5 truncate text-xs text-zinc-600">
+                      <li key={key} className="flex items-center gap-1.5 text-xs text-zinc-600">
                         <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
-                        <span className="truncate">
+                        <span className="min-w-0 flex-1 truncate" title={t.title}>
                           <span className="font-medium" style={{ color: c.color }}>{shortName(c)}</span> {t.title}
                         </span>
+                        <span className="shrink-0 tabular-nums text-zinc-400">{hours(hh)}</span>
                       </li>
                     );
                   })}

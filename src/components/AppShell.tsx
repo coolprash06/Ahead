@@ -11,6 +11,7 @@ const NAV = [
   { href: "/", label: "Today" },
   { href: "/plan", label: "Plan" },
   { href: "/course/llm", label: "Ask a doubt" },
+  { href: "/twin", label: "Your Twin" },
   { href: "/upload", label: "Add course" },
 ];
 

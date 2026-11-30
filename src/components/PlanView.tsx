@@ -6,7 +6,7 @@ import { capacityOn, replan, tasksOn } from "@/lib/planner";
 import { update, useAppState } from "@/lib/store";
 import type { AppState } from "@/lib/types";
 import { CrunchStrip } from "./CrunchStrip";
-import { Card, CourseChip, hours, Loading } from "./ui";
+import { Card, CourseChip, factorText, hours, Loading, mergeChunks } from "./ui";
 
 const WEEKS = 4;
 
@@ -24,7 +24,7 @@ export function PlanView() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Your plan</h1>
         <p className="text-sm text-zinc-500">
-          Rebuilt automatically every time you finish, skip or miss something. Hours include your {f.factor}× personal factor.
+          Rebuilt automatically every time you finish, skip or miss something. Hours include your {factorText(f.factor)} personal factor.
         </p>
       </div>
 
@@ -64,11 +64,11 @@ export function PlanView() {
                       </div>
                     ))}
                     <ul className="space-y-1">
-                      {ts.map((t) => {
+                      {mergeChunks(ts, (t) => effectiveHours(t, f)).map(({ key, task: t, hours: hh }) => {
                         const c = cById.get(aById.get(t.assessmentId)!.courseId)!;
                         return (
-                          <li key={t.id} className="leading-tight">
-                            <CourseChip course={c} /> <span className="text-zinc-600">{t.title}</span>
+                          <li key={key} className="leading-tight">
+                            <CourseChip course={c} /> <span className="text-zinc-600">{t.title}</span> <span className="text-zinc-400">{hours(hh)}</span>
                           </li>
                         );
                       })}

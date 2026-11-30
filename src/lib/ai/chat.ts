@@ -50,7 +50,11 @@ export interface Citation {
   passage: string;
 }
 
+export const SCOPES = ["lecture", "related", "unrelated"] as const;
+export type Scope = (typeof SCOPES)[number];
+
 const Answer = z.object({
+  scope: z.enum(SCOPES).describe("lecture = the excerpts cover it; related = on the course subject but not in the excerpts; unrelated = nothing to do with the course"),
   reply_to_check: z.enum(["understood", "partly", "not_yet", "not_a_reply"]),
   confused: z.boolean().describe("student says they are still confused / didn't get it"),
   topic: z.string().describe("one topic name from the list, or 'unmatched'"),
@@ -137,7 +141,8 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
     .join("\n");
 
   const system = [
-    `You are Ahead's tutor for the university course "${req.courseTitle}". Answer from the numbered lecture excerpts (speech-to-text, may contain typos: fix them silently). Cite them inline as [n]. If they don't cover the question, say so in one line, then answer briefly and mark that part "(general knowledge, not from the lectures)".`,
+    `You are Ahead's tutor for the university course "${req.courseTitle}". Answer from the numbered lecture excerpts (speech-to-text, may contain typos: fix them silently). Cite them inline as [n].`,
+    `scope: "lecture" if the excerpts cover the question (if they cover only part, answer that part from them and mark the rest "(general knowledge, not from the lectures)"). "related" if it is about the course's subject but the excerpts don't cover it: answer briefly from general knowledge, no [n] citations, topic = "unmatched". "unrelated" if it has nothing to do with the course: answer = ONE polite line declining, then suggest one lecture-related question they could ask instead; check_question = null, topic = "unmatched". A reply to your check question or "still confused" keeps the scope of the question being discussed.`,
     `Adapt to the student. Levels: beginner = ${LEVEL_RULE.beginner}; intermediate = ${LEVEL_RULE.intermediate}; advanced = ${LEVEL_RULE.advanced}.`,
     ...profileLines(req.slice, hitTopics, req.tried),
     weakPrereqs.length
@@ -148,7 +153,7 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
       : "reply_to_check = not_a_reply.",
     `If reply_to_check is partly/not_yet or the student is confused: re-explain using approach "${nextApproach(req)}" (set approach to it), one level simpler than before, and begin with "Let me try another way:". If understood: confirm in one line and add one small next step.`,
     `End with exactly ONE short NEW check question in check_question (not inside answer; never repeat an earlier one). It must test only what THIS answer explained, so the student can answer it from your answer alone: never ask about a term or concept the answer didn't explain.`,
-    `topic = the one listed topic that clearly covers the student's question: ${allTopics.join("; ")}. If none clearly covers it, topic = "unmatched" (never force the nearest one). approach = the main approach you used.`,
+    `topic = the one listed topic that clearly covers the student's question: ${allTopics.join("; ")}. Prefer the most specific one (a topic named after the question's subject beats a broader one). If none clearly covers it, topic = "unmatched" (never force the nearest one). approach = the main approach you used.`,
   ]
     .filter(Boolean)
     .join("\n");
@@ -159,6 +164,14 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
   const res = await extractJson({ schema: Answer, schemaName: "tutor_answer", system, user, onStatus, reasoningEffort: "low", temperature: 0.3 });
   // The model sometimes double-escapes newlines inside the JSON string.
   const a = { ...res.data, answer: res.data.answer.replace(/\\n/g, "\n") };
+  // Off-lecture answers carry no citations, no topic and (if unrelated) no check question.
+  const scope: Scope = a.scope;
+  if (scope !== "lecture") {
+    a.answer = a.answer.replace(/\s?\[\d\]/g, "");
+    a.citations = [];
+    a.topic = "unmatched";
+    if (scope === "unrelated") a.check_question = null;
+  }
 
   // Citations: keep only excerpts that exist; show the quoted passage when it
   // really is in the excerpt, else the excerpt's opening words.
@@ -176,6 +189,7 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
     });
 
   return {
+    scope,
     answer: a.answer,
     checkQuestion: a.check_question?.trim() || null,
     // Exact (normalised) name match only: a loose match would re-introduce forced labels.

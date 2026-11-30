@@ -52,6 +52,8 @@ export interface RiskFeatures {
   /** Projected finish at recent pace minus the work deadline, in days (+ = late). */
   paceSlipDays: number;
   pressure: number;
+  /** Exams: share of this exam's revision done by the exam date at the projected pace (0..1). */
+  coverage: number;
   totalDefers: number;
   maxDefer: number;
   crunchLoad: number;
@@ -132,6 +134,13 @@ export function daysToFinish(s: AppState, hours: number, pace: number, adh: numb
   return 365;
 }
 
+/** Hours of work done over the next `days` days at the same pace model as daysToFinish(). */
+export function hoursDoable(s: AppState, days: number, pace: number, adh: number): number {
+  let h = 0;
+  for (let i = 0; i < days; i++) h += i < SHORT_TERM_DAYS ? pace : adh * capacityOn(s, addDays(s.today, i));
+  return h;
+}
+
 // ---------- model ----------
 
 const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
@@ -170,6 +179,10 @@ export function computeFeatures(
   const capacityHours = days.reduce((x, d) => x + capacityOn(s, d), 0);
   const need = daysToFinish(s, queueHours, ctx.pace, ctx.adherence);
   const paceSlipDays = Math.round((need - days.length) * 10) / 10;
+  // Share of everything due by then that gets done at this pace; revision
+  // interleaves with other work, so this exam gets the same share.
+  const doable = hoursDoable(s, days.length, ctx.pace, ctx.adherence);
+  const coverage = queueHours > 0 ? clamp(doable / queueHours, 0, 1) : 1;
   return {
     remainingHours,
     queueHours,
@@ -178,6 +191,7 @@ export function computeFeatures(
     adherence: ctx.adherence,
     paceSlipDays,
     pressure: capacityHours > 0 ? queueHours / capacityHours : 3,
+    coverage,
     totalDefers: mine.reduce((x, t) => x + t.deferCount, 0),
     maxDefer: mine.reduce((x, t) => Math.max(x, t.deferCount), 0),
     crunchLoad: loadOfWeek(ctx.weeks, a.date),
@@ -200,7 +214,16 @@ function reasonsFor(a: Assessment, x: RiskFeatures, mine: Task[], w: RiskWeights
   const out: Reason[] = [];
 
   const finish = addDays(deadline, Math.round(x.paceSlipDays));
-  if (x.paceSlipDays > 0.5) {
+  if (EXAM_KINDS.includes(a.kind)) {
+    out.push({
+      key: "pace",
+      contribution: w.pace * v.pace,
+      text:
+        x.coverage < 0.995
+          ? `${paceBasis(x)}, you'd have covered ~${Math.round(x.coverage * 100)}% of the revision by ${formatShort(a.date)}.`
+          : `${paceBasis(x)}, you'd cover all the revision with about ${Math.max(0, Math.round(-x.paceSlipDays))} days to spare.`,
+    });
+  } else if (x.paceSlipDays > 0.5) {
     out.push({
       key: "pace",
       contribution: w.pace * v.pace,
@@ -330,8 +353,11 @@ export function assessRisks(s: AppState, w: RiskWeights = RISK_WEIGHTS): Assessm
       const slip = Math.round(features.paceSlipDays);
       const c = s.courses.find((x) => x.id === a.courseId);
       const short = `${c?.short ?? c?.code ?? ""} ${a.name.split(":")[0]}`.trim();
+      const exam = EXAM_KINDS.includes(a.kind);
       const headline =
-        slip >= 1
+        exam && features.coverage < 0.995
+          ? `At this pace you'll have covered ~${Math.round(features.coverage * 100)}% of revision by the ${short.replace(/^\S+ /, "")}.`
+          : slip >= 1 && !exam
           ? `At this pace you'll finish ${short} ${slip} day${slip === 1 ? "" : "s"} late.`
           : features.pressure > 1
             ? `${short} doesn't fit in the study time you have before it.`
@@ -365,4 +391,69 @@ function withExtra(s: AppState, extra: Record<ISODate, number>): AppState {
 /** Action: commit the recovery plan's extra hours and replan. */
 export function applyRecovery(s: AppState, extra: Record<ISODate, number>): AppState {
   return replan(withExtra(s, extra));
+}
+
+// ---------- combined recovery (all at-risk items together) ----------
+
+export interface CombinedRecovery {
+  /** Daily hours needed from today to get every at-risk item done in time. */
+  perDay: number;
+  /** Latest deadline among them. */
+  until: ISODate;
+  /** Hours/day the plan has on average over that window, and the recent pace. */
+  capacityPerDay: number;
+  pace: number;
+  realistic: boolean;
+  /** If not realistic: what to defer (fewest marks per hour first) and the daily hours without it. */
+  defer: { label: string; hours: number; marks: number }[];
+  perDayAfterDefer: number;
+  count: number;
+}
+
+/**
+ * Recovery plans are computed per card; this is the one line for all of them:
+ * the binding constraint is the deadline whose queue (everything due by it)
+ * needs the most hours per remaining day.
+ */
+export function combinedRecovery(s: AppState, risks: AssessmentRisk[]): CombinedRecovery | null {
+  const at = risks.filter((r) => r.band !== "low" && r.features.daysLeft > 0);
+  if (at.length < 2) return null;
+  const perDay = (items: AssessmentRisk[], dropped: AssessmentRisk[]) =>
+    Math.max(
+      ...items.map((r) => {
+        const dl = workDeadline(r.assessment);
+        const minus = dropped.filter((d) => workDeadline(d.assessment) <= dl).reduce((x, d) => x + d.features.remainingHours, 0);
+        return (r.features.queueHours - minus) / r.features.daysLeft;
+      }),
+    );
+  const until = at.map((r) => workDeadline(r.assessment)).sort().at(-1)!;
+  const days = rangeDays(s.today, until);
+  const capacityPerDay = days.reduce((x, d) => x + capacityOn(s, d), 0) / Math.max(1, days.length);
+  const limit = capacityPerDay + MAX_EXTRA_PER_DAY;
+  const need = perDay(at, []);
+  const pace = at[0]!.features.paceHoursPerDay;
+  const realistic = need <= limit;
+  const defer: AssessmentRisk[] = [];
+  let after = need;
+  if (!realistic) {
+    // Fewest marks at risk per hour of remaining work go first.
+    const order = [...at].sort((p, q) => p.marksAtRisk / Math.max(0.5, p.features.remainingHours) - q.marksAtRisk / Math.max(0.5, q.features.remainingHours));
+    for (const r of order) {
+      if (after <= limit || defer.length >= at.length - 1) break;
+      defer.push(r);
+      const rest = at.filter((x) => !defer.includes(x));
+      after = perDay(rest, defer);
+    }
+  }
+  const r1 = (x: number) => Math.round(x * 10) / 10;
+  return {
+    perDay: r1(need),
+    until,
+    capacityPerDay: r1(capacityPerDay),
+    pace: r1(pace),
+    realistic,
+    defer: defer.map((r) => ({ label: r.label, hours: r1(r.features.remainingHours), marks: r.marksAtRisk })),
+    perDayAfterDefer: r1(after),
+    count: at.length,
+  };
 }

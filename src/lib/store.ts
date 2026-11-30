@@ -10,7 +10,7 @@ import { buildSeed } from "./seed";
 import { emptyTwin, normalizeTwin, refreshTwin } from "./twin";
 import type { AppState } from "./types";
 
-const KEY = "hah26-state-v3"; // bump to force a re-seed after seed changes
+const KEY = "hah26-state-v4"; // bump to force a re-seed after seed changes
 
 let state: AppState | null = null;
 const listeners = new Set<() => void>();

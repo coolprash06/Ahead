@@ -50,6 +50,30 @@ export function hours(h: number): string {
   return `${r % 1 === 0 ? r.toFixed(0) : r.toFixed(1)}h`;
 }
 
+/** "1.4×": the personal factor, formatted the same everywhere. */
+export function factorText(f: number): string {
+  return `${f.toFixed(1)}×`;
+}
+
+/**
+ * Chunks of the same task on the same day (e.g. two 1.5h halves of one build
+ * step) shown as one row with combined hours, so they don't look like duplicates.
+ */
+export function mergeChunks<T extends { id: string; assessmentId: string; title: string }>(ts: T[], hoursOf: (t: T) => number): { key: string; task: T; count: number; hours: number }[] {
+  const out = new Map<string, { key: string; task: T; count: number; hours: number }>();
+  for (const t0 of ts) {
+    // "Implement X (1/2)" and "Implement X (2/2)" are halves of one step.
+    const t = { ...t0, title: t0.title.replace(/\s*\(\d+\/\d+\)$/, "") };
+    const k = `${t.assessmentId}|${t.title}`;
+    const cur = out.get(k);
+    if (cur) {
+      cur.count++;
+      cur.hours += hoursOf(t);
+    } else out.set(k, { key: t.id, task: t, count: 1, hours: hoursOf(t) });
+  }
+  return [...out.values()];
+}
+
 export function Loading() {
   return <div className="animate-pulse text-sm text-zinc-400">Loading your plan…</div>;
 }

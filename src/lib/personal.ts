@@ -30,7 +30,9 @@ export function personalFactor(state: Pick<AppState, "tasks">): PersonalFactor {
   const est = done.reduce((s, t) => s + t.estHours, 0);
   const act = done.reduce((s, t) => s + t.actualHours, 0);
   const raw = (act + PRIOR_HOURS) / (est + PRIOR_HOURS);
-  const factor = Math.round(Math.min(MAX_FACTOR, Math.max(MIN_FACTOR, raw)) * 100) / 100;
+  // One decimal everywhere (Today, Plan, Your Twin, the hours themselves), so
+  // the factor shown is exactly the factor used.
+  const factor = Math.round(Math.min(MAX_FACTOR, Math.max(MIN_FACTOR, raw)) * 10) / 10;
 
   let reason: string;
   if (done.length === 0) reason = "No finished tasks yet, so estimates are used as-is.";

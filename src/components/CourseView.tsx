@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PRIVACY_NOTE } from "@/lib/brand";
-import type { ChatAnswer, Citation } from "@/lib/ai/chat";
+import type { ChatAnswer, Citation, Scope } from "@/lib/ai/chat";
 import type { CuratorProposal } from "@/lib/ai/curator";
 import { materialFor, type MaterialTopic } from "@/lib/rag/courses";
 import { postWithStatus } from "@/lib/statusStream";
@@ -14,6 +14,7 @@ import { getState, update, useAppState } from "@/lib/store";
 import {
   applyProposal,
   curatorContext,
+  describeProposal,
   doubtSlice,
   logDoubt,
   proposalBlocked,
@@ -45,6 +46,8 @@ interface Msg {
   note?: string;
   /** Approach that didn't land, when this answer re-explains another way. */
   switchedFrom?: ExplanationStyle;
+  /** lecture | related (general knowledge, not counted) | unrelated (declined). */
+  scope?: Scope;
   // student
   verdict?: CheckVerdict | null;
 }
@@ -57,14 +60,6 @@ const VERDICT_LABEL: Record<CheckVerdict, { text: string; tone: "green" | "amber
   understood: { text: "Got it ✓", tone: "green" },
   partly: { text: "Partly", tone: "amber" },
   not_yet: { text: "Not yet", tone: "red" },
-};
-const STYLE_LABEL: Record<ExplanationStyle, string> = {
-  analogy: "analogies",
-  example: "worked examples",
-  "step-by-step": "step-by-step walkthroughs",
-  visual: "visual descriptions",
-  formal: "formal definitions",
-  code: "code snippets",
 };
 
 export function CourseView({ courseId }: { courseId: string }) {
@@ -107,7 +102,7 @@ function CourseInner({
   const [curatorNote, setCuratorNote] = useState<string | null>(null);
   const [openCite, setOpenCite] = useState<string | null>(null);
   // Session state for adaptive explanations.
-  const sess = useRef({ anchor: null as string | null, check: null as string | null, topic: null as string | null, approach: null as ExplanationStyle | null, tried: [] as ExplanationStyle[] });
+  const sess = useRef({ anchor: null as string | null, check: null as string | null, topic: null as string | null, approach: null as ExplanationStyle | null, tried: [] as ExplanationStyle[], scope: "lecture" as Scope });
   // Curator bookkeeping: run once per session (End session, leaving, or idle).
   const curatedAt = useRef(0);
   const msgsRef = useRef(msgs);
@@ -215,20 +210,30 @@ function CourseInner({
         setBusy,
       );
 
+      // Unrelated to the course: declined in one line; nothing reaches the twin.
+      if (res.scope === "unrelated") {
+        sess.current = { anchor: null, check: null, topic: null, approach: null, tried: [], scope: "lecture" };
+        setMsgs((prev) => [...prev, { role: "tutor", text: res.answer, scope: "unrelated" }]);
+        return;
+      }
+
       // Outcome of the previous explanation -> twin (usage).
       const verdict: CheckVerdict | null = res.verdict ?? (res.confused ? "not_yet" : null);
       const isNewQuestion = !verdict && !res.followUp;
+      // A follow-up keeps the scope of the question it follows.
+      const scope: Scope = isNewQuestion ? res.scope : cur.scope;
       // A new question that matches no topic stays unmatched (never inherits the previous topic).
-      const topic = isNewQuestion ? res.topic : (res.topic ?? cur.topic);
+      // General-knowledge answers never count toward a topic.
+      const topic = scope !== "lecture" ? null : isNewQuestion ? res.topic : (res.topic ?? cur.topic);
       update((x) => {
         if (!x.twin) return x;
         let t = x.twin;
-        if (verdict && cur.topic) t = recordCheck(t, courseId, cur.topic, verdict, cur.approach);
-        if (isNewQuestion) t = logDoubt(t, { courseId, topic: res.topic ?? UNMATCHED, question: q.slice(0, 300) });
+        if (verdict && cur.topic && cur.scope === "lecture") t = recordCheck(t, courseId, cur.topic, verdict, cur.approach);
+        if (isNewQuestion) t = logDoubt(t, { courseId, topic: scope === "lecture" ? (res.topic ?? UNMATCHED) : UNMATCHED, question: q.slice(0, 300) });
         return { ...x, twin: t };
       });
 
-      if (isNewQuestion) sess.current = { anchor: q, check: null, topic: null, approach: null, tried: [] };
+      if (isNewQuestion) sess.current = { anchor: q, check: null, topic: null, approach: null, tried: [], scope };
       sess.current.check = res.checkQuestion;
       sess.current.topic = topic;
       sess.current.approach = res.approach;
@@ -240,7 +245,7 @@ function CourseInner({
       setMsgs((prev) => [
         ...prev.slice(0, -1),
         { ...studentMsg, verdict },
-        { role: "tutor", text: res.answer, check: res.checkQuestion, citations: res.citations, topic, approach: res.approach, level: res.level, prerequisite: res.prerequisite, note, switchedFrom },
+        { role: "tutor", text: res.answer, check: res.checkQuestion, citations: res.citations, topic, approach: res.approach, level: res.level, prerequisite: res.prerequisite, note, switchedFrom, scope },
       ]);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
@@ -289,6 +294,10 @@ function CourseInner({
                     </Badge>
                   )}
                 </div>
+              ) : msg.scope === "unrelated" ? (
+                <div key={i} className="max-w-[92%] rounded-lg bg-zinc-50 px-3 py-2 text-sm text-zinc-600">
+                  <Markdown text={msg.text} />
+                </div>
               ) : (
                 <div key={i} className="max-w-[92%] space-y-2 text-sm text-zinc-800">
                   {msg.switchedFrom && (
@@ -296,8 +305,13 @@ function CourseInner({
                       That didn&apos;t land, so trying another way: {msg.switchedFrom} → {msg.approach}
                     </p>
                   )}
+                  {msg.scope === "related" && (
+                    <div className="rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-800" title="Not counted toward any topic level.">
+                      Not from your lectures — general knowledge
+                    </div>
+                  )}
                   <div className="flex flex-wrap gap-1.5 text-[11px] text-zinc-500">
-                    {msg.topic ? (
+                    {msg.scope === "related" ? null : msg.topic ? (
                       <span className="rounded bg-zinc-100 px-1.5 py-0.5">{msg.topic}</span>
                     ) : (
                       <span className="rounded bg-zinc-100 px-1.5 py-0.5" title="No lecture topic clearly covers this question, so it is not counted against any topic.">unmatched topic</span>
@@ -430,25 +444,6 @@ function TopicMap({ topics, twin, courseId }: { topics: MaterialTopic[]; twin: T
   );
 }
 
-function describe(p: TwinProposal): string {
-  switch (p.field) {
-    case "topic_level":
-      return `You're at ${p.value} level on ${p.topic}.`;
-    case "weak_topic":
-      return `${p.topic} is a weak spot for you.`;
-    case "strong_topic":
-      return `You've got a good handle on ${p.topic}.`;
-    case "recurring_confusion":
-      return `${p.topic} keeps tripping you up.`;
-    case "approach_worked":
-      return `${STYLE_LABEL[p.value as ExplanationStyle] ?? p.value} work well for you.`;
-    case "approach_failed":
-      return `${STYLE_LABEL[p.value as ExplanationStyle] ?? p.value} don't land for you.`;
-    case "doubt_phrasing":
-      return `Your questions tend to be ${p.value}.`;
-  }
-}
-
 function Proposals({ pending, twin }: { pending: TwinProposal[]; twin: Twin }) {
   return (
     <section className="space-y-2">
@@ -458,7 +453,7 @@ function Proposals({ pending, twin }: { pending: TwinProposal[]; twin: Twin }) {
           const blocked = proposalBlocked(twin, p);
           return (
             <Card key={p.id} className="space-y-2 border-indigo-200 p-4">
-              <p className="text-sm font-medium text-zinc-900">{describe(p)}</p>
+              <p className="text-sm font-medium text-zinc-900">{describeProposal(p)}</p>
               <blockquote className="border-l-2 border-indigo-200 pl-2 text-xs italic text-zinc-600">You said: “{p.evidence}”</blockquote>
               <div className="flex items-center justify-between">
                 <span className="text-[11px] text-zinc-500">confidence {Math.round(p.confidence * 100)}% · from your last chat</span>
