@@ -1,0 +1,281 @@
+Retrieval
+
+Augmenting: Query going to be added with additional info (more comtext)
+
+It is going to be such that when it has so many different sources, has compiled all of this information, and has understood this information, it should produce it for you in a form. That form is going to be relevant to you, meaningful to you, and understandable to you. That becomes the third important part that you have in your RAG, which is going to be the generation.
+
+Now we look at RAG models, which need not be only textual but can be multimodal. It can be audio, video, geographical information, or different kinds of information that you have. 
+
+
+Agents: Want to automate tasks
+
+It is generally going to be multiple tasks which are going to be assigned and it has more control. You have systems which are becoming more and more powerful now, by the way, because there are agents. They can think for themselves and take decisions for themselves. That is going to be basically what we're talking about when we're looking at agents.
+
+You want systems to be acting like a human being, where they can automatically think, decide, and, importantly, take actions. That is why now there is a lot of concern about what AI systems are like. Generally they keep saying too much power is being given to AI, mainly because you're talking about agents over there. How much authority are you giving them? How much do you want them to do? How much do you not want them to do?
+
+That is going to be the basic content that we have. Today maybe we will look at the RAG model. Next class we will look at agents. 
+
+
+
+
+
+
+
+
+
+
+2 Types of Retrieval:
+Term-based retrieveal
+Something which we call an embedding-based retrieveal
+
+You shall break input documents into chunks of data. Then there shall be some indexing. Then access relevant documents. Retrieve chunks of data. May look at each of the answers based on their relavence. May use cosine similarity. Whatever is closest, it may give that
+
+You have seen how we've seen one-hot encoding. In one-hot encoding what happens? You have some form in which you are representing a big vocabulary. You're representing this vocabulary using a one-hot encoding representation in this form. What did we discuss about this form of representation? Your one-hot encoding: what type of a representation was it? It was sparse. Emebediings are going to be dense embeddings. Something like your one-hot encoding is not used very commonly. Dense is not used but it is an easier form of representation.
+
+Then you have your dense retrieval, which is going to be where you're going to be using your vectors to represent all this information that you have. This is going to be your dense representation.
+
+Now when we look at term-based, no, it is not that it is going to be bad. Before Google when Google came up, they did not have these sponsors or vectors and all of that. They used normal database kind of applications. When you're doing a Google search what would they be doing? There is going to be some way in which they look for the most relevant documents. How do they look for the most important document?
+
+One way is maybe to look at the count of the number of times the word happens. Say suppose I'm looking for something with, say, deep learning. That must be the keyword and they will look for documents where it is there. One is maybe the number of times deep learning happens in the doc. Another maybe in the abstract, they will be looking at it. One can be the count of the number of times it happens. Another, they have different concepts that were there. It could be something like term frequency, inverse document frequency. Some standard forms were used to identify the most relevant documents.
+
+This was going to be something that people were always using in your database domain. 
+
+
+Follow recipes for Vietnamese food to cook at home.
+
+I have a big prompt. In this prompt what we should do is, like we said, use your attention mechanism and all that. We have to look for keywords over here to identify what is going to be the most relevant words. In this I will have to look for "Vietnamese food." I will have to look for, let's say, "easy to follow" and "cook at home." These are going to be important words which will allow me to perform the appropriate search. 
+
+
+
+Term frequency is the number of times a particular... I think there is this definition for it somewhere. 
+
+
+No of times a term appears in a doc is called term frequency.
+
+The query for a term: count all the documents that contain this term, then divide the number of documents by this term. It is going to be: count all documents that contain this term, then divide the total number of documents by this term. 
+
+
+Because when you are looking at documents, when you are searching, again you are looking at a term and you are looking at frequency. What will happen over here is you can have data that you will have and many times we will somehow have to be chunking this data. How are you going to be looking at a word? Say, for example, if you are looking at this particular word, say "word," and if you are looking at it, finally what happens is we do all those operations of tokenizing. You would be tokenizing all the words. When you look at tokens many of these words like this could lose their actual meaning. You're looking at "hot" separately, you're looking at "dog" separately. It becomes a completely different word itself. Because of this these systems may not be very, very intelligent. That is what we are saying. In this case you had these different functionalities that were available and there were already many tools that were available. In Python you have packages like Spacy, which is for NLP and does all this processing with your language. It could tokenize, it could do comparisons, so it is a strong tool that is available. Again there are certain drawbacks that you had over here. In order to overcome this issue we have seen that throughout this context of deep neural networks and all that, you were seeing some form in which a word or languages can be represented. We see that somehow word embeddings were considered to be a possible representation. Especially when you have transformers and all that, these word embedding concepts have come and they have stayed. You have:
+The term-based kind of retrieval. This is the second approach that you have: by using these embeddings.
+The embeddings again over here, as we know, mean you are somehow going to be representing all these words that you have. Here in this case, any sentence, anything that you are going to be talking about, suppose it is a query, you will represent this query by using some form of an embedding so that all that information is going to be captured. When we have everything represented as embeddings, it becomes easier to look at the semantic meaning. Not only that, say, hot dog: if you're using term-based retrieval, it is going to be looking at the individual word. So many times the essence of the word is lost. Unlike that, in the case of your vectors, that entire essence of the word or the meaning is going to be retained, right? Here in this case, what we have over here, you can see this. This is going to be what we are looking at. This can be the model that you have: a high-level view of how embedding-based or semantic retrieval works. Here in this case you can see you can have a query that is going to be given. The query is also going to be converted into an embedding. Whatever the query is that you have, I want to look for Vietnamese food which can be cooked at home, something or other. That becomes your query represented in the form of an embedding. Now you have a RAG model so you have all this additional information that is given. We will see this. You can have chunking of whatever data you have. We don't look at the data as it is. Generally we chunk it or we split it into blocks of certain size and each of these chunks will again be converted into vectors. That is generally going to be what happens over here. You have all of this given to the embedding model. The embedding model will convert everything into vector representation. That is why later on in the course we will study vector databases. This vector database is going to be a database but it is storing information about all these vectors. You have a vector database and then you have the retriever. What is the retriever going to do? It looks at your query and it looks at the embeddings for the possible answers. Whatever the most appropriate answer is, it is going to give you that. That is then going to be fed into your generative model. What does the generative model do? Once you retrieve you're adding context. Maybe the query is also going to be added so that it knows what it has to answer. Finally you have the generative model which is going to be given this and then this will give back the response to the person who's given the query. This is basically going to be how you are going to have your embeddings which can be used. You can either go for term-based retrieval or it can be embedding-based retrieval. The only thing is embedding-based retrievals are going to be more accurate but they are going to be more expensive.
+
+
+
+
+It is going to be retrieving. Again this is going to be like a similarity search. This would retrieve all the information from here. Maybe you form chunks and all that.
+
+Later we will see there is going to be some ranking mechanism. Out of, say, 10 chunks, it might say these 3 chunks are most relevant. Then you are adding context, your query, and you will see which query is matching with which of these 3 chunks. Maybe it's matching with the second chunk. Then the second is going to be given but if you go to the generator, the generator will give it in a form so that the user can understand. 
+
+
+All of this was the same as our database concepts. Even when we see vector databases, we will see all your database concepts: you have indexes, you have queries, you will have retrieval, and you will have query optimization. All of these same concepts from databases are going to be used here because the database was something that was a very well-evolved field, with so many years of research that has gone into it. It's a very established domain so they are just using all the good practices from there.
+
+Now when you're looking at large datasets, you would have different forms of search which can be done. You can have what we call an approximate nearest neighbor algorithm. Different people might use different techniques so these are some ways in which they can be used.
+
+Due to the importance of vector search, many algorithms and libraries have been developed. You have some very popular search algorithms which are already available. Many of them can be kept open source, like Spotify's search algorithm. Spotify also has an excellent search algorithm because their database is so huge. Whenever you give a query it is able to quickly retrieve something that you need. That is because they have a good search algorithm and they've kind of made it open source also.
+
+You have Facebook's AI similarity search. Google had a search over years, scalable over years. Spotify's is annoying. This was a new algorithm that they came up with but it works beautifully. You also have hierarchical search, this thing called HNSW. That is a hierarchical search and we know why hierarchical search is more efficient because they follow a hierarchy. You don't have to search the whole thing; it's not like a linear search. You're searching smaller and smaller sections. They use hierarchical techniques over there when you're talking about representing vectors.
+
+These search algorithms are already available for your retrieval. All of this could be used over here. Generally what happens is you can have vector databases. Why are they used? Because we are storing these vectors. These vectors are stored in three kinds of representations.
+
+Here in this case you can see all of these different things. When you're looking for a search it can either do an exact search or you can have heuristics. What are heuristics? Heuristics are generally very important in EA searches. What is a heuristic? Intuition. You know that if I have to reach college at 7:30, I have to maybe leave home before 7:00 or I have to leave by 6:45 and then I reach on time. If I cross that 7:00 mark, the traffic changes. This is how we know: by intuition or maybe by prior experience. So many of these algorithms also use this concept of a UST. You have this. You have all the data that is going to be available. These are some of the algorithms that you can have:
+hierarchical HNSW
+inverted file system
+a noise algorithm that is going to be used by Spotify
+research algorithms which expedite this process of search
+Once you have a search that is going to be done, the next thing that we will now have is that, like we said, multiple results can be given to you. When you have multiple results how do you compare? Which is better and which is not better? There are again some terms that you have over here:
+precision: out of all the documents retrieved, what percentage is relevant to the query?
+recall: out of all documents that are relevant to the query, what percentage of it was used?
+We use these two terms, or maybe different parameters, to find out what would be most relevant to our search. You have precision and recall, which are generally going to be used to give you the most appropriate answer.
+
+
+
+Term-based and your embedding-based.
+
+Term-based, if you're looking at speed, is much faster because you don't have to form the vector and all of that. Unlike that your embedding-based approach can be slow. At least if you initially form your embedding, then you create the index, then you can search in it. Here you don't need to do anything. You just use some primitive tokenization or chunking technique and then just look for terms in the document.
+
+Performance: typically strong performance out of the box but it is hard to improve. It can retrieve wrong documents due to term ambiguity. Unlike that your embedding-based approach can outperform term-based with fine-tuning. It allows for more natural querying as it focuses on the semantics instead of the terms.
+
+Like you said, take a term like "for dog," some terms like this: it would actually be better when you have your embedding-based approach. First this is much cheaper. This is going to be more expensive. Why? Because you have to form the embedding, you have to form this vector storage, and you must have appropriate algorithms to search through the vectors. 
+
+
+
+You have a position. You can have any call. How long does it take you to build this? Time is also going to be important to come up with the vector and the vector representation and the size of the index that you have. These can be different things that you have.
+
+Now combining your retrieval algorithms, the next thing that we have over here is that you can have your retrieval done. Now we can have optimization of the retrieval technique. We will see over here. You have what we call your retrieval optimization. Under optimization in your RAG models, we will look at this thing.
+
+The first thing that you can have is your chunking strategy. What is this chunking strategy? You have input that is going to be given to you, or words. What is generally going to be done is that you will generally be doing any kind of operation with the idea of converting into vectors. You may not convert an entire document together into one vector. You might split it up.
+
+What is the chunk size that you want? Does it have to be, say, 5 to 12? Is it 256? Is it going to be 1 KB? All of that. You will decide what is going to be the chunk size and how you are actually going to be splitting this document. 
+
+So you will split it and many times when you are splitting it, it could happen that something that is correlated could go into one chunk and something else could come into another chunk. In many cases what they will do is there may be some kind of overlap. One chunk might contain 0 to 256. The second chunk might contain 250 onwards till, say, 512. You don't want to split overlapping words.
+
+Again chunking is one important strategy that you have over here. Given all the input documents that you have, how are you going to be splitting this up? Chunking is going to be something that is going to be of relevance. It is going to be important that you have over here.
+
+Once you have these chunks, all these are going to be saving your database applications. You have all these chunks. You will then have to see: among these chunks maybe you convert it into a vector representation. Once you have this vector representation, there could be different techniques that you can have over here. You can rank these vectors. How will they be ranked? Maybe you take vectors and look at the cosine similarity.
+
+In many cases what happens is you might want to do certain other operations that you have over here, like combining different chunks. You might want to rerank these chunks. That's what many algorithms, even in Google, will be having: all these internal operations like the fine-tuning over here. They might be reranking, comparing your query again, and performing a reranking. Different tasks might be happening over here. You can have reranking that is going to be happening. It will be considering the context net and the context efficiency. The query reranking again becomes something that is going to be important.
+
+Let's say in this case when you're looking at queries, even your prompt engineering and how you are going to be putting across your question become very important. For example, say you have a query like this: the user is asking a question, "When was the last time John bought something from us?" This is the first prompt. Maybe it gives you an answer. The AI is giving you an answer. It is saying that maybe John last bought some product 2 weeks ago on this specific date.
+
+Now the next query that you are asking is, "How about Emily Doe?" What happens is the language model doesn't have the context. In what context are you talking? For us we might understand. Then maybe we're saying, "When did Emily Doe buy the product from us?" We might be able to understand but for the language model you might have to give it context.
+
+In order to do this what we generally say, as you understand in your prompt engineering, is that your prompt has to be clear. Language model: so many times nowadays it is good because many times it understands the context with which you are asking. When you have repeated prompts maybe it kind of changes back and it understands. Even then it would always be better to give your query in a way such that it clearly understands.
+
+Maybe this query could be rephrased and instead of just having it like this you can say, "When was the last time Emily Doe bought something from us?" This would be a clearer way of saying this. These are certain things that could happen over here. You can have your query rewritten. You will rewrite your query and then it will be able to give you the answer in a better way. 
+
+
+
+
+
+
+
+
+
+
+Contextual Retrieving:
+Context with which you are talking.
+
+So many times what happens is you've given a prompt and it is doing all this retrieval and all that. In many cases whatever was the query that you give (say in this case you want some Vietnamese recipe for something), it does all that retrieval. Finally before generating, again, if it is able to add that query also, it knows now my answer has to be closely matching with this particular query. That becomes your context retrieval.
+
+You pull the context, add it to the query, and then it'll be able to give you a more appropriate answer. 
+
+For Anthropic:
+They don't have a limit to the size of the query so an entire document also can be attached with the query so that it has more context.
+
+In this case you can see you can have a corpus. This is going to be Anthropic. Here you can see this is the corpus. What will happen is this corpus of data is going to be split into multiple chunks. You will have this: now run the prompt for every chunk situated within the document. Then what we are going to be doing is, for chunk 1, you will add the context. For chunk 2 you add the context that you have. That's it. Log is exactly what it has been doing.
+
+Then either you're using this embedding model or you're using your normal term frequency-inverse document frequency form. If it's an embedding model you're sending it to a vector database or in this form you're sending it into this index that you have and then you would be able to give the response to the person.
+
+This is basically going to be what happens. When you're looking at the retrieval part, the retrieval part itself consists of multiple different things. It will look at chunking, look at the relevance of the data, and look at picking something which has higher relevance. 
+
+
+
+RAG need not be textual. It can be multimodal. So here the input that is going to be given to the retriever need not only be textual. In this case you can see it can be text or an image database.
+
+Say for example your query is "What is the color of the house in this movie?" That is the query that you have. It has to look at images also so it understands what your query is. You're talking about a particular movie. You want some information but it needs to look at images also. You can have multimodal input, more than one form, all of which is stored. The retriever will be accessing all this data.
+
+Again the same thing that you have: the generative model will now be able to generate the response and it will be textual data with maybe video, maybe images. Similarly in this case you can look at another form also: RAG with tabular data. This is again something very commonly used. Maybe you're looking at companies which are going to be using a RAG model to generate a lot of charts, bar graphs, all of this. You can have data which is going to be given in the form of Excel sheets, CSV files. Again it is able to read those CSV files and understand the data.
+
+It could be in this form. Here again many times you could be giving your language models data in the form of SQL, where it can actually retrieve the information from here: "How many units of this were sold in the last 7 days?" You have to go back to the table. That's it.
+
+Maybe the text is going to be converted into SQL. It will execute the SQL. This is very commonly done in many of the RAG models because many times the background is going to be some Excel document or maybe some CSV file from which you need data analysis. It will do this and then this SQL result is going to be given to the generative model. The generative model really would give you the response in a form that can be seen and understood by a user.
+
+This is going to be the basic understanding that we have of RAG models. 
+
+
+
+Survey Paper: RAG for LLMs: A survey
+
+You can have this thing we saw. What is the benefit of the RAG that we saw? When you give it more additional information, it will not hallucinate. It will give you more appropriate answers. For that we understood that behind all these, other things will be happening. It could be:
+not retrieving the information
+retrieving the more appropriate information
+having vector databases
+augmenting the data, which can be done in different ways
+the generation
+This part we understood. We saw why a RAG model is going to be good to answer your queries. Now if we come to RAG, RAG can be divided into three categories that you have:
+Your naive RAG, a simple RAG model that you have. In the naive RAG model, like we discussed, you have indexing, retrieval, and the generation.
+There could be challenges with your retrieval model. That is why we have what we call your advanced RAG.
+In addition to this we also have something which is called a modular RAG.
+Here in this case, you can see: if you're looking at your naive RAG, naive RAG is going to be all of this. You have the user giving a query. The RAG retrieval model is going to be using different sources. It'll do some indexing on those sources and just get that information. It may add your prompt to it. It is using a frozen language model, which is already there, a pre-trained language model, and it is going to be giving you the output. This is going to be your naive approach.Make these lab models themselves smarter. For that what we do is this: this is advanced. Here in this case you have the query and it is doing indexing. In addition there are other things that are done over here:
+It could be query routing.
+It could be query rewriting, like we saw, to have clearer queries.
+You can have query expansion. Query expansion is like how we said this.
+The query rewriting adds more context to the query so that the language model is not going to be confused.
+You can be doing this. This is going to be pre-retrieval. After this you can have post-retrieval. Post-retrieval can be, again, like how Google and all that will be doing it:
+It can be doing the reranking.
+It can be combining different techniques.
+It can then take the average of those techniques, like your machine learning algorithms.
+It can be doing a summary operation.
+If you use more than one kind of ranking mechanism, different things will happen over here. This is the post-retrieval. After that, to whatever is obtained, you can again add the prompt because you want the context of the question. Give it to the language model. That is a pretrained language model and then it can give the answer. In your advanced track these two blocks would be additional:
+Your pre-retrieval tasks.
+Your post-retrieval tasks.
+In addition to this you can have what we call your modular rack. What we're doing is you have multiple modules where each of these modules is going to be doing a different task. Depending upon your application you can be combining or dragging and pulling these different modules. For example in this case you can have a search. You can be doing some form of prediction, like how we have predictive text. Suppose somebody is going to be using this language model for certain tasks. You already have patterns: a person might be generating reports, he might be generating dashboards, he might be writing some emails. Some predictive tasks that can be done include performing fusion of your different algorithms. You can be looking at memory optimization. These can be all different blocks. As we've seen you want to cache your prompts. Any results that are there you want to cache them. In some form memory optimization can be done and you can be demonstrating this. This can be a block. You can have routing. Similarly if you're looking at RAG, you can have these, which can be happening in a loop:
+You can retrieve.
+You can rerank. You can read.
+You can rewrite, etc.
+This can all be happening in different modules. These can be different patterns:
+This is your naive read, which is just a quick retrieve.
+You can have an advanced read, in which you can rewrite the query, retrieve, rewrite, and again read.
+You can have different patterns. This can be an iterative model in this form: you retrieve, you read, you retrieve, you read, and then you see whether the answer is going to be what you need. If not continue with this particular process that you have.
+RAGs can be of different complexity levels. Each of these different things can be considered as a module. You can combine multiple modules to do tasks the way you want. You will be combining all of this. This is going to be how you could have different flavors, different versions, or different variations of your RAG depending upon what kind of application you are using it for. If you're using it for a business domain, say something like some form of a recommender system, where Google has these ads which are going to be coming up. If you generally have click-through rate over there, then when you show these ads to a person, if the person clicks those ads, you're diverting them to the company. Maybe it generates profit and Google gets a share. How is Google making all the money? They're not charging us for anything. By having these forms of services, that is going to be where their revenue comes from. Even if a particular algorithm's performance improves by some 0.000-some percent, it is still going to be a big contribution when you're looking at millions of dollars of transactions. In this form different techniques can be used over here, where these different modules can be plug-and-play and used with respect to your needs. You have modular RAG, which is going to be available. You have the retrieval, like we said, and then you have RAG versus fine-tuning. This is also something that is important. We look at fine-tuning that you have. What is fine-tuning going to be doing? You are making some small changes to the architecture of the language model so that it is going to be answering, say, somebody in the insurance sector. You want a language model to be answering specific queries. When would you use a RAG model where you're giving that data about insurance separately? When would you do fine-tuning of a model? That again becomes a kind of comparison: what would be most suitable to us? We will look at fine-tuning also and we'll understand the concepts of fine-tuning that you have. It becomes a more complicated process rather than having these RAGs, which are going to be much simpler to use. You have retrieval of data like we discussed. Data retrieval can be from different sources:
+PDFs
+image files
+Wikipedia sources
+scraping from the net
+this form that you are looking at
+The data can be stored in the form of a knowledge graph. Different forms: these are all going to be different ways in which you would be providing this information. In this case again they have compared summary of different RAG methods. In this particular paper when RAG language models became a big thing, people wanted the performance of these language models to improve. That is when RAG came in. When RAG came in they were using different forms of methods that you have over here:
+the data sources that they were using
+the dataset
+the type of data that they were looking at
+retrieval type
+textual data
+You even have multi-modal data. Granularity: how was the chunking done? Was it sentence-wise, word-wise, or document-wise? Based on that, augmentation stage: how are you augmenting the data? Are you adding something to the data? This was the retrieval process that they used. Iterative process: is it going to be just a one-time process, etc.? When you are looking at research, some new thing comes in. A lot of people come into the market so everybody would be making some fine changes, some small changes, and they were working with these RAG models. They compared all these different methods that you have for these different ones, so chain of thought, etc. There are many different ways that they actually compared. Later you can see that there can be a text graph and different forms in which they were using graph search techniques. All of this has come into the picture. Now this is going to be a comparison that we have, as we discussed. When do you do fine-tuning? When do you use these models? Here in this case you can see this is the comparison that they have done, where they are saying, "External knowledge required." It can be low, it can be high, and this is going to be in terms of the model adaptation that is required. The first thing that we have, if you're looking at prompt engineering, we don't need anything else. This is just going to be the model as it is. We're using the model as it is. Only your prompt are you working on. Here in this case "external knowledge required" is going to be low for your prompt. Doing any kind of adaptation of the model is also going to be low. This is the domain of your prompt engineering. You can see it can be a standard prompt. Then we saw you had different variations, improvisations. You could have few-shot learning. You could have your chain of thought, tree of thought. All those different forms of prompt were improving on the basic prompt. You had this part of it. Now a little external knowledge is required, which could be more and could be in terms of your RAG. You can have your naive RAG. Then we said that you can have your advanced track. What is happening in the advanced track? You had your pre-retrieval, post-retrieval optimizations, which were happening. Then you had your modular RAG. There were different modules based on what you want: you want to read, write, think, regenerate, whatever. Those models you were combining, we were coming up with. Here in this case external knowledge in RAG, external knowledge required, is more but model adaptation is less. The next thing that we can see is going to be in terms of fine-tuning. Fine-tuning, like we said, you're making changes to the architecture of the model. The data that you need is not going to increase; it will remain low but your model adaptation is going to be high in fine-tuning. This is going to be one of them. The next thing that you have is it's going to be a combination of all of them. Here in this case you can do retrieval fine-tuning, you can do generator fine-tuning, or it can be collaborative fine-tuning. Here it is fine-tuning the model. The learning or the model adaptation is going to be high and because it is RAG-based models, the data required is also going to be high. It will be in this category. This is going to be how you can compare here different forms in which these models can be trained and used.
+
+
+
+Discussed how you are going to be splitting this model. Are you dividing it based on sentences? Are you dividing it based on paragraphs? The chunking part also comes into the picture because many times what happens is how you are going to be breaking it.
+
+Suppose I went home to fetch something. If you had something like this, when you chunk it, if you just have "I went" and then you have "fetch something" separated, what happens is the essence of the word is lost. That is why chunking also becomes an important technique.
+
+Then you have all these indexing optimizations. You had your indexes, which could be, as we discussed, a hierarchy index. You could have a knowledge graph. These could all be different things that you have: queries which can be optimized, query expansion, rewriting a query or subquery, and chain of verification. These are going to be different techniques that you have. Query routing, so all of this piece of Like we saw, the RAG model itself could come in different flavors. You can have iterative, recursive, and adaptive. Iterative: what he says is you have a query, you're performing a retrieval, and it will generate. Then you have a judge. It could either be another language model or it can be a human being who's going to be acting as a judge. Is the query or the response that you get to your prompt good enough? If it is good enough you can give the response. If not you can keep fine-tuning and go back in this loop till you have an appropriate query. Yes this can be iterative. This can be recursive as you have over here. In the case of recursive you're doing the same thing but you are transforming or decomposing your query also. Query transformation and composition are to see whether, if I make changes to the query, I will be getting a better answer. That is what we would be doing many times. You will keep refining your query, seeing whether you're able to get an answer, and again you can have a judge. It could be another language model or it can be a human judge who's going to be judging it. Similarly you can have an adaptive model. In the case of an adaptive model what we are going to be saying is, depending upon this model itself, you have a query: retrieve on demand. In this case if you already have something like a cache, you cache something that is already there. Maybe you will just give it from there. If not you will have to generate it and again you're going to be doing the same thing. You can have these RAG models, which can be of any one of these types that you have. Now language models or RAG models have been used over here. What they're doing here is they've used it for different tasks using RAG, for, say, question answering. For question answering also they're looking at single questions or it could be questions for which you might need more information, say multiple subquestions. You divide a bigger question into multiple subquestions and then get the answer for your question, so multiple questions. People have worked with large models for these different tasks. You can see these are all going to be the different references that they have used, where they are using it for natural questions and different kinds of methods that you have: questioning the web. Similarly you can have:
+question answering
+translation
+summarization
+All of this can be for:
+dialogue applications
+information extraction
+reasoning, how these RAG models would have used it
+other tasks like text summarization, fact checking, sentiment analysis, and translation
+For different tasks they have used RAG models and they have seen what the performance is going to be. This is going to be something that you have and then here this is going to be how your RAG could be used for different tasks. They were looking at different evaluation techniques. Like we saw earlier we call precision based on the accuracy of the model. It could be your scores, like your BLEU score and your ROUGE score. They are going to be comparing it for different tasks that you had earlier. This is going to be what we have. I think the last thing that we have is the evaluation framework. We call these different techniques they were using, say BLEU and ROUGE. This was your CRUD, so create, read, update, delete, the database applications that you have. This is going to be the last thing that we have: the summary of the RAG ecosystem. In this case you can see this is going to be everything that we saw so far. You have key issues of RAG:
+When and when you should not be using a RAG
+In this case what do you retrieve?
+When do you retrieve?
+How to use the retrieval process
+These are some issues. Like we said, when to use RAG and when to use your fine-tuning techniques for better RAG. Like we saw, you're dividing your input into chunks:
+Chunk optimization
+Query transformation
+Context selection: what context is that query coming from?
+Iterative retrieval
+Recursive retrieval
+Adaptive retrieval, like we saw
+Three techniques that you have. Then you can have:
+Receiver fine-tuning
+Generator fine-tuning
+Dual fine-tuning
+Some ways in which the RAG can be improved. The RAG paradigm: everything is summarized with this one diagram. The RAG paradigm:
+Your naive/basic RAG
+Advanced RAG, where you have pre- and post-optimization added
+Modular RAG
+These are going to be the improvements that you have. You have the RAG ecosystem. Downstream tasks where RAG is used:
+Dialogue
+Question answering
+Fact verification
+Summarization
+Different technology stacks that are used for RAG:
+LangChain
+AutoGen
+Flowise
+Llama Index
+LangChain is used quite commonly. You're looking at chaining, like a chain of thought. You have this context. RAG pros, cons, and challenges that you have:
+RAG has to be production-ready
+Scaling laws for RAG applications
+Many times you can have infringement of the data
+Many times, say in the European Union and all that, many of these language models keep filing cases against each other (copyright kind of issues)
+You're training a model on some artist's music. You're training it on some paintings so it becomes a lot of copyright issues
+These things can be there
+You can have hybrid RAG. In the long context there will be some issues
+The extension that you have for RAG: we saw multi-modality so it can be audio, it can be video
+You can train these language models on code. Claude could have been trained with lots of lines of code
+Images
+The ecosystem you can have for customization, specialization
+The evaluation of the RAG, again, can be done on these bases
+We have different evaluation frameworks. You are looking at the retrieval. When you see the RAG consists of these components: retrieval, augmentation, generation. If you want to improve the performance of the RAG, the quality of retrieval should be improved and the quality of generation also should be improved. Then you have the evaluation aspect. These are some forms in which they have evaluated:
+This can be question answering
+How relevant is the answer?
+Context relevance
+Answer faithfulness: I can ask the same question multiple times. Each time if it gives me a different answer, I will not be trusting the system. Faithfulness is if, multiple times, I ask the same question, it gives me a similar kind of answer.
+Noise robustness
+Negation rejection
+Information integration
+Counterfactual robustness
+These are some measures that you have for evaluating the performance of your life. Last is the evaluation framework. Like we said these are some of the tools that they use. You had your database applications: create, read, update, delete. This can be one. Apart from that you have these other things. Some of the tools can be toollets, routers, etc. This is the entire summation that we have of your right models. Here in this case you can see the number of papers that they have referred to to come up with this. You can see that over 182 papers they have referred to to come up with this one paper. This is maybe 10, 15 pages so you all can go through this. At least make it a habit even if you're not reading it through and through. At least read the important parts or maybe the abstract. What is the kind of work they have done? What are the results? Just make it a habit. I think anyway even for your assignment one will be paper understanding and presentation so make it a habit. Look for good interesting papers that are recently published and relevant or some groundbreaking work that is going to be very important so that you have a good takeaway from it. When you all are presenting your papers, let it not just be textual. Try and put in as many images and graphs as possible. If possible refer to other sources also so that you can substantiate this information that you are giving. Even for this rank I have referred to this one book but I have read from the others also. All these three e-books that I have shared with you, all three of them have information about rank. Whatever you think, like chunking, if you think you need more information, it is there in the other source. You can go to that. Say some form of optimization, anything. You can refer to all these resources but let this AI engineering be the primary source for you. I will share it. I will put it in the LMS also. Since you were saying you elaborate on the details, actually you should ask right now itself for the paper review. We have to read some papers and we have to make our own report on that. Somebody else's paper, we just read it and present on that paper. We don't have to make a paper of our own. One good paper, your thing. Any other questions about that?

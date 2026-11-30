@@ -1,172 +1,125 @@
 # HANDOFF: Ahead (team Riverdale, hah26 EdTech)
 
-Deadline: **Dec 1, 2026, 08:00 Dubai**. Repo: github.com/coolprash06/hah26-riverdale.
-Read `prd.md` for the product and the hackathon rules.
+Deadline: **Dec 1, 2026, 08:00 Dubai**. Hard stop for coding ~05:00, then README + pitch until 07:30.
+Repo: github.com/coolprash06/hah26-riverdale. Read `prd.md` for the hackathon rules (the product has since pivoted, see below).
 
-**Working rules:**
-- The user handles all git and GitHub steps. Never run `git init`, commit or push. Tell them when it's a good moment to commit.
-- Never commit secrets. `.env.local` (holds the Groq key) is gitignored; `.env.example` is committed.
-- Next.js 16.4 has breaking changes. Check `node_modules/next/dist/docs/` before using unfamiliar APIs (see `AGENTS.md`).
+**Working rules (from the user):**
+- **Never run git** (not even `git ls-files`). The user commits and pushes. Say when a step is done so they can commit.
+- Never print or commit secrets. `.env.local` holds `GROQ_API_KEY`, `QDRANT_URL`, `QDRANT_API_KEY` (gitignored; `.env.example` is committed).
+- Don't make product decisions alone: ask on judgement calls.
+- Next.js 16.4 has breaking changes: check `node_modules/next/dist/docs/` before unfamiliar APIs (see `AGENTS.md`).
 
-## ⚠ Direction change: next session pivots to an "AI Twin" product direction
-The user is pivoting the product toward an **"AI Twin"** direction in the next session. The details are
-**not decided or written down here yet**: get the brief from the user before building anything. Everything
-below describes the planner as built so far. "What's next" was written **before** the pivot, so re-prioritise
-it with the user. Don't assume any of it still applies.
+## Status (~00:45 Dubai, Dec 1)
+Done: planner, Today/Plan, risk engine, crunch forecast, AI task steps, handout upload + extraction eval (42/42),
+**Groq fallback chain**, **AI Twin core (step 0)**. All pass `tsc`, `eslint`, `npm run build`. No git run by Claude.
+Next: the twin pivot build order below, starting with **(1) RAG course chatbot + Twin Curator agent**.
 
-## Status (as of ~23:30 Dubai, Nov 30)
-Done: setup, data model, seeded demo student, adaptive planner, Today + Plan screens, risk engine,
-crunch forecast, AI task steps, **3 risk-panel fixes**, **handout upload (2.1)**, **handout extraction evaluation**.
-Not started: exam predictor, risk-score evaluation, README, pitch.
-**Not done, despite being on the user's list:** the LLM fallback fix and the `.gitignore` rule for real handouts (see "Open items" below).
+## The pivot: "AI Twin" (approved by the user)
+Ahead builds a model of each student (the twin) and every feature uses the slice it needs.
+**Dropped:** OULAD training, the separate what-if coach.
 
-## Done this session (Nov 30, ~22:50–23:30)
-1. **Fix 1: no more cross-course sums.** The old "≈29 marks at risk" added percentages of different courses' grades. It's now a
-   headline, "Up to 10.7% of a course grade at risk" (the worst single course), plus a per-course line ("OS 8.2% · PPL 9.6% · TOC 10.7% of grade at risk").
-   The "Further out" line also says "% of <course> grade" instead of "marks". The user approved this wording.
-2. **Fix 2: the crunch alert shows on-track vs late.** Green ✓ "On track: your plan starts Wed 2 Dec, before the safe start date of Thu 10 Dec"
-   when `planStart <= latestStart`. Red ▲ "Start by …: your plan doesn't start this work until …, which is too late" (or "none of this work
-   is scheduled yet") otherwise.
-3. **Fix 3: far-out high risk is visible.** Every high-band item beyond the 21-day window gets a collapsed card under "High risk, further out"
-   (TOC compre, 72%, now shows). Medium far items stay in the "Further out" line. `RiskCard` takes a `defaultOpen` prop.
-4. **Handout upload (2.1):** `/upload` page, `/api/handout` + `/api/steps`, review screen, deterministic import, TBA card on Plan,
-   placeholder sample handout + cached fallback. Details are in the tables below. Checked in headless Chrome (sample → add to demo → Today/Plan;
-   real OS PDF → review), with no console errors.
-5. **Extraction evaluation** on the user's real OS/PPL/TOC handouts: results below and in `eval/results/`.
-All of it passes `tsc`, `eslint` and `npm run build`. No git was run by Claude.
+**Build order (user-approved, revised at handoff):**
+1. **RAG course chatbot + Twin Curator agent.** Doubt chat over Intro to LLMs material (Qdrant Cloud), citations
+   (slide/page or video timestamp), answers in the twin's preferred style (`getTwinContext("doubt")`), doubts logged
+   back into the twin. **"Twin Curator agent" is the user's term and isn't specced yet: get its definition from the
+   user first** (likely: the agent that decides what to write back into the twin from chat/usage; `logDoubt` exists).
+2. **Onboarding + Your Twin page.** Grades + CGPA + free-text situation → gpt-oss-120b → structured twin; page to see/edit
+   every field with its source ("you" / "inferred" / "usage") and the behaviour evidence lines.
+3. **Twin feeds the roadmap.** Reuse `replan()` + risk; twin changes inputs: `internalBufferDays()` pulls submission
+   deadlines earlier, weak topics / target grades raise topic weights, session length sets chunk size, preferred time orders the day.
+   Every change shows its reason.
+4. **Exam predictor.** Emphasis signals computed at ingest (repetition across lectures, cue phrases like "important",
+   time spent per topic) → score, boosted for twin weak topics → 120b generates likely questions with citations. Cache output.
+5. **Proof before progress.** Submission tasks need a screenshot; vision model checks it's a submission confirmation for
+   that assignment, timestamp before the deadline (deterministic compare). **"Mark without proof" is allowed** but counted in
+   `twin.proof.withoutProof` (user decision). Study tasks unchanged.
 
-## What's built
+**Cut order if behind (user-approved):** 5 first → 4's question generation (keep ranked topics + citations) → doubt
+*phrasing* learning (keep topic counts) → live onboarding parser (form + demo twin).
 
-### Library (`src/lib/`, plain TS; the eval scripts reuse it)
-| File | What it does |
-|---|---|
-| `types.ts` | Data model (`AppState`, `Course`, `Assessment`, `Task`, `Settings`). Workload is in **hours** everywhere. Also `COMPONENT_KINDS` (assessment kinds + `"other"`), kept here so client code doesn't import groq-sdk. |
-| `dates.ts` | ISO-date helpers, UTC arithmetic. |
-| `rng.ts` | Deterministic PRNG (seed and synthetic data). |
-| `breakdown.ts` | Effort estimate per kind/weightage; splits an assessment into ordered tasks of ≤1.5h. Exams → per-topic revision (optionally weighted) + past-paper practice; assignments → AI steps if present, else a generic template. |
-| `personal.ts` | Personal estimate-correction factor (actual/estimated hours, shrunk toward 1.0). Demo ≈ 1.35–1.4×. |
-| `planner.ts` | `replan()`: pure and idempotent. Missed tasks roll over (+1 deferral); estimates × factor; earliest deadline first (ties: higher weightage); first day with room; steps stay in order. Actions: `completeTask`, `deferTask`, `reopenTask`, `advanceDay`, `syncToday`. |
-| `crunch.ts` | Weekly demand (hours due that week) vs capacity; crunch = load > 1 or ≥3 due; latest start date. |
-| `risk.ts` | Logistic risk per assessment over 4 signals (pace slip, pressure, deferrals, crunch load) → probability, band, marks at risk, plain-English reasons, recovery steps, risk after recovery, `applyRecovery` (adds extra hours). |
-| `seed.ts` | Demo student (OS / PPL / TOC, BITS course codes, **placeholder data**), dates relative to today, scripted slipping history. Ends with `replan()`. |
-| `seed-steps.json` | Cached AI step breakdowns for the 5 seed assignments. |
-| `store.ts` | localStorage store (`hah26-state-v2`) + `useAppState`. The demo re-seeds when the real date changes; non-demo state rolls missed days over. **Bump the key after seed changes.** |
-| `llm.ts` | Groq wrapper: strict structured outputs (zod → JSON schema), `GROQ_MODEL` (default `openai/gpt-oss-120b`), falls back to `GROQ_FALLBACK_MODEL` (`openai/gpt-oss-20b`) on a `RateLimitError`. In practice the groq-sdk's built-in retries (default `maxRetries` 2) wait out the 429 first, so the fallback rarely fires (see "Open items"). Server-side only, receives public course docs only. |
-| `ai/steps.ts` | Prompt + schema for assignment → 4–7 specific steps (shares sum to 100). Reused by the upload flow. |
-| `ai/handout.ts` | Handout text → evaluation scheme (code, title, components with kind/weightage/date|null/dateText/sourceQuote/brief, syllabus topics with lecture counts). `pdfToText` (unpdf), `trimHandout` (keeps header + course plan + evaluation section under an 18k-char budget). |
-| `importHandout.ts` | Pure: `toDraft`, `draftWarnings` (sum ≠ 100, TBA list), `rowIssues` (deterministic check that the weightage and day/month literally appear in the row's quoted handout line), `importHandout(state, draft, "add"|"fresh", steps)`. Same course code replaces the existing course (keeps id + colour). TBA → `dateStatus: "tba"`, date `9999-12-31`, never planned. Past items get no tasks. Exam topic scope: compre = all topics, midsem = first half by lectures, quizzes generic. |
-| `sample-handout.json`, `sample-steps.json` | Cached extraction + steps for the placeholder sample handout (demo works offline). |
-| `brand.ts` | `APP_NAME = "Ahead"` (working name), tagline, team name. |
+**Model routing:** gpt-oss-120b extraction/reasoning **and the doubt chat** (user decision); gpt-oss-20b small jobs;
+`qwen/qwen3.8-27b` images (verify the exact id on Groq before use); whisper-large-v3-turbo only if voice is added.
+Groq free tier ≈ 8k tokens/min **per model**: keep prompts lean (retrieval top-5 ≈ 1.5k tokens; twin slice ≤150 tokens).
 
-### UI (`src/components/`, `src/app/`)
-- `AppShell.tsx`: header nav (Today, Plan, Add course); footer demo controls ("Skip to next day", "Reset demo").
-- `TodayView.tsx` (`/`): RiskPanel on top, then "Do this today" (Done with an hours picker, Not today, undo), Coming up (6 days, explains any overbooked day), "Calibrated to you" card.
-- `RiskPanel.tsx`: headline "Up to X% of a course grade at risk" + per-course line (percentages of different courses are never summed), crunch alert (green "On track" if the plan starts by the safe start date, red otherwise), top 3 near-term risk cards, a "High risk, further out" card for every high-band item beyond 21 days (collapsed), "Further out" line for medium ones.
-- `PlanView.tsx` (`/plan`) + `CrunchStrip.tsx`: 8-week crunch bar chart, "Dates still TBA" card (set the date → replan), 4-week day-by-day calendar.
-- `UploadView.tsx` (`/upload`): pick PDF or "Try the sample handout" → review screen (editable rows, source quote under each, red "Check this row" from `rowIssues`, TBA badge, total %, topics) → "Add to the demo semester" / "Start my own semester with this course" (demo) or "Add to my plan" → steps via `/api/steps` → summary. Sample falls back to the cached extraction/steps if the API fails.
-- API: `POST /api/handout` (multipart `file`, `today`; 4 MB cap; rejects scanned/no-text PDFs), `POST /api/steps` (≤8 assignments, failed ones just use the generic template).
-- `ui.tsx`: Card, CourseChip, Badge, `hours()`, `shortName()`.
+**Embeddings: Qdrant Cloud Inference** (free tier includes `sentence-transformers/all-minilm-l6-v2`, 384-d dense, and
+`qdrant/bm25` sparse, also on free clusters) → hybrid search, no local model. Fallback: transformers.js MiniLM.
+User approved creating collection **`ahead-intro-to-llms`**.
 
-### Other
-- `eval/llm-smoke.mts`: live Groq test (handout table → JSON).
-- `eval/gen-seed-steps.mts`: regenerates `seed-steps.json`.
-- `eval/out/` (gitignored): scratch checks: `plan-check2.mts` (overbooking + idempotency), `risk-check.mts` (full risk dump), `risk-dyn.mts` (missed vs on-plan days), `panel-check.mts` (per-course %, far-high items, crunch safe/plan start), `import-check.mts` (sample import, re-import replaces, replace-by-code over seed OS, fresh mode, replan idempotency), `pdftext.mts` / `extract-one.mts` (dump PDF text / one live extraction), `eval-20b.log`, `eval-120b.log`.
-- `eval/extract-eval.mts`: extraction accuracy on every `data/handouts/*.pdf` with a hand-written `*.truth.json` (+ the placeholder sample, reported separately). Writes `eval/results/extraction.md` (or `extraction-<model>.md` when `GROQ_MODEL` is set). Calls are spaced 30s (`GAP_MS`) because of the free-tier limit.
-- `eval/make-sample-handout.mts` (writes `public/sample-handout.pdf`, placeholder Compiler Construction course), `eval/gen-sample-extraction.mts`, `eval/gen-sample-steps.mts` (regenerate the sample caches).
-- `data/handouts/`: the user's **real** OS/PPL/TOC handouts + hand-checked truth files. Empty, waiting: `data/past-papers/`, `pitch/`.
+**Privacy wording (proposed, use in UI + README):** "Your twin lives only in your browser. When you use an AI feature,
+Ahead sends just the part of your twin that feature needs to our AI provider (Groq) for that one request. Doubt questions
+also go to Qdrant to search course material; submission screenshots go to Groq to be checked. Nothing goes to your
+university, and Ahead keeps no server-side copy of your twin." **Groq/Qdrant retention terms not checked yet:** don't claim
+anything about retention until they are. The old "only public course documents go to the AI" comments in
+`UploadView.tsx`, `handout/route.ts` and `brand`/README copy need updating when twin data starts going out.
 
-## Extraction evaluation results (Nov 30)
-Files: `eval/results/extraction.md` (120b) and `eval/results/extraction-gpt-oss-20b.md` (20b). Reference date 2026-12-01, 3 runs per handout, temperature 0, calls spaced 30s.
-Truth files (`data/handouts/*.truth.json`) were hand-written by Claude from the PDF text. **The user should spot-check them against the PDFs** before the numbers go in the README or pitch.
-- **gpt-oss-120b: 42/42 rows fully correct on the 3 real handouts × 3 runs** (weightage, date, TBA left empty), 0 extra rows, 0 failed calls, 0 false flags, ~4.8s per extraction. Sample: 15/15.
-- gpt-oss-20b (the 429 fallback): **3/9 calls failed on real handouts** (Groq `json_validate_failed`: invalid or truncated JSON, "max completion tokens reached"), so 27/42 rows. Every call that returned was fully correct. 120b stays primary; 20b is a last resort only.
-- Latency: a single 120b call ≈ 2.7–5s (~3.3k tokens: ~2.5k prompt, ~0.8k completion of which ~0.4k reasoning). Unspaced back-to-back calls took 20–30s each because of SDK rate-limit retries.
-- Before the prompt fix, 120b once read "Assignment 1 … 10 20/10" as 20% (date digits as weightage); the sum warning and `rowIssues` exist for exactly that.
-- Real-handout quirks covered: `08.10.26, Th3` dates, `%` in weightage, words split across lines, PPL's "To Be Announced" in the *venue* column (date is 03.10), PPL assignment "November last week" (range → TBA), TBA rows.
+## Done this session (Dec 1, ~00:00–00:45)
+### Groq fallback (`src/lib/llm.ts`, `src/lib/statusStream.ts`)
+- SDK retries off (`maxRetries: 0`, 45s timeout). On 429/503/498: wait Groq's `retry-after` (clamped 1.5–6s) → retry
+  120b once → gpt-oss-20b → last good result for the identical request (in-memory LRU, 64 entries; lost on restart/cold start).
+- `extractJson` takes `onStatus`; result has `source: "primary"|"retry"|"fallback"|"cache"`.
+- `statusStream()` makes routes return NDJSON (`status` lines, then `result` or `error`); `postWithStatus()` on the client.
+  `/api/handout` and `/api/steps` use it; UploadView shows the live messages and notes backup-model / cached results.
+- Tested with forced 429s (`eval/out/fallback-check.mts`, 4 concurrent extractions): chain + messages work, worst case ~9s.
+  20b has its own 8k TPM bucket and was exhausted too, so it adds little headroom. Raw Groq errors (contain org id) go to server logs only.
+- `LLM_NO_FALLBACK=1` disables retry/fallback/cache; `eval/extract-eval.mts` sets it so accuracy numbers stay 120b-only.
 
-## Key design decisions
-1. **Hours everywhere.** Crunch, risk and the planner share one workload model (suggestion 1).
-2. **Marks at risk** = probability × weightage × severity. Severity is 1 for submissions and `EXAM_SEVERITY = 0.35` for exams (assumption: being under-prepared costs about a third of the marks). **The README must state this.**
-3. **Pace projection is two-phase:** the recent 14-day pace holds for 7 days, then the student goes back to long-run adherence × study budget. Adherence = share of planned hours done by their first planned day. A one-phase projection made every assessment 92–100% risk.
-4. **Risk weights are hand-set** (`RISK_WEIGHTS`). The evaluation block should fit them on synthetic students and report held-out results against a days-remaining baseline.
-5. **No task splitting at plan time.** Persisted splits made the plan shift on every recompute. Chunks are capped at 1.5h instead, so they fit the smallest 2.5h weekday after the factor.
-6. **The LLM decides what work exists** (extraction, steps); deterministic code decides when it happens and how risky it is. Every number shown comes with a reason.
-7. **Privacy:** state lives only in localStorage. Only public course documents go to Groq.
+### AI Twin core (`src/lib/twin.ts`)
+- **Schema:** `context` (week, situation text), `academics` (CGPA, target, per-course grades/targetGrade/confidence/weak/strong
+  topics), `behaviour` (procrastination, eveOfDeadline, preferredStudyTime, sessionLengthMin, adherence, estimateFactor,
+  deferralRate, weekendWorker, basedOnTasks), `learning` (styles, depth, prefersCode, mathComfort, language),
+  `doubts` (log ≤50, topicCounts, phrasing, recurringConfusions), `goals`, `proof` {verified, withoutProof}, `sources` (field → you/inferred/usage).
+- Stored as `AppState.twin` (optional; old states get `emptyTwin`). Store key bumped to **`hah26-state-v3`**.
+- **Behaviour learner** `learnBehaviour()` / `refreshTwin()`: pure, recomputed from task history on every `update()`;
+  needs ≥5 done tasks; never overwrites a field whose source is "you"; returns plain-English evidence per field.
+  Preferred study time comes from `Task.doneHour` (new; set by the Done button), so it stays null until 5 live ticks.
+- **`getTwinContext(state, purpose, courseId?)`**, purposes `doubt | roadmap | predictor | steps | proof`: the only path for twin data into prompts.
+- **`logDoubt()`**: topic asked ≥3 times → `recurringConfusions` → counted in `weakTopics()`.
+- **`internalBufferDays()`**: 0–4 days earlier internal deadlines (eve-of-deadline → 2 + round(2·procrastination), capped 4). Not wired into the planner yet (step 3).
+- **`demoTwin()`**: week 11, CGPA 7.4 → 8.0, OS midsem 14/30, weak/strong topics per course, prefers analogy + example, short answers, math 2/5, likes code.
+- Check script: `npx tsx eval/out/twin-check.mts` (learned behaviour, evidence, context slices, risk, crunch).
 
-## Seed changes since the first version
-- Study budget `[Sun..Sat] = [5,3,3,2.5,3,2.5,6]` (25h/week; it was 20.5h).
-- Estimates per % of grade: quiz 0.5, midsem 0.4, compre 0.3 (lowered).
-- Added **OS Lab evaluation** (5%, 8 days ago); **OS compre 40% → 35%** so OS still totals 100%.
-- `EST_OVERRIDE`: `toc-t2` = 6h, `os-lab` = 4.5h (more recent work → realistic pace).
-- Overdue defers set so that after the first replan: OS A2 "Implement FCFS" pushed 3×, SJF 2×; PPL A2 parser (2/2) pushed once.
-- Resulting demo (Dec 1, original numbers. A browser run on Nov 30 after this session's changes showed OS A2 73%, PPL A2 75%, TOC assignment 79%, TOC compre 72%, PPL compre 47%):
+### Seed changes
+- **Intro to LLMs = 4th seed course** (`id "llm"`, **placeholder code "LLM 101"**, purple), 10 placeholder topics
+  (tokenization … evaluation; align with the real material in step 1). Placeholder scheme: Quiz 1 10% (−25d), Midsem 25% (−18d),
+  "Assignment: Build a mini RAG pipeline" 15% (+24d), Quiz 2 10% (+27d), Compre 40% (+34d). OS/PPL/TOC kept.
+- **Study budget 25h → 29.5h/week** `[6,4,4,3.5,4,3,7]` (at 25h, four courses put nearly everything at 97–100% risk).
+- **Past submissions are now crammed** two tasks a day into the final days (revision stays one a day), so usage data
+  matches the twin's "night before" story: procrastination 0.79, eveOfDeadline true → 4-day buffer; adherence 0.79,
+  estimate factor 1.37, session 90 min, deferral rate 0.27.
+- Resulting risk (ref. date Dec 1): OS A2 71%, PPL A2 67%, TOC compre 94%, PPL compre 89%, LLM compre 77%,
+  TOC assignment / TOC quiz / LLM assignment / LLM quiz 2 ~51–52% (medium), OS compre 40%. Crunch weeks: 14 Dec (4 due, load 0.92)
+  and 4 Jan (3 compres, load 1.55). **The user approved none of these three seed changes explicitly yet: confirm.**
+- `llm-a1` has no cached AI steps (`seed-steps.json`), so it uses the generic template. Regenerate with `eval/gen-seed-steps.mts`, then bump the store key.
 
-| Item | Risk | Notes |
-|---|---|---|
-| OS A2 | ~79% | ~2 days late |
-| PPL A2 | ~79% | ~3–4 days late |
-| TOC assignment | ~78% | |
-| Quizzes | ~38–42% | |
-| OS compre | ~17% | |
-| TOC compre | ~70% | |
+## Open items / caveats
+- **Course material:** `data/courses/intro-to-llms/` has only `transcripts/lecture-01.txt` so far. Need slides/notes PDFs,
+  YouTube links (for timestamp citations), and **the path to the user's existing YouTube transcript code** (ask).
+- **Twin Curator agent:** undefined; ask the user before building.
+- **Real Intro to LLMs code + evaluation scheme:** ask; replace the placeholders.
+- `/data/handouts/*.pdf` is in `.gitignore`, but whether those PDFs were **already tracked** wasn't checked (needs git; user to run `git ls-files data/handouts`).
+- The step-1 plan wording estimated ~4h45 of work against ~4h30 left; expect to cut per the cut order.
+- Truth files `data/handouts/*.truth.json` were written by Claude: user should spot-check before README/pitch numbers.
+- Seed OS/PPL/TOC remain placeholder data (differ from the real handouts): disclose in README.
+- Risk weights are hand-set; `EXAM_SEVERITY = 0.35` (README must state it). Risk-score evaluation on synthetic students: not done (may be cut).
+- Demo re-seeds when the real date changes (intentional). Browser test driver lives in a scratchpad, not the repo (playwright-core + system Chrome).
+- Unpdf prints harmless `TT: undefined function` warnings. Ordering quirk: gap filling can place a later-deadline task first.
+- Still needed for the README: **team members + roles**. Pitch PDF goes in `/pitch`. Vercel: user sets env vars, confirm deploy before 07:00.
 
-  Crunch weeks: 14 Dec (4 due) and 4 Jan (2 compres).
-
-## Known issues / caveats
-- **Groq free tier = 8k tokens/min on gpt-oss-120b; one extraction ≈ 3.3–4.5k tokens.** Back-to-back uploads wait in the SDK's built-in 429 retry (20–30s); the upload screen says so after 8s. Space live demo uploads ~30s apart.
-- **Seed OS/PPL/TOC are still placeholder data** and differ from the real handouts (e.g. real OS compre 21 Dec, assignment TBA). Uploading the real OS handout in the demo *replaces* the seed OS course and its slipping history. Decision pending with the user.
-- **Real handouts in `data/handouts/` contain faculty names/emails.** See "Open items" (gitignore not done).
-- **Ordering quirk:** filling gaps can put a later-deadline task (e.g. TOC "Read problem set") into a slot before the earlier assessment's next step.
-- **Titles can carry chunk suffixes** like "(1/3)". Coming-up rows truncate long titles.
-- **"Add these hours to my plan" isn't exercised in the browser.** No near-term item currently has a time deficit.
-- **The demo re-seeds when the real date changes,** so progress clicked into the demo is lost the next day. This is intentional, for the demo.
-- **Cosmetic:** `TodayView.tsx` indentation is off after edits. Visual polish was deliberately deferred.
-- **`seed.pastPapers` is empty.** The exam predictor needs placeholder past papers.
-- **The browser test driver isn't in the repo.** It lives in the scratchpad (`playwright-core` driving system Chrome at `C:/Program Files/Google/Chrome/Application/chrome.exe`). The latest is `upload.mjs` in this session's scratchpad `driver/` folder. Copy `node_modules/playwright-core` from an older scratchpad if needed.
-- The dev server from this session was stopped. Port 3000 should be free.
-- Unpdf prints harmless `Warning: TT: undefined function` lines on the real handouts (font hinting).
-- `toDraft` title-cases ALL-CAPS titles ("OPERATING SYSTEMS" → "Operating Systems"). LLM topic names vary between runs (sometimes the learning-objective column).
-
-## Open items (requested, NOT done)
-1. **`.gitignore` for real handouts: NOT done.** `.gitignore` has no rule for `data/handouts/`, so the real `os/ppl/toc-handout.pdf`
-   (with faculty names and emails) **will be committed** by `git add .`. If they should stay local, add e.g. `/data/handouts/*.pdf` (keeping the
-   `*.truth.json` files and `.gitkeep`), and check they aren't already tracked. `extract-eval.mts` only needs them locally.
-2. **LLM fallback fix: NOT done.** `llm.ts` still constructs `new Groq({ apiKey })` with the SDK default retries, so on a 429 it waits
-   (20–30s) and only falls back to 20b once those retries are exhausted. Given 20b fails ~1 in 3 extractions, the options are: keep it as is
-   (accurate, slow under load); `maxRetries: 0` on the primary call so it falls back immediately (fast, less reliable); or retry 120b once after a
-   short wait, then 20b. **This is a decision for the user.** It's also still not tested with a forced 429.
-3. Decision pending: switch the demo seed to the real OS/PPL/TOC data (currently placeholder), or keep the placeholders and disclose them.
+## Unchanged from before (reference)
+- **Library (`src/lib/`):** `types.ts` (hours everywhere), `dates.ts`, `rng.ts`, `breakdown.ts`, `personal.ts` (estimate factor),
+  `planner.ts` (`replan()` pure/idempotent; actions), `crunch.ts`, `risk.ts` (logistic over pace slip, pressure, deferrals, crunch;
+  reasons + recovery), `seed.ts`, `store.ts`, `ai/steps.ts`, `ai/handout.ts`, `importHandout.ts`, `brand.ts` (`APP_NAME = "Ahead"`).
+- **UI:** `/` Today (RiskPanel + do-this-today), `/plan` (crunch strip, TBA card, 4-week calendar), `/upload` (handout → review → import).
+- **Extraction eval:** 120b 42/42 rows on 3 real handouts × 3 runs, ~4.8s each; 20b 27/42 (3/9 calls failed JSON). `eval/results/`.
+- **Design rules:** the LLM decides what work exists; deterministic code decides when and how risky; every number has a reason.
 
 ## How to run
 ```bash
-npm install
-cp .env.example .env.local                               # add GROQ_API_KEY
-npm run dev                                              # http://localhost:3000
-npx tsc --noEmit && npx eslint src && npm run build      # checks
-npx tsx --env-file=.env.local eval/llm-smoke.mts         # live Groq smoke test
-npx tsx --env-file=.env.local eval/gen-seed-steps.mts    # regenerate seed-steps.json (then bump store KEY)
-npx tsx eval/out/risk-check.mts                          # dump risk/crunch for the seed (scratch)
-npx tsx --env-file=.env.local eval/extract-eval.mts      # extraction accuracy (~6 min; RUNS=3, GAP_MS=30000)
-GROQ_MODEL=openai/gpt-oss-20b npx tsx --env-file=.env.local eval/extract-eval.mts   # same on 20b
-npx tsx eval/make-sample-handout.mts                     # rebuild public/sample-handout.pdf
-npx tsx --env-file=.env.local eval/gen-sample-extraction.mts   # re-cache sample extraction (check output: quality varies per run)
-npx tsx --env-file=.env.local eval/gen-sample-steps.mts        # re-cache sample steps
+npm install && cp .env.example .env.local     # add GROQ_API_KEY (+ QDRANT_URL, QDRANT_API_KEY)
+npm run dev                                   # http://localhost:3000
+npx tsc --noEmit && npx eslint src && npm run build
+npx tsx eval/out/twin-check.mts               # twin + risk dump for the seed (scratch, gitignored)
+npx tsx --env-file=.env.local eval/out/fallback-check.mts   # forces 429s (uses quota)
+npx tsx --env-file=.env.local eval/extract-eval.mts         # extraction accuracy, 120b only (~6 min)
+npx tsx --env-file=.env.local eval/gen-seed-steps.mts       # regenerate seed-steps.json (then bump store KEY)
 ```
-
-## What's next (written BEFORE the "AI Twin" pivot: re-check with the user; hard stop 07:30 to share the repo)
-1. ~~Handout upload (2.1)~~ done (see above).
-2. **Exam predictor (2.5):**
-   - Add placeholder past papers (~5 per course) to the seed.
-   - LLM maps questions → syllabus topic ids; a transparent score from frequency + recency + lecture coverage + an overdue bonus.
-   - Ranked list with reasons ("in 4 of 5 papers"); feed `topicWeight` into `breakdown()` for revision order.
-   - Cache the mappings like `seed-steps.json`.
-3. **Evaluation (`eval/`):**
-   - Synthetic students with hidden strugglers: fit `RISK_WEIGHTS`, report precision/recall, AUC and days of early warning vs a days-remaining baseline on held-out students.
-   - Exam predictor: leave one paper out, hit-rate@k vs frequency-only and random.
-   - ~~Extraction accuracy~~ done: `eval/results/extraction.md`. Output a combined results table for the README and a pitch slide.
-4. **README** (all 5 required sections: problem/track, solution + architecture, AI/data + testing, credits, team).
-   - Placeholder data disclosure, the `EXAM_SEVERITY` assumption, and setup steps.
-   - **Still need from the user: team members + roles.**
-5. **Pitch deck PDF in `/pitch`**, then a visual polish pass.
-6. **Stretch:** "what if I'm sick Thursday–Friday" (set `settings.unavailable`, replan, show the risk change).
-7. **Vercel:** the user imports the repo from GitHub and sets `GROQ_API_KEY`. Confirm the deploy works before 07:00.
