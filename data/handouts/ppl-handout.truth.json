@@ -1,0 +1,10 @@
+{
+  "_note": "Hand-checked against ppl-handout.pdf, section 7 (Evaluation Scheme). Quiz 1's 'To Be Announced' is the venue, not the date. The assignment's 'November last week' is a range, so no single date (null).",
+  "courseCode": "CS F301",
+  "components": [
+    { "name": "Quiz 1", "kind": "quiz", "weightage": 15, "date": "2026-10-03" },
+    { "name": "Midsem Exam", "kind": "midsem", "weightage": 30, "date": "2026-10-20" },
+    { "name": "Assignment", "kind": "assignment", "weightage": 15, "date": null },
+    { "name": "Comprehensive Exam", "kind": "compre", "weightage": 40, "date": "2026-12-17" }
+  ]
+}

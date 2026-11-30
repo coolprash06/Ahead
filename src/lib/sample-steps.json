@@ -1,0 +1,24 @@
+{
+ "csf363-h3": [
+  {
+   "title": "Compute FIRST/FOLLOW and build LL(1) table for MiniC",
+   "share": 10
+  },
+  {
+   "title": "Implement table‑driven LL(1) parser functions",
+   "share": 30
+  },
+  {
+   "title": "Add panic‑mode error recovery with sync tokens",
+   "share": 15
+  },
+  {
+   "title": "Construct AST nodes during parsing",
+   "share": 30
+  },
+  {
+   "title": "Perform semantic checks: symbols and type consistency",
+   "share": 15
+  }
+ ]
+}

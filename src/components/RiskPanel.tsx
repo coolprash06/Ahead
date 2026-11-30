@@ -22,16 +22,22 @@ export function RiskPanel({ s }: { s: AppState }) {
   const cById = new Map(s.courses.map((c) => [c.id, c]));
   const horizon = addDays(s.today, NEAR_DAYS);
   const near = risks.filter((r) => r.assessment.date <= horizon);
-  const far = risks.filter((r) => r.assessment.date > horizon && r.band !== "low");
+  const farAll = risks.filter((r) => r.assessment.date > horizon && r.band !== "low");
+  // High-risk items always get a card, however far out; medium ones stay in the summary line.
+  const farHigh = farAll.filter((r) => r.band === "high");
+  const far = farAll.filter((r) => r.band !== "high");
   const shown = near.filter((r) => r.band !== "low").slice(0, 3);
-  const nearMarks = near.reduce((x, r) => x + r.marksAtRisk, 0);
 
-  // Marks at risk per course (next 3 weeks).
+  // Share of each course's grade at risk (next 3 weeks). Percentages of
+  // different courses' grades are never added together.
   const perCourse = s.courses
     .map((c) => ({ c, marks: near.filter((r) => r.assessment.courseId === c.id).reduce((x, r) => x + r.marksAtRisk, 0) }))
     .filter((x) => x.marks > 0.05);
+  const worst = Math.max(0, ...perCourse.map((x) => x.marks));
 
   const crunch = weekLoads(s, 4).find((w) => w.isCrunch && w.due.length > 0);
+  // On track when the plan already starts this week's work on or before the safe start date.
+  const crunchOk = !!crunch?.latestStart && !!crunch.planStart && crunch.planStart <= crunch.latestStart;
 
   return (
     <section className="rounded-xl border border-zinc-200 bg-white shadow-sm">
@@ -39,45 +45,48 @@ export function RiskPanel({ s }: { s: AppState }) {
         <div>
           <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Early warning · next 3 weeks</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight">
-            {nearMarks >= 0.5 ? (
-              <>
-                ≈{Math.round(nearMarks)} marks at risk
-              </>
-            ) : (
-              "Nothing at risk right now"
-            )}
+            {worst >= 0.5 ? <>Up to {worst.toFixed(1)}% of a course grade at risk</> : "Nothing at risk right now"}
           </p>
+          {worst >= 0.5 && (
+            <p className="mt-1 text-sm text-zinc-600">
+              {perCourse.map(({ c, marks }, i) => (
+                <span key={c.id}>
+                  {i > 0 && <span className="text-zinc-300"> · </span>}
+                  <span className="font-medium" style={{ color: c.color }}>
+                    {shortName(c)}
+                  </span>{" "}
+                  <span className="tabular-nums">{marks.toFixed(1)}%</span>
+                </span>
+              ))}{" "}
+              of grade at risk
+            </p>
+          )}
         </div>
-        {perCourse.length > 0 && (
-          <div className="flex gap-4">
-            {perCourse.map(({ c, marks }) => (
-              <div key={c.id} className="text-right">
-                <div className="text-xs text-zinc-500">{shortName(c)}</div>
-                <div className="text-lg font-semibold tabular-nums" style={{ color: c.color }}>
-                  {marks.toFixed(1)}%
-                </div>
-                <div className="text-[11px] text-zinc-400">of grade</div>
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       {crunch && (
-        <div className="flex gap-3 border-b border-zinc-100 bg-amber-50/60 px-5 py-3 text-sm">
-          <span className="mt-0.5 text-amber-600" aria-hidden>
-            ▲
+        <div className={`flex gap-3 border-b border-zinc-100 px-5 py-3 text-sm ${crunchOk ? "bg-emerald-50/70" : "bg-red-50/70"}`}>
+          <span className={`mt-0.5 ${crunchOk ? "text-emerald-600" : "text-red-600"}`} aria-hidden>
+            {crunchOk ? "✓" : "▲"}
           </span>
           <p className="text-zinc-700">
             <strong>Crunch week of {formatDayMonth(crunch.start)}:</strong> {crunch.due.length} deadline{crunch.due.length > 1 ? "s" : ""} (
             {crunch.due.map((a) => `${shortName(cById.get(a.courseId)!)} ${a.name.split(":")[0]}`).join(", ")}), ~{hours(crunch.demand)} of work vs{" "}
             {hours(crunch.capacity)} of study time that week.{" "}
-            {crunch.latestStart && (
-              <>
-                Start by <strong>{formatShort(crunch.latestStart)}</strong>
-                {crunch.planStart && crunch.planStart <= crunch.latestStart ? `; your plan starts ${formatShort(crunch.planStart)}.` : "."}
-              </>
-            )}
+            {crunch.latestStart &&
+              (crunchOk ? (
+                <>
+                  <strong className="text-emerald-700">On track:</strong> your plan starts {formatShort(crunch.planStart!)}, before the safe start
+                  date of {formatShort(crunch.latestStart)}.
+                </>
+              ) : (
+                <>
+                  <strong className="text-red-700">Start by {formatShort(crunch.latestStart)}:</strong>{" "}
+                  {crunch.planStart
+                    ? `your plan doesn't start this work until ${formatShort(crunch.planStart)}, which is too late.`
+                    : "none of this work is scheduled yet."}
+                </>
+              ))}
           </p>
         </div>
       )}
@@ -89,12 +98,23 @@ export function RiskPanel({ s }: { s: AppState }) {
         ))}
       </div>
 
+      {farHigh.length > 0 && (
+        <div className="border-t border-zinc-100">
+          <p className="px-5 pt-4 text-xs font-medium uppercase tracking-wide text-red-700">High risk, further out</p>
+          <div className="divide-y divide-zinc-100">
+            {farHigh.map((r) => (
+              <RiskCard key={r.assessment.id} r={r} course={cById.get(r.assessment.courseId)!} s={s} defaultOpen={false} />
+            ))}
+          </div>
+        </div>
+      )}
+
       {far.length > 0 && (
         <p className="border-t border-zinc-100 px-5 py-3 text-xs text-zinc-500">
           Further out:{" "}
           {far
             .slice(0, 3)
-            .map((r) => `${r.label} ${Math.round(r.probability * 100)}% risk (${r.marksAtRisk.toFixed(1)} marks)`)
+            .map((r) => `${r.label} ${Math.round(r.probability * 100)}% risk (${r.marksAtRisk.toFixed(1)}% of ${shortName(cById.get(r.assessment.courseId)!)} grade)`)
             .join(" · ")}
         </p>
       )}
@@ -102,8 +122,8 @@ export function RiskPanel({ s }: { s: AppState }) {
   );
 }
 
-function RiskCard({ r, course, s }: { r: AssessmentRisk; course: Course; s: AppState }) {
-  const [open, setOpen] = useState(r.band === "high");
+function RiskCard({ r, course, s, defaultOpen }: { r: AssessmentRisk; course: Course; s: AppState; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen ?? r.band === "high");
   const b = BAND[r.band];
   const a = r.assessment;
   const canApply = Object.keys(r.extraHours).length > 0;

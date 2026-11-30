@@ -2,8 +2,9 @@
 
 import { addDays, formatDayMonth, formatShort, rangeDays, startOfWeek } from "@/lib/dates";
 import { effectiveHours, personalFactor } from "@/lib/personal";
-import { capacityOn, tasksOn } from "@/lib/planner";
-import { useAppState } from "@/lib/store";
+import { capacityOn, replan, tasksOn } from "@/lib/planner";
+import { update, useAppState } from "@/lib/store";
+import type { AppState } from "@/lib/types";
 import { CrunchStrip } from "./CrunchStrip";
 import { Card, CourseChip, hours, Loading } from "./ui";
 
@@ -28,6 +29,8 @@ export function PlanView() {
       </div>
 
       <CrunchStrip s={s} />
+
+      <TbaCard s={s} />
 
       {Array.from({ length: WEEKS }, (_, w) => {
         const start = addDays(week0, w * 7);
@@ -78,5 +81,37 @@ export function PlanView() {
         );
       })}
     </div>
+  );
+}
+
+/** Assessments whose date the handout left TBA: shown, never guessed, settable once announced. */
+function TbaCard({ s }: { s: AppState }) {
+  const tba = s.assessments.filter((a) => a.dateStatus === "tba");
+  if (tba.length === 0) return null;
+  const cById = new Map(s.courses.map((c) => [c.id, c]));
+  const setDate = (id: string, date: string) =>
+    update((x) => replan({ ...x, assessments: x.assessments.map((a) => (a.id === id ? { ...a, date, dateStatus: "fixed" as const } : a)) }));
+  return (
+    <Card>
+      <h2 className="font-medium">Dates still TBA</h2>
+      <p className="mb-3 text-xs text-zinc-500">The handout didn&apos;t give a date, so these aren&apos;t planned yet. Add the date once it&apos;s announced.</p>
+      <ul className="space-y-2 text-sm">
+        {tba.map((a) => (
+          <li key={a.id} className="flex flex-wrap items-center gap-2">
+            <CourseChip course={cById.get(a.courseId)!} />
+            <span>
+              {a.name} <span className="text-zinc-400">· {a.weightage}%</span>
+            </span>
+            <input
+              type="date"
+              min={s.today}
+              onChange={(e) => e.target.value >= s.today && setDate(a.id, e.target.value)}
+              className="ml-auto rounded border border-zinc-300 px-2 py-0.5 text-xs"
+              aria-label={`Date for ${a.name}`}
+            />
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }

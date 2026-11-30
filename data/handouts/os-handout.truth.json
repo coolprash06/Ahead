@@ -1,0 +1,11 @@
+{
+  "_note": "Hand-checked against os-handout.pdf, section 8 (Evaluation Scheme). date null = TBA in the handout.",
+  "courseCode": "CS F372",
+  "components": [
+    { "name": "Quiz I", "kind": "quiz", "weightage": 15, "date": "2026-10-08" },
+    { "name": "Mid Sem Test", "kind": "midsem", "weightage": 25, "date": "2026-10-22" },
+    { "name": "Quiz II", "kind": "quiz", "weightage": 10, "date": "2026-11-12" },
+    { "name": "Assignment", "kind": "assignment", "weightage": 10, "date": null },
+    { "name": "Comprehensive Exam", "kind": "compre", "weightage": 40, "date": "2026-12-21" }
+  ]
+}

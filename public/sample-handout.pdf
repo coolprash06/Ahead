@@ -1,0 +1,113 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 4319 >>
+stream
+BT /F1 9 Tf 50 800 Td (SAMPLE HANDOUT - placeholder data for the Ahead demo) Tj ET
+BT /F1 10 Tf 50 778 Td (First Semester 2026-2027) Tj ET
+BT /F2 11 Tf 50 763 Td (Course Handout \(Part II\)) Tj ET
+BT /F1 9 Tf 50 741 Td (In addition to Part I \(General Handout for all courses appended to the time table\) this portion gives further) Tj ET
+BT /F1 9 Tf 50 729 Td (specific details regarding the course.) Tj ET
+BT /F1 11 Tf 50 709 Td (Course No.) Tj ET
+BT /F1 11 Tf 170 709 Td (: CS F363) Tj ET
+BT /F1 11 Tf 50 694 Td (Course Title) Tj ET
+BT /F1 11 Tf 170 694 Td (: Compiler Construction) Tj ET
+BT /F1 11 Tf 50 679 Td (Instructor-in-Charge) Tj ET
+BT /F1 11 Tf 170 679 Td (: Sample Instructor) Tj ET
+BT /F2 11 Tf 50 657 Td (1. Scope and Objective of the Course:) Tj ET
+BT /F1 9 Tf 50 642 Td (The course covers the theory and practice of building a compiler: lexical analysis, parsing, semantic) Tj ET
+BT /F1 9 Tf 50 630 Td (analysis, intermediate code, run-time environments and code generation.) Tj ET
+BT /F2 11 Tf 50 610 Td (2. Course Plan:) Tj ET
+BT /F2 9 Tf 50 595 Td (Lecture No.) Tj ET
+BT /F2 9 Tf 130 595 Td (Learning Objectives) Tj ET
+BT /F2 9 Tf 330 595 Td (Topics to be covered) Tj ET
+BT /F1 9 Tf 50 580 Td (1-5) Tj ET
+BT /F1 9 Tf 130 580 Td (Structure of a compiler; scanning) Tj ET
+BT /F1 9 Tf 330 580 Td (Lexical analysis, regular expressions, Lex) Tj ET
+BT /F1 9 Tf 50 567 Td (6-11) Tj ET
+BT /F1 9 Tf 130 567 Td (Top-down parsing) Tj ET
+BT /F1 9 Tf 330 567 Td (CFGs, FIRST/FOLLOW, LL\(1\) parsing) Tj ET
+BT /F1 9 Tf 50 554 Td (12-17) Tj ET
+BT /F1 9 Tf 130 554 Td (Bottom-up parsing) Tj ET
+BT /F1 9 Tf 330 554 Td (Shift-reduce, LR\(0\), SLR, LALR, Yacc) Tj ET
+BT /F1 9 Tf 50 541 Td (18-22) Tj ET
+BT /F1 9 Tf 130 541 Td (Attaching meaning to syntax) Tj ET
+BT /F1 9 Tf 330 541 Td (Syntax-directed translation) Tj ET
+BT /F1 9 Tf 50 528 Td (23-26) Tj ET
+BT /F1 9 Tf 130 528 Td (Checking programs) Tj ET
+BT /F1 9 Tf 330 528 Td (Semantic analysis and type checking) Tj ET
+BT /F1 9 Tf 50 515 Td (27-31) Tj ET
+BT /F1 9 Tf 130 515 Td (Machine-independent code) Tj ET
+BT /F1 9 Tf 330 515 Td (Intermediate code generation, three-address code) Tj ET
+BT /F1 9 Tf 50 502 Td (32-35) Tj ET
+BT /F1 9 Tf 130 502 Td (Run-time support) Tj ET
+BT /F1 9 Tf 330 502 Td (Run-time environments, activation records) Tj ET
+BT /F1 9 Tf 50 489 Td (36-40) Tj ET
+BT /F1 9 Tf 130 489 Td (Producing target code) Tj ET
+BT /F1 9 Tf 330 489 Td (Code generation and basic optimisation) Tj ET
+BT /F2 11 Tf 50 468 Td (3. Evaluation Scheme:) Tj ET
+BT /F2 9 Tf 50 453 Td (Component) Tj ET
+BT /F2 9 Tf 230 453 Td (Duration) Tj ET
+BT /F2 9 Tf 300 453 Td (Weightage \(%\)) Tj ET
+BT /F2 9 Tf 385 453 Td (Date & Time) Tj ET
+BT /F2 9 Tf 490 453 Td (Nature) Tj ET
+BT /F1 9 Tf 50 438 Td (Quiz 1) Tj ET
+BT /F1 9 Tf 230 438 Td (30 min) Tj ET
+BT /F1 9 Tf 300 438 Td (10) Tj ET
+BT /F1 9 Tf 385 438 Td (08/09 \(Tue\) 5 PM) Tj ET
+BT /F1 9 Tf 490 438 Td (Closed Book) Tj ET
+BT /F1 9 Tf 50 425 Td (Mid-Semester Test) Tj ET
+BT /F1 9 Tf 230 425 Td (90 min) Tj ET
+BT /F1 9 Tf 300 425 Td (30) Tj ET
+BT /F1 9 Tf 385 425 Td (07/10 FN) Tj ET
+BT /F1 9 Tf 490 425 Td (Closed Book) Tj ET
+BT /F1 9 Tf 50 412 Td (Assignment 1: Lexer for MiniC) Tj ET
+BT /F1 9 Tf 230 412 Td (Take home) Tj ET
+BT /F1 9 Tf 300 412 Td (10) Tj ET
+BT /F1 9 Tf 385 412 Td (20/10) Tj ET
+BT /F1 9 Tf 490 412 Td (Open Book) Tj ET
+BT /F1 9 Tf 50 399 Td (Assignment 2: LL\(1\) parser) Tj ET
+BT /F1 9 Tf 230 399 Td (Take home) Tj ET
+BT /F1 9 Tf 300 399 Td (15) Tj ET
+BT /F1 9 Tf 385 399 Td (15/12) Tj ET
+BT /F1 9 Tf 490 399 Td (Open Book) Tj ET
+BT /F1 9 Tf 50 386 Td (Comprehensive Exam) Tj ET
+BT /F1 9 Tf 230 386 Td (180 min) Tj ET
+BT /F1 9 Tf 300 386 Td (35) Tj ET
+BT /F1 9 Tf 385 386 Td (As per AUGSD timetable) Tj ET
+BT /F1 9 Tf 490 386 Td (Closed Book) Tj ET
+BT /F1 9 Tf 50 365 Td (Assignment 2: build a recursive-descent / table-driven LL\(1\) parser for MiniC with error recovery,) Tj ET
+BT /F1 9 Tf 50 353 Td (an abstract syntax tree and basic semantic checks \(undeclared variables, type mismatches\).) Tj ET
+BT /F1 9 Tf 50 333 Td (4. Chamber Consultation Hour: To be announced in the class.) Tj ET
+BT /F1 9 Tf 50 318 Td (5. Notices: All notices will be posted on the course page.) Tj ET
+BT /F1 9 Tf 50 303 Td (6. Make-up Policy: Make-up for tests only on genuine grounds with prior permission.) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+6 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 7
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000251 00000 n 
+0000004622 00000 n 
+0000004692 00000 n 
+trailer
+<< /Size 7 /Root 1 0 R >>
+startxref
+4767
+%%EOF

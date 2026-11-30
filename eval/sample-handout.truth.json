@@ -1,0 +1,11 @@
+{
+  "_note": "Truth for the PLACEHOLDER sample handout (public/sample-handout.pdf, made-up data).",
+  "courseCode": "CS F363",
+  "components": [
+    { "name": "Quiz 1", "kind": "quiz", "weightage": 10, "date": "2026-09-08" },
+    { "name": "Mid-Semester Test", "kind": "midsem", "weightage": 30, "date": "2026-10-07" },
+    { "name": "Assignment 1: Lexer for MiniC", "kind": "assignment", "weightage": 10, "date": "2026-10-20" },
+    { "name": "Assignment 2: LL(1) parser", "kind": "assignment", "weightage": 15, "date": "2026-12-15" },
+    { "name": "Comprehensive Exam", "kind": "compre", "weightage": 35, "date": null }
+  ]
+}

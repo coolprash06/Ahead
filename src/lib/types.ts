@@ -17,6 +17,10 @@ export type AssessmentKind =
   | "midsem"
   | "compre";
 
+/** What handout extraction can return: assessment kinds plus "other" (attendance, participation). */
+export const COMPONENT_KINDS = ["assignment", "project", "lab", "quiz", "tutorial", "midsem", "compre", "other"] as const;
+export type ComponentKind = (typeof COMPONENT_KINDS)[number];
+
 /** Kinds that are sat on a date (revision work) vs. built and submitted. */
 export const EXAM_KINDS: AssessmentKind[] = ["quiz", "tutorial", "midsem", "compre"];
 

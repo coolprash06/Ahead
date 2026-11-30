@@ -1,0 +1,85 @@
+{
+ "courseCode": "CS F363",
+ "courseTitle": "Compiler Construction",
+ "components": [
+  {
+   "name": "Quiz 1",
+   "kind": "quiz",
+   "weightage": 10,
+   "date": "2026-09-08",
+   "dateText": "08/09 (Tue) 5 PM",
+   "sourceQuote": "Quiz 1 30 min 10 08/09 (Tue) 5 PM Closed Book",
+   "brief": null
+  },
+  {
+   "name": "Mid-Semester Test",
+   "kind": "midsem",
+   "weightage": 30,
+   "date": "2026-10-07",
+   "dateText": "07/10 FN",
+   "sourceQuote": "Mid-Semester Test 90 min 30 07/10 FN Closed Book",
+   "brief": null
+  },
+  {
+   "name": "Assignment 1: Lexer for MiniC",
+   "kind": "assignment",
+   "weightage": 10,
+   "date": "2026-10-20",
+   "dateText": "20/10",
+   "sourceQuote": "Assignment 1: Lexer for MiniC Take home 10 20/10 Open Book",
+   "brief": null
+  },
+  {
+   "name": "Assignment 2: LL(1) parser",
+   "kind": "assignment",
+   "weightage": 15,
+   "date": "2026-12-15",
+   "dateText": "15/12",
+   "sourceQuote": "Assignment 2: LL(1) parser Take home 15 15/12 Open Book",
+   "brief": "build a recursive-descent / table-driven LL(1) parser for MiniC with error recovery, an abstract syntax tree and basic semantic checks (undeclared variables, type mismatches)"
+  },
+  {
+   "name": "Comprehensive Exam",
+   "kind": "compre",
+   "weightage": 35,
+   "date": null,
+   "dateText": "As per AUGSD timetable",
+   "sourceQuote": "Comprehensive Exam 180 min 35 As per AUGSD timetable Closed Book",
+   "brief": null
+  }
+ ],
+ "topics": [
+  {
+   "name": "Lexical analysis, regular expressions, Lex",
+   "lectures": 5
+  },
+  {
+   "name": "Top-down parsing CFGs, FIRST/FOLLOW, LL(1) parsing",
+   "lectures": 6
+  },
+  {
+   "name": "Bottom-up parsing Shift-reduce, LR(0), SLR, LALR, Yacc",
+   "lectures": 6
+  },
+  {
+   "name": "Syntax-directed translation",
+   "lectures": 5
+  },
+  {
+   "name": "Semantic analysis and type checking",
+   "lectures": 4
+  },
+  {
+   "name": "Intermediate code generation, three-address code",
+   "lectures": 5
+  },
+  {
+   "name": "Run-time environments, activation records",
+   "lectures": 4
+  },
+  {
+   "name": "Code generation and basic optimisation",
+   "lectures": 5
+  }
+ ]
+}
