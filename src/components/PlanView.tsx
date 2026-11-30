@@ -4,6 +4,7 @@ import { addDays, formatDayMonth, formatShort, rangeDays, startOfWeek } from "@/
 import { effectiveHours, personalFactor } from "@/lib/personal";
 import { capacityOn, tasksOn } from "@/lib/planner";
 import { useAppState } from "@/lib/store";
+import { CrunchStrip } from "./CrunchStrip";
 import { Card, CourseChip, hours, Loading } from "./ui";
 
 const WEEKS = 4;
@@ -25,6 +26,8 @@ export function PlanView() {
           Rebuilt automatically every time you finish, skip or miss something. Hours include your {f.factor}× personal factor.
         </p>
       </div>
+
+      <CrunchStrip s={s} />
 
       {Array.from({ length: WEEKS }, (_, w) => {
         const start = addDays(week0, w * 7);

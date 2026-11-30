@@ -6,18 +6,21 @@ import type { Assessment, AssessmentKind, Course, Task } from "./types";
 import { EXAM_KINDS } from "./types";
 import { round1 } from "./rng";
 
-/** Max hours in one task, so every task fits in a single sitting. */
-export const MAX_CHUNK_HOURS = 2.5;
+/**
+ * Max estimated hours in one task. 1.5h x a typical 1.3-1.4 personal factor
+ * is ~2h, which fits the smallest weekday budget, so days aren't overbooked.
+ */
+export const MAX_CHUNK_HOURS = 1.5;
 
 /** Hours of effort per 1% of grade weight, by kind (before personal correction). */
 const HOURS_PER_PERCENT: Record<AssessmentKind, number> = {
   assignment: 1.0,
   project: 1.2,
   lab: 0.6,
-  quiz: 0.6,
+  quiz: 0.5,
   tutorial: 0.5,
-  midsem: 0.5,
-  compre: 0.45,
+  midsem: 0.4,
+  compre: 0.3,
 };
 
 const MIN_HOURS: Record<AssessmentKind, number> = {
@@ -81,9 +84,14 @@ export function breakdown(
         for (const c of splitIntoChunks(`Revise ${t.name}`, h)) parts.push({ ...c, topicId: t.id });
       }
     }
-    if (practiceHours > 0) parts.push({ title: "Timed past-paper practice", hours: round1(practiceHours) });
+    if (practiceHours > 0) parts.push(...splitIntoChunks("Timed past-paper practice", practiceHours));
   } else {
-    for (const [title, frac] of BUILD_STEPS) parts.push(...splitIntoChunks(title, a.estHours * frac));
+    // AI-generated steps when available (specific to this assignment), else a generic template.
+    const steps: [string, number][] = a.steps?.length
+      ? a.steps.map((st) => [st.title, st.share])
+      : BUILD_STEPS;
+    const total = steps.reduce((x, [, f]) => x + f, 0) || 1;
+    for (const [title, frac] of steps) parts.push(...splitIntoChunks(title, (a.estHours * frac) / total));
   }
 
   return parts.map((p, seq) => ({

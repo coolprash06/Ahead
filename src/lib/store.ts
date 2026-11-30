@@ -9,7 +9,7 @@ import { syncToday } from "./planner";
 import { buildSeed } from "./seed";
 import type { AppState } from "./types";
 
-const KEY = "hah26-state-v1";
+const KEY = "hah26-state-v2"; // bump to force a re-seed after seed changes
 
 let state: AppState | null = null;
 const listeners = new Set<() => void>();

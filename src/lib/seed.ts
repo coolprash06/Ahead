@@ -17,7 +17,10 @@ import { addDays, type ISODate } from "./dates";
 import { breakdown, estimateHours } from "./breakdown";
 import { replan } from "./planner";
 import { gauss, makeRng, round1 } from "./rng";
-import type { AppState, Assessment, AssessmentKind, Course, Task } from "./types";
+import type { AppState, Assessment, AssessmentKind, Course, PlanStep, Task } from "./types";
+// AI-generated step breakdowns, cached so the demo never needs a live LLM call.
+// Regenerate with: npx tsx --env-file=.env.local eval/gen-seed-steps.mts
+import seedSteps from "./seed-steps.json";
 
 const COURSES: Course[] = [
   {
@@ -87,9 +90,10 @@ const SCHEDULE: Row[] = [
   ["os", "q1", "Quiz 1", "quiz", 5, -42, [0, 2]],
   ["os", "a1", "Assignment 1: Unix shell", "assignment", 8, -35],
   ["os", "mid", "Midsem", "midsem", 30, -21, [0, 4]],
+  ["os", "lab", "Lab evaluation", "lab", 5, -8, [0, 3]],
   ["os", "a2", "Assignment 2: CPU scheduler simulator", "assignment", 10, 6],
   ["os", "q2", "Quiz 2", "quiz", 7, 16, [5, 7]],
-  ["os", "comp", "Comprehensive exam", "compre", 40, 33, [0, 8]],
+  ["os", "comp", "Comprehensive exam", "compre", 35, 33, [0, 8]],
 
   ["ppl", "a1", "Assignment 1: Racket warm-up", "assignment", 6, -38],
   ["ppl", "q1", "Quiz 1", "quiz", 7, -30, [0, 2]],
@@ -105,6 +109,21 @@ const SCHEDULE: Row[] = [
   ["toc", "q1", "Quiz", "quiz", 10, 19, [5, 7]],
   ["toc", "comp", "Comprehensive exam", "compre", 40, 37, [0, 8]],
 ];
+
+/** One-line briefs for the build-and-submit assessments (input to the AI step breakdown). */
+export const BRIEFS: Record<string, string> = {
+  "os-a1": "Write a mini Unix shell in C that runs commands, supports pipes, I/O redirection and background jobs, and handles Ctrl-C.",
+  "os-a2": "Simulate FCFS, SJF, SRTF, Round Robin and priority CPU scheduling on a given process trace; output Gantt charts and compare average waiting and turnaround times.",
+  "ppl-a1": "Racket exercises on recursion, higher-order functions (map, filter, fold) and list processing.",
+  "ppl-a2": "Write an interpreter in Racket for MiniLang: arithmetic, let-bindings, first-class functions with lexical scope, conditionals and recursion; include a test suite.",
+  "toc-a1": "Problem set: construct DFAs/NFAs, convert a regex to an NFA, design CFGs and a PDA, and prove a language non-regular with the pumping lemma.",
+};
+
+export const SEED_COURSES = COURSES;
+export const SEED_SCHEDULE = SCHEDULE;
+
+/** Effort estimates that differ from the default formula. */
+const EST_OVERRIDE: Record<string, number> = { "toc-t2": 6, "os-lab": 4.5 };
 
 /** This student's tasks take ~1.4x their estimate (what the personal factor should learn). */
 const TRUE_FACTOR = 1.4;
@@ -124,9 +143,11 @@ export function buildSeed(today: ISODate): AppState {
       weightage,
       date: addDays(today, offset),
       dateStatus: "fixed",
-      estHours: estimateHours(kind, weightage),
+      estHours: EST_OVERRIDE[`${cid}-${slug}`] ?? estimateHours(kind, weightage),
       topicIds,
       sourceQuote: `${name} | ${weightage}% | ${addDays(today, offset)}`,
+      brief: BRIEFS[`${cid}-${slug}`],
+      steps: (seedSteps as Record<string, PlanStep[]>)[`${cid}-${slug}`],
     };
   });
 
@@ -196,7 +217,7 @@ export function buildSeed(today: ISODate): AppState {
     pastPapers: [],
     settings: {
       // Sun … Sat: lighter weekdays (classes and labs), a long Saturday.
-      capacity: [4, 2.5, 2.5, 2, 2.5, 2, 5],
+      capacity: [5, 3, 3, 2.5, 3, 2.5, 6],
       unavailable: [],
     },
   });

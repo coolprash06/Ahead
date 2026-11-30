@@ -56,6 +56,15 @@ export interface Assessment {
   topicIds: string[];
   /** The handout line this was extracted from, shown on the review screen. */
   sourceQuote?: string;
+  /** One-line description of the work (from the handout or the student). */
+  brief?: string;
+  /** AI-generated, assignment-specific steps; share = % of total effort. */
+  steps?: PlanStep[];
+}
+
+export interface PlanStep {
+  title: string;
+  share: number;
 }
 
 export type TaskStatus = "todo" | "done";
@@ -89,6 +98,8 @@ export interface Settings {
   capacity: number[];
   /** Days the student can't study at all (sick, travel, fest). */
   unavailable: ISODate[];
+  /** Extra hours committed on specific days (set by "Apply recovery plan"). */
+  extra?: Record<ISODate, number>;
 }
 
 export interface StudentProfile {

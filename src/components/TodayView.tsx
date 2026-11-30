@@ -6,6 +6,7 @@ import { effectiveHours, personalFactor, type PersonalFactor } from "@/lib/perso
 import { capacityOn, completeTask, deferTask, doneOn, isProjectedLate, reopenTask, tasksOn } from "@/lib/planner";
 import { update, useAppState } from "@/lib/store";
 import type { AppState, Assessment, Course, Task } from "@/lib/types";
+import { RiskPanel } from "./RiskPanel";
 import { Badge, Card, CourseChip, hours, Loading, shortName } from "./ui";
 
 const LONG_DATE = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -23,12 +24,12 @@ export function TodayView() {
   const budget = capacityOn(s, s.today);
 
   return (
+    <div className="space-y-6">
+      <p className="text-sm text-zinc-500">{LONG_DATE.format(parseISO(s.today))}</p>
+      <RiskPanel s={s} />
     <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
       <div className="space-y-6">
-        <div>
-          <p className="text-sm text-zinc-500">{LONG_DATE.format(parseISO(s.today))}</p>
-          <h1 className="text-2xl font-semibold tracking-tight">Do this today</h1>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight">Do this today</h1>
 
         <Card>
           <div className="mb-4 flex items-baseline justify-between">
@@ -80,6 +81,7 @@ export function TodayView() {
           <p className="text-sm text-zinc-600">{f.reason}</p>
         </Card>
       </aside>
+    </div>
     </div>
   );
 }
@@ -201,6 +203,13 @@ function ComingUp({
                   {hours(h)} / {hours(cap)}
                 </span>
               </div>
+              {h > cap + 0.25 && (
+                <p className="text-[11px] text-red-600">
+                  {ts.length === 1
+                    ? `This one task is longer than the day's ${hours(cap)} budget. Do it in one sitting or split it.`
+                    : `Over budget: you've already worked today or added hours by hand.`}
+                </p>
+              )}
               {ts.length === 0 ? (
                 <p className="text-xs text-zinc-400">free</p>
               ) : (

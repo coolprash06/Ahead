@@ -29,7 +29,7 @@ export function workDeadline(a: Assessment): ISODate {
 
 export function capacityOn(s: Pick<AppState, "settings">, day: ISODate): number {
   if (s.settings.unavailable.includes(day)) return 0;
-  return s.settings.capacity[dayOfWeek(day)] ?? 0;
+  return (s.settings.capacity[dayOfWeek(day)] ?? 0) + (s.settings.extra?.[day] ?? 0);
 }
 
 export function replan(s: AppState): AppState {
@@ -89,6 +89,9 @@ export function replan(s: AppState): AppState {
       const cap = capacityOn(s, d);
       if (cap <= 0) continue;
       const u = used.get(d) ?? 0;
+      // Fits in what's left today; or the day is empty and the task is simply
+      // longer than a whole day's budget (rare: chunks are sized to fit the
+      // smallest day; the UI explains it when it happens).
       if (u + h <= cap + OVERFLOW_TOLERANCE || u === 0) {
         used.set(d, u + h);
         placed.set(t.id, d);
