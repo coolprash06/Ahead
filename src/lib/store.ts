@@ -7,9 +7,10 @@ import { useSyncExternalStore } from "react";
 import { localToday } from "./dates";
 import { syncToday } from "./planner";
 import { buildSeed } from "./seed";
+import { emptyTwin, refreshTwin } from "./twin";
 import type { AppState } from "./types";
 
-const KEY = "hah26-state-v2"; // bump to force a re-seed after seed changes
+const KEY = "hah26-state-v3"; // bump to force a re-seed after seed changes
 
 let state: AppState | null = null;
 const listeners = new Set<() => void>();
@@ -24,7 +25,8 @@ function load(): AppState {
       // seeded last night still tells the same story this morning.
       if (parsed.version === 1 && !(parsed.isDemo && parsed.createdOn !== today)) {
         // Days that passed since the last visit roll over as missed.
-        return parsed.isDemo ? parsed : syncToday(parsed, today);
+        parsed.twin ??= emptyTwin(today);
+        return parsed.isDemo ? parsed : refreshTwin(syncToday(parsed, today));
       }
     }
   } catch {
@@ -56,7 +58,8 @@ function subscribe(fn: () => void) {
 
 /** Replace state with the result of `fn` and notify subscribers. */
 export function update(fn: (s: AppState) => AppState) {
-  state = fn(get());
+  // The twin's usage-learned behaviour follows every change to the task history.
+  state = refreshTwin(fn(get()));
   persist();
   listeners.forEach((l) => l());
 }

@@ -161,7 +161,7 @@ function TaskRow({ s, t, a, c, f }: { s: AppState; t: Task; a: Assessment; c: Co
             aria-label="Hours spent"
           />
           <button
-            onClick={() => update((x) => completeTask(x, t.id, spent > 0 ? spent : eff))}
+            onClick={() => update((x) => completeTask(x, t.id, spent > 0 ? spent : eff, new Date().getHours()))}
             className="ml-auto rounded-md bg-emerald-600 px-3 py-1.5 text-white hover:bg-emerald-700"
           >
             Save

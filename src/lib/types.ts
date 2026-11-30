@@ -1,12 +1,13 @@
 // Core data model. Everything the app knows about the student lives in one
-// AppState object, stored in the browser (localStorage). Nothing personal is
-// ever sent to the server or the LLM.
+// AppState object, stored in the browser (localStorage). Only the slice of the
+// AI Twin a feature needs (getTwinContext in twin.ts) is sent to the LLM.
 //
 // Workload is measured in HOURS throughout (suggestion 1): assessments carry
 // an estimate, tasks are hour-sized chunks of it, and each weekday has an
 // available-hours budget. Crunch, risk and the planner all read the same numbers.
 
 import type { ISODate } from "./dates";
+import type { Twin } from "./twin";
 
 export type AssessmentKind =
   | "assignment"
@@ -95,6 +96,8 @@ export interface Task {
   seq: number;
   /** Set when the student taps "Not today": the planner won't place it before this day. */
   notBefore?: ISODate;
+  /** Local hour (0-23) it was ticked off in the app: feeds the twin's preferred study time. */
+  doneHour?: number;
 }
 
 export interface Settings {
@@ -134,4 +137,6 @@ export interface AppState {
   tasks: Task[];
   pastPapers: PastPaper[];
   settings: Settings;
+  /** The student model (twin.ts). Optional so older saved states still load. */
+  twin?: Twin;
 }

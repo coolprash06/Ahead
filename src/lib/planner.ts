@@ -113,11 +113,11 @@ export function replan(s: AppState): AppState {
 
 // ---- Actions (each returns a new, replanned state) ----
 
-export function completeTask(s: AppState, taskId: string, actualHours: number): AppState {
+export function completeTask(s: AppState, taskId: string, actualHours: number, doneHour?: number): AppState {
   return replan({
     ...s,
     tasks: s.tasks.map((t) =>
-      t.id === taskId ? { ...t, status: "done", doneDate: s.today, actualHours, notBefore: undefined } : t,
+      t.id === taskId ? { ...t, status: "done", doneDate: s.today, actualHours, doneHour, notBefore: undefined } : t,
     ),
   });
 }
@@ -137,7 +137,7 @@ export function reopenTask(s: AppState, taskId: string): AppState {
   return replan({
     ...s,
     tasks: s.tasks.map((t) =>
-      t.id === taskId ? { ...t, status: "todo", doneDate: undefined, actualHours: undefined } : t,
+      t.id === taskId ? { ...t, status: "todo", doneDate: undefined, actualHours: undefined, doneHour: undefined } : t,
     ),
   });
 }

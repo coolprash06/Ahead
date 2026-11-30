@@ -1,5 +1,7 @@
-// Seeded demo student: a 3rd-year BITS CS student taking OS, PPL and TOC,
-// a few weeks into a post-midsem slump.
+// Seeded demo student: a 3rd-year BITS CS student taking OS, PPL, TOC and
+// Intro to LLMs (the RAG demo course), a few weeks into a post-midsem slump.
+// Comes with a pre-built AI Twin (twin.ts demoTwin); its behaviour fields are
+// then learned from the scripted history below.
 //
 // PLACEHOLDER DATA: the evaluation schemes below are realistic but NOT copied
 // from real handouts (noted in the README). Every date is laid out relative
@@ -17,6 +19,7 @@ import { addDays, type ISODate } from "./dates";
 import { breakdown, estimateHours } from "./breakdown";
 import { replan } from "./planner";
 import { gauss, makeRng, round1 } from "./rng";
+import { demoTwin, refreshTwin } from "./twin";
 import type { AppState, Assessment, AssessmentKind, Course, PlanStep, Task } from "./types";
 // AI-generated step breakdowns, cached so the demo never needs a live LLM call.
 // Regenerate with: npx tsx --env-file=.env.local eval/gen-seed-steps.mts
@@ -80,6 +83,27 @@ const COURSES: Course[] = [
       { id: "toc-cx", name: "Complexity: P, NP and NP-completeness", lectures: 3 },
     ],
   },
+  {
+    // PLACEHOLDER code and scheme; topics get aligned with the real course material.
+    id: "llm",
+    short: "LLM",
+    code: "LLM 101",
+    title: "Introduction to Large Language Models",
+    color: "#8b5cf6",
+    source: "seed",
+    topics: [
+      { id: "llm-tok", name: "Tokenization", lectures: 2 },
+      { id: "llm-emb", name: "Word embeddings", lectures: 3 },
+      { id: "llm-lm", name: "Language modelling and n-grams", lectures: 2 },
+      { id: "llm-attn", name: "Attention and the transformer", lectures: 4 },
+      { id: "llm-pre", name: "Pretraining and scaling laws", lectures: 3 },
+      { id: "llm-ft", name: "Fine-tuning and instruction tuning", lectures: 3 },
+      { id: "llm-rlhf", name: "RLHF and alignment", lectures: 2 },
+      { id: "llm-prompt", name: "Prompting and in-context learning", lectures: 2 },
+      { id: "llm-rag", name: "Retrieval-augmented generation", lectures: 3 },
+      { id: "llm-eval", name: "Evaluating LLMs", lectures: 2 },
+    ],
+  },
 ];
 
 /** [courseId, slug, name, kind, weightage, day offset from today, topic index range] */
@@ -108,6 +132,12 @@ const SCHEDULE: Row[] = [
   ["toc", "a1", "Assignment: Automata and grammars problem set", "assignment", 10, 18],
   ["toc", "q1", "Quiz", "quiz", 10, 19, [5, 7]],
   ["toc", "comp", "Comprehensive exam", "compre", 40, 37, [0, 8]],
+
+  ["llm", "q1", "Quiz 1", "quiz", 10, -25, [0, 2]],
+  ["llm", "mid", "Midsem", "midsem", 25, -18, [0, 4]],
+  ["llm", "a1", "Assignment: Build a mini RAG pipeline", "assignment", 15, 24],
+  ["llm", "q2", "Quiz 2", "quiz", 10, 27, [5, 8]],
+  ["llm", "comp", "Comprehensive exam", "compre", 40, 34, [0, 9]],
 ];
 
 /** One-line briefs for the build-and-submit assessments (input to the AI step breakdown). */
@@ -116,6 +146,7 @@ export const BRIEFS: Record<string, string> = {
   "os-a2": "Simulate FCFS, SJF, SRTF, Round Robin and priority CPU scheduling on a given process trace; output Gantt charts and compare average waiting and turnaround times.",
   "ppl-a1": "Racket exercises on recursion, higher-order functions (map, filter, fold) and list processing.",
   "ppl-a2": "Write an interpreter in Racket for MiniLang: arithmetic, let-bindings, first-class functions with lexical scope, conditionals and recursion; include a test suite.",
+  "llm-a1": "Chunk a set of lecture notes, embed them, store them in a vector database, and answer questions with an LLM using retrieved context with citations; report retrieval accuracy on 20 test questions.",
   "toc-a1": "Problem set: construct DFAs/NFAs, convert a regex to an NFA, design CFGs and a PDA, and prove a language non-regular with the pumping lemma.",
 };
 
@@ -160,10 +191,13 @@ export function buildSeed(today: ISODate): AppState {
     const isPast = a.date < today;
 
     if (isPast) {
-      // Completed work: one task per day, ending the day before the due date.
+      // Completed work, ending the day before the due date. Revision: one task
+      // per day. Submissions: crammed two a day into the final days (this
+      // student's eve-of-deadline habit, which the twin then learns).
       // A few were pushed once before being done.
+      const cram = ["assignment", "project", "lab"].includes(a.kind);
       parts.forEach((t, i) => {
-        const day = addDays(a.date, -(parts.length - i));
+        const day = addDays(a.date, cram ? -Math.ceil((parts.length - i) / 2) : -(parts.length - i));
         const pushed = rng() < 0.2 ? 1 : 0;
         tasks.push({
           ...t,
@@ -205,7 +239,7 @@ export function buildSeed(today: ISODate): AppState {
 
   // replan() counts yesterday's unfinished tasks as missed (+1 deferral) and
   // lays out the rest of the semester.
-  return replan({
+  return refreshTwin(replan({
     version: 1,
     isDemo: true,
     createdOn: today,
@@ -217,10 +251,11 @@ export function buildSeed(today: ISODate): AppState {
     pastPapers: [],
     settings: {
       // Sun … Sat: lighter weekdays (classes and labs), a long Saturday.
-      capacity: [5, 3, 3, 2.5, 3, 2.5, 6],
+      capacity: [6, 4, 4, 3.5, 4, 3, 7],
       unavailable: [],
     },
-  });
+    twin: demoTwin(today),
+  }));
 }
 
 /**
