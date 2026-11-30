@@ -50,3 +50,5 @@ next-env.d.ts
 /data/courses/*/transcripts/*.txt
 !/data/courses/*/transcripts/sample-lecture.txt
 /data/courses/*/slides/*.pdf
+
+/data/past-papers/**/*.pdf
