@@ -18,7 +18,10 @@ export function TodayView() {
   const f = personalFactor(s);
   const aById = new Map(s.assessments.map((a) => [a.id, a]));
   const cById = new Map(s.courses.map((c) => [c.id, c]));
-  const today = tasksOn(s, s.today);
+  // With a known best study time, the hardest task (most pushed back, then longest) goes first.
+  const today = s.twin?.behaviour.preferredStudyTime
+    ? [...tasksOn(s, s.today)].sort((x, y) => y.deferCount - x.deferCount || y.estHours - x.estHours)
+    : tasksOn(s, s.today);
   const done = doneOn(s, s.today);
   const planned = today.reduce((x, t) => x + effectiveHours(t, f), 0);
   const budget = capacityOn(s, s.today);

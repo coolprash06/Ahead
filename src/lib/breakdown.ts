@@ -47,8 +47,8 @@ const BUILD_STEPS: [string, number][] = [
   ["Write up and submit", 0.1],
 ];
 
-function splitIntoChunks(title: string, hours: number): { title: string; hours: number }[] {
-  const n = Math.max(1, Math.ceil(hours / MAX_CHUNK_HOURS - 1e-9));
+function splitIntoChunks(title: string, hours: number, maxChunk = MAX_CHUNK_HOURS): { title: string; hours: number }[] {
+  const n = Math.max(1, Math.ceil(hours / maxChunk - 1e-9));
   if (n === 1) return [{ title, hours: round1(hours) }];
   return Array.from({ length: n }, (_, i) => ({
     title: `${title} (${i + 1}/${n})`,
@@ -65,6 +65,8 @@ export function breakdown(
   a: Assessment,
   course: Course,
   topicWeight?: (topicId: string) => number,
+  /** Max estimated hours per revision chunk (the twin's session length); default MAX_CHUNK_HOURS. */
+  maxChunk?: number,
 ): Omit<Task, "id">[] {
   const parts: { title: string; hours: number; topicId?: string }[] = [];
 
@@ -81,7 +83,7 @@ export function breakdown(
       const order = topics.map((t, i) => ({ t, w: w[i] })).sort((x, y) => y.w - x.w);
       for (const { t, w: wi } of order) {
         const h = Math.max(0.5, (revisionHours * wi) / total);
-        for (const c of splitIntoChunks(`Revise ${t.name}`, h)) parts.push({ ...c, topicId: t.id });
+        for (const c of splitIntoChunks(`Revise ${t.name}`, h, maxChunk)) parts.push({ ...c, topicId: t.id });
       }
     }
     if (practiceHours > 0) parts.push(...splitIntoChunks("Timed past-paper practice", practiceHours));

@@ -17,8 +17,6 @@ import { z } from "zod";
 
 const PRIMARY = () => process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const FALLBACK = () => process.env.GROQ_FALLBACK_MODEL || "openai/gpt-oss-20b";
-const RETRY_WAIT_CAP_MS = 6000;
-const RETRY_WAIT_MIN_MS = 1500;
 
 let client: Groq | null = null;
 function groq(): Groq {
@@ -50,7 +48,7 @@ function strictify(node: unknown): unknown {
   return out;
 }
 
-export type LlmSource = "primary" | "retry" | "fallback" | "cache";
+export type LlmSource = "primary" | "retry" | "fallback" | "cache" | "demo";
 
 export interface ExtractResult<T> {
   data: T;
@@ -67,13 +65,28 @@ function isBusy(err: unknown): err is APIError {
   return err instanceof APIError && (err.status === 429 || err.status === 503 || err.status === 498);
 }
 
-/** Groq sends retry-after in seconds; clamp it to a short demo-friendly wait. */
-function retryWaitMs(err: APIError): number {
+/** Seconds Groq asks us to wait: retry-after header, else "try again in 9m31.5s" in the message. */
+function retryAfterSecs(err: APIError): number | null {
   const h = err.headers as Headers | undefined;
-  const secs = Number(h?.get?.("retry-after"));
-  const ms = Number.isFinite(secs) && secs > 0 ? secs * 1000 : 3000;
-  return Math.min(RETRY_WAIT_CAP_MS, Math.max(RETRY_WAIT_MIN_MS, ms));
+  const hdr = Number(h?.get?.("retry-after"));
+  if (Number.isFinite(hdr) && hdr > 0) return hdr;
+  if (/try again in [\d.]+ms/i.test(err.message)) return 1;
+  const m = /try again in ((?:\d+h)?(?:\d+m)?(?:[\d.]+s)?)/i.exec(err.message);
+  if (!m || !m[1]) return null;
+  const num = (re: RegExp) => Number(re.exec(m[1]!)?.[1] ?? 0);
+  return num(/([\d.]+)h/) * 3600 + num(/([\d.]+)m/) * 60 + num(/([\d.]+)s/) || null;
 }
+
+/** Daily quota (tokens/requests per day) rather than the per-minute limit: waiting won't help tonight. */
+function isDailyLimit(err: APIError): boolean {
+  if (err.status !== 429) return false;
+  return /per day|\(TPD\)|\(RPD\)/i.test(err.message) || (retryAfterSecs(err) ?? 0) > DAILY_AFTER_SECS;
+}
+
+const DAILY_AFTER_SECS = 90;
+/** Longest per-minute wait we sit through (route maxDuration is 60s). */
+const MINUTE_WAIT_CAP_SECS = 45;
+const MINUTE_RETRIES = 2;
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const short = (m: string) => m.replace(/^openai\//, "");
@@ -99,6 +112,8 @@ export async function extractJson<T>(opts: {
   temperature?: number;
   /** gpt-oss reasoning effort; "low" saves tokens (and free-tier TPM) on simple jobs. */
   reasoningEffort?: "low" | "medium" | "high";
+  /** A saved answer (demo cache) to serve if the daily quota is reached, before the backup model. */
+  demoData?: T | null;
 }): Promise<ExtractResult<T>> {
   const jsonSchema = strictify(z.toJSONSchema(opts.schema)) as JsonSchema;
   const status = opts.onStatus ?? (() => {});
@@ -127,43 +142,50 @@ export async function extractJson<T>(opts: {
     return data;
   };
 
-  let lastErr: unknown;
+  const savedOr = (why: string): ExtractResult<T> | null => {
+    if (opts.demoData) {
+      status(`${why} Showing the saved demo answer.`);
+      return { data: opts.demoData, model: "demo cache", usedFallback: true, source: "demo" };
+    }
+    if (CACHE.has(key)) {
+      status(`${why} Showing the last saved result for this request.`);
+      return { data: CACHE.get(key) as T, model: "cache", usedFallback: true, source: "cache" };
+    }
+    return null;
+  };
 
-  // 1 + 2: primary, then one short-wait retry on the same model.
-  try {
-    return { data: await call(primary), model: primary, usedFallback: false, source: "primary" };
-  } catch (err) {
-    lastErr = err;
-    if (!isBusy(err) || strict) throw err;
-    const wait = retryWaitMs(err);
-    status(`The AI service is busy. Retrying in ${Math.round(wait / 1000)}s…`);
-    await sleep(wait);
-  }
-  try {
-    status(`Retrying with ${short(primary)}…`);
-    return { data: await call(primary), model: primary, usedFallback: true, source: "retry" };
-  } catch (err) {
-    lastErr = err;
-    if (!isBusy(err)) throw err;
-  }
-
-  // 3: smaller model (separate rate-limit bucket on Groq).
-  if (fallback && fallback !== primary) {
+  // 1 + 2: primary; on the per-minute limit, count down out loud and retry the SAME model.
+  for (let attempt = 0; ; attempt++) {
     try {
-      status(`Still busy. Switching to the backup model (${short(fallback)})…`);
-      return { data: await call(fallback), model: fallback, usedFallback: true, source: "fallback" };
+      return { data: await call(primary), model: primary, usedFallback: attempt > 0, source: attempt ? "retry" : "primary" };
     } catch (err) {
-      lastErr = err;
-      console.warn(`LLM fallback ${fallback} failed:`, err instanceof Error ? err.message.slice(0, 200) : err);
+      if (!isBusy(err) || strict) throw err;
+      if (isDailyLimit(err)) break;
+      if (attempt >= MINUTE_RETRIES) {
+        const saved = savedOr("Still high demand.");
+        if (saved) return saved;
+        throw new RouteError("High demand on the AI service right now. Please try again in a minute.", 503);
+      }
+      const secs = Math.min(MINUTE_WAIT_CAP_SECS, Math.max(2, Math.ceil(retryAfterSecs(err) ?? 5)));
+      for (let left = secs; left > 0; left--) {
+        status(`High demand — retrying in ${left}s…`);
+        await sleep(1000);
+      }
     }
   }
 
-  // 4: last good answer for this exact request.
-  if (CACHE.has(key)) {
-    status("AI unavailable right now. Using the last saved result for this request.");
-    return { data: CACHE.get(key) as T, model: "cache", usedFallback: true, source: "cache" };
+  // 3: daily quota reached. Saved demo answer first, then the backup model, clearly labelled.
+  const saved = savedOr("Today's AI quota is used up.");
+  if (saved) return saved;
+  if (fallback && fallback !== primary) {
+    try {
+      status(`Today's AI quota is used up. Answering with the backup model (${short(fallback)})…`);
+      return { data: await call(fallback), model: fallback, usedFallback: true, source: "fallback" };
+    } catch (err) {
+      console.warn(`LLM fallback ${fallback} failed:`, err instanceof Error ? err.message.slice(0, 200) : err);
+    }
   }
-  throw lastErr;
+  throw new RouteError("Today's AI quota is used up and the backup model is unavailable. Please try again later.", 503);
 }
 
 // ---------- status streaming for API routes ----------

@@ -14,6 +14,7 @@
 
 import { addDays, dayOfWeek, type ISODate } from "./dates";
 import { effectiveHours, personalFactor } from "./personal";
+import { planDeadline, retune } from "./tune";
 import type { AppState, Assessment, Task } from "./types";
 import { EXAM_KINDS } from "./types";
 
@@ -32,7 +33,9 @@ export function capacityOn(s: Pick<AppState, "settings">, day: ISODate): number 
   return (s.settings.capacity[dayOfWeek(day)] ?? 0) + (s.settings.extra?.[day] ?? 0);
 }
 
-export function replan(s: AppState): AppState {
+export function replan(s0: AppState): AppState {
+  // Revision not started yet is rebuilt from the twin (topic weights, target grade, session length).
+  const s = retune(s0);
   const today = s.today;
   const f = personalFactor(s);
   const aById = new Map(s.assessments.map((a) => [a.id, a]));
@@ -67,8 +70,9 @@ export function replan(s: AppState): AppState {
     .sort((x, y) => {
       const ax = aById.get(x.assessmentId)!;
       const ay = aById.get(y.assessmentId)!;
+      // Submissions are ordered by the twin's internal deadline (pulled earlier for late starters).
       return (
-        workDeadline(ax).localeCompare(workDeadline(ay)) ||
+        planDeadline(ax, s.twin).localeCompare(planDeadline(ay, s.twin)) ||
         ay.weightage - ax.weightage ||
         ax.id.localeCompare(ay.id) ||
         x.seq - y.seq

@@ -242,8 +242,9 @@ export function buildSeed(today: ISODate): AppState {
   }
 
   // replan() counts yesterday's unfinished tasks as missed (+1 deferral) and
-  // lays out the rest of the semester.
-  return refreshTwin(replan({
+  // lays out the rest of the semester. The twin learns its behaviour from the
+  // history first, so the plan is tuned to it (tune.ts), then once more after.
+  return refreshTwin(replan(refreshTwin({
     version: 1,
     isDemo: true,
     createdOn: today,
@@ -259,7 +260,7 @@ export function buildSeed(today: ISODate): AppState {
       unavailable: [],
     },
     twin: demoTwin(today),
-  }));
+  })));
 }
 
 /**

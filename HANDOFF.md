@@ -110,6 +110,10 @@ align seed topics + demo twin levels with the user. **Step 2 not started.**
 - Groq/Qdrant retention terms not checked: don't claim anything about retention. Update old "only public course documents go to the AI"
   copy in `UploadView.tsx`, `handout/route.ts` and README.
 - Whether `/data/handouts/*.pdf` were already tracked in git: user to check. Truth files `data/handouts/*.truth.json` written by Claude: spot-check.
+- **README must say the demo twin's Curator history (5 accepted/rejected entries on Your Twin) is simulated** (user decision).
+- **Demo cache:** `npx tsx --env-file=.env.local eval/gen-demo-cache.mts "What is quantization?" "…"` with LLM_NO_FALLBACK=1 saves
+  120b answers to `src/lib/rag/generated/demo-cache.json`; served only when the daily quota is hit. Rate limits: per-minute = live
+  countdown + retry on 120b; daily = demo cache → 20b labelled "backup model". Claude's dev tests use `GROQ_MODEL=openai/gpt-oss-20b`.
 - Seed OS/PPL/TOC are placeholder data: disclose in README. Risk weights hand-set (`EXAM_SEVERITY = 0.35`); risk eval on synthetic students not done.
 - README needs team members + roles, the privacy wording, AI testing table. Pitch PDF in `/pitch`. Vercel env vars (incl. Qdrant), deploy before 07:00.
 

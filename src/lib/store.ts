@@ -5,12 +5,12 @@
 
 import { useSyncExternalStore } from "react";
 import { localToday } from "./dates";
-import { syncToday } from "./planner";
+import { replan, syncToday } from "./planner";
 import { buildSeed } from "./seed";
 import { emptyTwin, normalizeTwin, refreshTwin } from "./twin";
 import type { AppState } from "./types";
 
-const KEY = "hah26-state-v4"; // bump to force a re-seed after seed changes
+const KEY = "hah26-state-v5"; // bump to force a re-seed after seed changes
 
 let state: AppState | null = null;
 const listeners = new Set<() => void>();
@@ -59,7 +59,11 @@ function subscribe(fn: () => void) {
 /** Replace state with the result of `fn` and notify subscribers. */
 export function update(fn: (s: AppState) => AppState) {
   // The twin's usage-learned behaviour follows every change to the task history.
-  state = refreshTwin(fn(get()));
+  const prev = get();
+  let next = refreshTwin(fn(prev));
+  // The plan follows the twin (tune.ts): any twin change replans.
+  if (next.twin !== prev.twin) next = replan(next);
+  state = next;
   persist();
   listeners.forEach((l) => l());
 }

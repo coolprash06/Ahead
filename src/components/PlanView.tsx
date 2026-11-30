@@ -5,6 +5,8 @@ import { effectiveHours, personalFactor } from "@/lib/personal";
 import { capacityOn, replan, tasksOn } from "@/lib/planner";
 import { update, useAppState } from "@/lib/store";
 import type { AppState } from "@/lib/types";
+import { twinAdjustments } from "@/lib/tune";
+import Link from "next/link";
 import { CrunchStrip } from "./CrunchStrip";
 import { Card, CourseChip, factorText, hours, Loading, mergeChunks } from "./ui";
 
@@ -29,6 +31,8 @@ export function PlanView() {
       </div>
 
       <CrunchStrip s={s} />
+
+      <TunedCard s={s} />
 
       <TbaCard s={s} />
 
@@ -81,6 +85,32 @@ export function PlanView() {
         );
       })}
     </div>
+  );
+}
+
+/** What the twin changed in this plan, each with its reason (lib/tune.ts). */
+function TunedCard({ s }: { s: AppState }) {
+  const adj = twinAdjustments(s);
+  if (!adj.length) return null;
+  return (
+    <Card className="border-indigo-200">
+      <div className="mb-2 flex items-baseline justify-between gap-2">
+        <h2 className="font-medium">Tuned to your twin</h2>
+        <Link href="/twin" className="text-xs text-indigo-600 hover:underline">
+          change what Ahead knows →
+        </Link>
+      </div>
+      <ul className="space-y-2 text-sm">
+        {adj.map((a) => (
+          <li key={a.title} className="flex gap-2">
+            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+            <span>
+              <strong className="font-medium">{a.title}.</strong> <span className="text-zinc-600">{a.text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

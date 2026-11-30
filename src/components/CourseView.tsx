@@ -241,7 +241,13 @@ function CourseInner({
 
       const switchedFrom = verdict && verdict !== "understood" && cur.approach && cur.approach !== res.approach ? cur.approach : undefined;
       const note =
-        res.source === "fallback" ? "Answered by the backup model (main one busy)." : res.source === "cache" ? "AI busy: showing the last saved answer to this exact question." : undefined;
+        res.source === "fallback"
+          ? "Today's AI quota is used up: answered by the backup model (gpt-oss-20b)."
+          : res.source === "demo"
+            ? "Today's AI quota is used up: showing a saved answer from gpt-oss-120b."
+            : res.source === "cache"
+              ? "AI unavailable: showing the last saved answer to this exact question."
+              : undefined;
       setMsgs((prev) => [
         ...prev.slice(0, -1),
         { ...studentMsg, verdict },

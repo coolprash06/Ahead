@@ -10,6 +10,9 @@ import { z } from "zod";
 import { extractJson, type StatusFn } from "../llm";
 import { materialFor, prerequisitesOf } from "../rag/courses";
 import { hybridSearch } from "../rag/qdrant";
+// Saved gpt-oss-120b answers to the questions asked on stage, served only if
+// the daily quota runs out (eval/gen-demo-cache.mts writes it).
+import demoCache from "../rag/generated/demo-cache.json";
 import { LEVELS, STYLES, type DoubtSlice, type ExplanationStyle, type Level } from "../twin";
 
 export interface ChatTurn {
@@ -161,7 +164,10 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
   const msg = req.pendingCheck ? `Your check question: "${req.pendingCheck}"\nStudent's reply: ${last.slice(0, 800)}` : `Student: ${last.slice(0, 800)}`;
   const user = `Excerpts:\n${excerpts}\n\n${history ? `Conversation so far:\n${history}\n\n` : ""}${msg}`;
 
-  const res = await extractJson({ schema: Answer, schemaName: "tutor_answer", system, user, onStatus, reasoningEffort: "low", temperature: 0.3 });
+  // Only a fresh first question is looked up: follow-ups depend on the conversation.
+  const demoKey = `${req.courseId}:${norm(last)}`;
+  const demoData = !req.pendingCheck && !FOLLOW_UP.test(last) ? ((demoCache as Record<string, AnswerData>)[demoKey] ?? null) : null;
+  const res = await extractJson({ schema: Answer, schemaName: "tutor_answer", system, user, onStatus, reasoningEffort: "low", temperature: 0.3, demoData });
   // The model sometimes double-escapes newlines inside the JSON string.
   const a = { ...res.data, answer: res.data.answer.replace(/\\n/g, "\n") };
   // Off-lecture answers carry no citations, no topic and (if unrelated) no check question.
@@ -189,6 +195,9 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
     });
 
   return {
+    /** Raw model output, for building the demo cache. */
+    raw: res.data,
+    demoKey,
     scope,
     answer: a.answer,
     checkQuestion: a.check_question?.trim() || null,

@@ -65,7 +65,7 @@ export function UploadView() {
         setPhase((p) => (p.kind === "reading" ? { kind: "reading", label: m } : p)),
       );
       const secs = ((performance.now() - t0) / 1000).toFixed(1);
-      const how = body.source === "cache" ? "Live AI busy: showing the last saved extraction of this file" : `Extracted by ${body.model.replace(/^openai\//, "")} in ${secs}s${body.source === "fallback" ? " (backup model: check rows carefully)" : ""}`;
+      const how = body.source === "cache" ? "Live AI busy: showing the last saved extraction of this file" : `Extracted by ${body.model.replace(/^openai\//, "")} in ${secs}s${body.source === "fallback" ? " (today's AI quota is used up: backup model, check rows carefully)" : ""}`;
       setPhase({ kind: "review", draft: toDraft(body.extraction), meta: how, sample });
     } catch (e) {
       if (sample) {
