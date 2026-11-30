@@ -128,7 +128,8 @@ export function nextApproach(req: Pick<ChatRequest, "tried" | "slice">): Explana
   return ladder.find((a) => !avoid.has(a)) ?? ladder.find((a) => a !== req.tried.at(-1)) ?? "example";
 }
 
-export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
+/** `model`: build-time override (demo cache generation only; the API route never passes it). */
+export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn, model?: string) {
   const m = materialFor(req.courseId);
   if (!m) throw new Error("No course material for this course.");
   const last = req.turns.at(-1)!.text;
@@ -176,7 +177,7 @@ export async function answerDoubt(req: ChatRequest, onStatus?: StatusFn) {
   // Only a fresh first question is looked up: follow-ups depend on the conversation.
   const demoKey = `${req.courseId}:${norm(last)}`;
   const demoData = !req.pendingCheck && !FOLLOW_UP.test(last) ? ((demoCache as Record<string, AnswerData>)[demoKey] ?? null) : null;
-  const res = await extractJson({ schema: Answer, schemaName: "tutor_answer", system, user, onStatus, reasoningEffort: "low", temperature: 0.3, demoData });
+  const res = await extractJson({ schema: Answer, schemaName: "tutor_answer", system, user, onStatus, reasoningEffort: "low", temperature: 0.3, demoData, ...(model ? { model } : {}) });
   // The model sometimes double-escapes newlines inside the JSON string.
   const a = { ...res.data, answer: res.data.answer.replace(/\\n/g, "\n") };
   // Off-lecture answers carry no citations, no topic and (if unrelated) no check question.

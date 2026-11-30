@@ -101,6 +101,8 @@ export interface PredictedQuestion {
 
 export interface PredictionFile {
   builtAt: string | null;
+  /** Build model that extracted and generated (GROQ_BUILD_MODEL). */
+  model?: string | null;
   courseId: string;
   weights: typeof WEIGHTS;
   exams: ExamMeta[];

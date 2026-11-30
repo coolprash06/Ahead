@@ -7,11 +7,12 @@
 //
 // 1. Past papers: data/past-papers/<dir>/*.pdf (any name; "<name>-key.pdf" = that paper's answer key).
 //    Each PDF is split into exams; exam type, semester, date and marks come from the header.
-// 2. Every question extracted + mapped to the course topics (gpt-oss-120b, one call per exam).
+// 2. Every question extracted + mapped to the course topics (build model: GROQ_BUILD_MODEL, else GROQ_MODEL,
+//    else gpt-oss-120b; one call per exam).
 //    Cached in data/past-papers/<dir>/.cache/ (gitignored: question text never leaves this machine via git).
 // 3. Lecture emphasis + notes coverage per topic, from the Qdrant payloads (chunks, sessions, cue phrases).
 // 4. Topic scores with reasons (src/lib/predict/score.ts).
-// 5. Predicted questions for the top topics (gpt-oss-120b, one call per topic), in the professor's style,
+// 5. Predicted questions for the top topics (build model, one call per topic), in the professor's style,
 //    grounded in retrieved course material, with a model answer + citations. Cached.
 // 6. Writes src/lib/rag/generated/predictions-<dir>.json: scores, reasons, question REFERENCES
 //    (exam + number + marks + type + topic; no past-paper text) and the generated questions.
@@ -20,7 +21,7 @@ import { createHash } from "node:crypto";
 import { access, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { extractJson } from "../src/lib/llm";
+import { BUILD_MODEL, extractJson } from "../src/lib/llm";
 import { extractQuestions, pdfPagesRaw, splitExams, toRef, type ExtractedQuestion, type RawExam } from "../src/lib/predict/extract";
 import { QTYPES, scoreTopics, WEIGHTS, type Emphasis, type ExamMeta, type PredictedQuestion, type PredictionFile, type TopicScore } from "../src/lib/predict/score";
 import { MATERIAL } from "../src/lib/rag/courses";
@@ -33,7 +34,7 @@ const GENERATE_TOP = 5;
 const COURSE_TITLE: Record<string, string> = { llm: "BITS F471 Introduction to Large Language Models" };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const sha = (s: string) => createHash("sha256").update(s).digest("hex").slice(0, 24);
-const MODEL = () => process.env.GROQ_MODEL || "openai/gpt-oss-120b";
+const MODEL = BUILD_MODEL; // GROQ_BUILD_MODEL, else GROQ_MODEL, else gpt-oss-120b
 const CUE = /\b(very important|important|exam|will (?:come|be asked)|remember (?:this|that)|key (?:point|idea|concept|takeaway)|must know|make sure you|focus on|takeaways?)\b/gi;
 
 async function patient<T>(label: string, fn: () => Promise<T>): Promise<T> {
@@ -143,7 +144,7 @@ async function generateFor(
     "or 'explain with a diagram', whichever this professor uses for similar topics). " +
     (anyKey ? "Write each model answer in the style of the answer key shown. " : "Write each model answer the way a marking scheme would: key points with the mark split. ") +
     "Cite the excerpts used as [n].";
-  const res = await patient(`generate ${t.name}`, () => extractJson({ schema: Generated, schemaName: "predicted_questions", reasoningEffort: "low", temperature: 0.3, system, user }));
+  const res = await patient(`generate ${t.name}`, () => extractJson({ schema: Generated, schemaName: "predicted_questions", reasoningEffort: "low", temperature: 0.3, system, user, model: MODEL() }));
   const data = res.data.questions.slice(0, 2).map((g): PredictedQuestion => {
     const used = [...new Set([...g.citations, ...[...g.model_answer.matchAll(/\[(\d)\]/g)].map((m) => Number(m[1]))])].filter((n) => n >= 1 && n <= hits.length).sort();
     const citations = used.map((n) => ({ n, label: hits[n - 1]!.payload.cite, passage: hits[n - 1]!.payload.text.split(/\s+/).slice(0, 40).join(" ") + "…" }));
@@ -205,7 +206,7 @@ async function main() {
   for (const e of exams) {
     const key = sha([EXTRACT_VERSION, MODEL(), e.text, topicNames.join("|")].join("\n"));
     if (!exCache[key]) {
-      const r = await patient(`extract ${e.meta.label}`, () => extractQuestions(e, topics));
+      const r = await patient(`extract ${e.meta.label}`, () => extractQuestions(e, topics, undefined, MODEL()));
       exCache[key] = { questions: r.questions, model: r.model };
       await writeFile(exFile, JSON.stringify(exCache, null, 2) + "\n");
     }
@@ -245,7 +246,7 @@ async function main() {
   }
 
   // 6. committed output (no past-paper text)
-  const out: PredictionFile = { builtAt: new Date().toISOString(), courseId, weights: WEIGHTS, exams: metas, refs, emphasis, topics: scored, notInLectures, questions };
+  const out: PredictionFile = { builtAt: new Date().toISOString(), model: MODEL(), courseId, weights: WEIGHTS, exams: metas, refs, emphasis, topics: scored, notInLectures, questions };
   await writeFile(prevOut, JSON.stringify(out, null, 2) + "\n");
   console.log(`\nwrote ${prevOut}`);
   console.log(`\n rank  score  freq  rec  emph  notes  topic`);

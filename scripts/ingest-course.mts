@@ -18,6 +18,9 @@
 //       names where it is the same topic (keeps the twin's topic names stable). Code guarantees every source
 //       topic survives. Merged in batches if the list is too long for the free-tier token limit.
 //    c. fails loudly if a source ends up with no topic or <90% of chunks were assigned by the model.
+//    Model: GROQ_BUILD_MODEL (else GROQ_MODEL, else gpt-oss-120b). RESUMABLE: every topic/merge call is cached
+//    by model + prompt in data/courses/<dir>/.cache/topics.json, and the daily-quota error stops the run at
+//    once, so re-running after a crash skips finished sources (a changed file changes its prompt = re-done).
 //    Paper body chunks inherit their paper abstract's topics and never count toward a topic's chunkCount.
 // 4. Recreates the Qdrant collection and upserts every chunk (hybrid: dense MiniLM + BM25).
 // 5. Writes src/lib/rag/generated/<dir>.json (sources + topic map, no material text).
@@ -26,12 +29,12 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { describeImage, extractJson, VISION_MODEL } from "../src/lib/llm";
+import { BUILD_MODEL, describeImage, extractJson, VISION_MODEL } from "../src/lib/llm";
 import { MATERIAL, type MaterialMeta, type MaterialSource, type MaterialTopic } from "../src/lib/rag/courses";
 import { citeLabel, loadMaterial, type Chunk, type ImageRef, type Source } from "../src/lib/rag/material";
 import { recreateCollection, upsertTexts } from "../src/lib/rag/qdrant";
 
-process.env.LLM_NO_FALLBACK = "1"; // topic quality: 120b only, we wait out rate limits instead
+process.env.LLM_NO_FALLBACK = "1"; // topic quality: the build model only (GROQ_BUILD_MODEL), we wait out per-minute limits instead
 const MIN_COVERAGE = 0.9;
 const MERGE_BUDGET_CHARS = 9000; // ~2.3k tokens of listing per merge call
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -44,11 +47,35 @@ async function patient<T>(label: string, fn: () => Promise<T>): Promise<T> {
     try {
       return await fn();
     } catch (err) {
-      if (i >= 5) throw err;
-      console.log(`  ${label}: ${err instanceof Error ? err.message.slice(0, 80) : "failed"}; waiting 25s (rate limit)…`);
+      const msg = err instanceof Error ? err.message : String(err);
+      // Daily quota: waiting won't help. Stop now; finished steps are cached, so a re-run resumes here.
+      if (i >= 5 || /per day|\(TPD\)|\(RPD\)/i.test(msg)) throw err;
+      console.log(`  ${label}: ${msg.slice(0, 80)}; waiting 25s (rate limit)…`);
       await sleep(25_000);
     }
   }
+}
+
+// ---------- resumable LLM steps ----------
+// Every topic/merge call is cached by (model + prompt) in data/courses/<dir>/.cache/topics.json, so a run that
+// dies (daily quota, crash) resumes on re-run: finished sources and merges cost nothing the second time.
+
+let stepFile = "";
+let steps: Record<string, unknown> = {};
+let stepHits = 0;
+
+async function buildJson<T>(label: string, opts: Omit<Parameters<typeof extractJson<T>>[0], "model">): Promise<{ data: T }> {
+  const model = BUILD_MODEL();
+  const key = createHash("sha256").update([model, opts.schemaName, opts.system, opts.user].join("\n")).digest("hex").slice(0, 32);
+  if (key in steps) {
+    stepHits++;
+    return { data: opts.schema.parse(steps[key]) };
+  }
+  const { data } = await patient(label, () => extractJson({ ...opts, model }));
+  steps[key] = data;
+  await mkdir(path.dirname(stepFile), { recursive: true });
+  await writeFile(stepFile, JSON.stringify(steps) + "\n");
+  return { data };
 }
 
 // ---------- figures ----------
@@ -154,8 +181,7 @@ function topicCount(u: Unit): string {
 
 async function unitTopics(u: Unit) {
   const ids = new Set(u.chunks.map((c) => c.id));
-  const { data } = await patient(u.code, () =>
-    extractJson({
+  const { data } = await buildJson(u.code, {
       schema: LectureTopics,
       schemaName: "source_topics",
       reasoningEffort: "low",
@@ -165,8 +191,7 @@ async function unitTopics(u: Unit) {
         "each a short textbook-style name (e.g. 'Quantization', 'Recurrent Neural Networks', 'Self-attention'), a one-sentence summary, " +
         "and the ids of the chunks that teach it. EVERY chunk id must appear under at least one topic.",
       user: `${u.label}\n\n${outlineOf(u.chunks)}`,
-    }),
-  );
+  });
   const topics = data.topics
     .map((t) => ({ name: clean(t.name), summary: clean(t.summary), chunks: t.chunks.filter((c) => ids.has(c)) }))
     .filter((t) => t.name);
@@ -174,15 +199,13 @@ async function unitTopics(u: Unit) {
 
   const missing = u.chunks.filter((c) => !topics.some((t) => t.chunks.includes(c.id)));
   if (missing.length) {
-    const { data: a } = await patient(`${u.code} assign`, () =>
-      extractJson({
+    const { data: a } = await buildJson(`${u.code} assign`, {
         schema: Assign,
         schemaName: "assign_chunks",
         reasoningEffort: "low",
         system: "Assign each course-material chunk to the best-fitting topic number. Every chunk gets exactly one topic.",
         user: `Topics:\n${topics.map((t, i) => `${i + 1}. ${t.name}: ${t.summary}`).join("\n")}\n\nChunks:\n${outlineOf(missing)}`,
-      }),
-    );
+    });
     for (const x of a.assignments) {
       const t = topics[x.topic - 1];
       if (t && ids.has(x.chunk) && !t.chunks.includes(x.chunk)) t.chunks.push(x.chunk);
@@ -220,8 +243,7 @@ export interface MergeContext {
 
 async function mergeOnce(items: { id: string; label: string; summary: string; members: string[] }[], label: string, ctx: MergeContext): Promise<Group[]> {
   const listing = items.map((it) => `${it.id} ${it.label}: ${it.summary}`).join("\n");
-  const { data } = await patient(label, () =>
-    extractJson({
+  const { data } = await buildJson(label, {
       schema: Merged,
       schemaName: "course_topics",
       reasoningEffort: "low",
@@ -235,8 +257,7 @@ async function mergeOnce(items: { id: string; label: string; summary: string; me
         "EVERY input id must appear in exactly one topic's members: never drop an item. For each topic, list prerequisites: names of other " +
         "topics in your output a student must understand first (e.g. RAG needs Embeddings). No cycles; [] when none.",
       user: `Sources: ${ctx.legend}\n\n${listing}`,
-    }),
-  );
+  });
   const byId = new Map(items.map((it) => [it.id, it]));
   const claimed = new Set<string>();
   const groups: Group[] = [];
@@ -299,6 +320,10 @@ export async function mergeTopics(lts: LectureTopic[], ctx: MergeContext, codeOf
 async function ingest(courseId: string, opts: { topics: boolean; images: boolean; dryRun: boolean }) {
   const m = MATERIAL[courseId]!;
   const dir = path.join("data", "courses", m.dir);
+  stepFile = path.join(dir, ".cache", "topics.json");
+  steps = JSON.parse(await readFile(stepFile, "utf8").catch(() => "{}"));
+  stepHits = 0;
+  if (!opts.dryRun && opts.topics) console.log(`  topic model: ${BUILD_MODEL()} (GROQ_BUILD_MODEL); ${Object.keys(steps).length} cached step(s) in ${stepFile}`);
   const { sources, lectures, chunks: textChunks, images } = await loadMaterial(dir);
   const count = (k: Source["kind"]) => sources.filter((s) => s.kind === k).length;
   console.log(
@@ -404,6 +429,8 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
     const lost = m.meta.topics.map((t) => t.name).filter((n) => !topics.some((t) => t.name === n));
     if (lost.length) console.log(`  NOTE: these previous topic names are gone (twin entries keyed by them won't match): ${lost.join(" | ")}`);
   }
+
+  if (opts.topics) console.log(`  topic steps reused from cache: ${stepHits}`);
 
   // Index
   await recreateCollection(m.collection);

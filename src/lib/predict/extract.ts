@@ -87,13 +87,14 @@ export interface ExtractedQuestion extends QuestionRef {
 }
 
 /** One LLM call: every question in one exam, mapped to the course topics. */
-export async function extractQuestions(exam: RawExam, topics: { name: string; summary: string }[], onStatus?: StatusFn) {
+export async function extractQuestions(exam: RawExam, topics: { name: string; summary: string }[], onStatus?: StatusFn, model?: string) {
   const names = new Map(topics.map((t) => [t.name.toLowerCase(), t.name]));
   const res = await extractJson({
     schema: Extracted,
     schemaName: "exam_questions",
     reasoningEffort: "low",
     onStatus,
+    model,
     system:
       "You extract every question from a university exam paper (text extracted from a PDF; some parts may be missing because they were images). " +
       "One entry per item that carries its own marks: sub-questions separately, and each MCQ / fill-in item separately. Skip instructions and headers. " +

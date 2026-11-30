@@ -7,35 +7,122 @@ Repo: github.com/coolprash06/hah26-riverdale. Read `prd.md` for the hackathon ru
 - **Never run git** (not even read-only). The user commits and pushes. Say when a step is done so they can commit.
 - Never print or commit secrets. `.env.local` holds `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_FALLBACK_MODEL`, `QDRANT_URL`, `QDRANT_API_KEY`.
 - Don't make product decisions alone: ask on judgement calls.
-- **Don't run `npm run ingest`**: the user runs it in their own terminal and pastes the output.
+- **Don't run `npm run ingest` or `npm run predict`**: the user runs them in their own terminal and pastes the output.
 - **Don't start a dev server**: the user's runs on :3000. Say if it needs a restart.
 - Groq free tier ≈ 8k tokens/min per model: keep prompts lean.
 - Next.js 16.4 has breaking changes: check `node_modules/next/dist/docs/` before unfamiliar APIs (see `AGENTS.md`).
 
-## Status (Dec 1, after step 3)
+## Status (Dec 1 ~03:30 Dubai, after step 4 code)
 Done: planner, Today/Plan, risk engine, crunch forecast, AI task steps, handout upload + extraction eval (42/42), AI Twin core,
-step 1 (RAG doubt chat + Curator + topic map), seed aligned to the 15 real topics, off-topic handling, **step 2 (onboarding + Your Twin)**,
-UI fixes from the browser review, **rate-limit rework + demo cache**, **step 3 (twin-tuned roadmap)**. All pass `tsc`, `eslint`, `npm run build`.
-Store key `hah26-state-v5`. **Next: step 4, exam predictor: the user is bringing a NEW design. Don't build from the old outline below.**
-**Waiting on the user:** the 3-4 stage questions for the demo cache; Vercel deploy check (new routes `/api/onboard`, `/api/twin-summary`).
+step 1 (RAG doubt chat + Curator + topic map), off-topic handling, step 2 (onboarding + Your Twin), rate-limit rework + demo cache,
+step 3 (twin-tuned roadmap), **multi-source ingest (slides / notes / papers / figure captions)**, **transcript titles**, **step 4 exam
+predictor (code complete, not yet run)**. `tsc` + `eslint` pass; `npm run build` NOT re-run this session (it would clobber the user's
+running dev server's `.next`). Store key `hah26-state-v5` (twin gained `detailedPapers`, normalised on load: no bump needed).
+**Next session (user): multi-subject work.** Practice mode is cut (user decision).
+
+### ⚠ Quota situation + pending LLM steps (BLOCKED until the user decides, ~04:00 Dubai)
+- gpt-oss-120b **daily limit is used up** (199,709/200,000 TPD): the full re-ingest crashed on it **before the Qdrant upsert**.
+  **The live index is still the OLD transcripts-only one** (152 chunks, 15 topics); `intro-to-llms.json` is the old map (+ new titles).
+- Figure captions finished and are cached (`data/courses/intro-to-llms/.cache/captions.json`, 21 figures). Per-source topic results
+  from the crashed run were NOT cached (resumable caching was added after it), so the re-ingest redoes all topic calls (~40k tokens).
+- **No Groq calls at all** until the user picks the build model: gpt-oss-120b (after the daily reset) or `qwen/qwen3.8-27b`.
+  Set it per job with **`GROQ_BUILD_MODEL`** (falls back to `GROQ_MODEL`, then 120b). The product model is unchanged.
+- Pending, in order (all use the build model):
+  1. Re-ingest (user runs it): `GROQ_BUILD_MODEL=<model> npm run ingest -- llm`. Resumable: just re-run after a crash. Paste the output,
+     esp. any `NOTE: these previous topic names are gone` (the demo twin's weak topics are keyed by name: Quantization…, Evaluation…).
+  2. `npm run titles` is NOT needed after a re-ingest (the titles are in the transcript headers now); it is for title-only changes.
+  3. Predict (user runs it): `GROQ_BUILD_MODEL=<model> npm run predict` (~4 extraction + 5 generation calls, ~40k tokens).
+  4. Claude: `npx tsx eval/predict-eval.mts` (no LLM) + **spot-check the question→topic mapping** in
+     `data/past-papers/intro-to-llms/.cache/extracted.json` (the eval notes already say "spot-checked": make that true or edit it).
+  5. Claude: demo cache: `LLM_NO_FALLBACK=1 GROQ_BUILD_MODEL=<model> npx tsx --env-file=.env.local eval/gen-demo-cache.mts
+     "What is quantization?" "How do embeddings capture meaning?" "How is RAG different from just asking the LLM?" "What is function calling in LLM agents?"`
+     Only after the re-ingest (cached answers cite chunk numbers from retrieval). If the model isn't 120b, say so in the README.
+- **Untested:** the qwen path in `extractJson` (non-gpt-oss models get JSON mode + the schema in the prompt + `<think>` stripping +
+  zod validation). No call was allowed to test it. If qwen is chosen, watch the first call's output before letting a long run continue.
 
 ## Build order (user-approved)
 1. ~~RAG course chatbot + adaptive explanations + Twin Curator~~ **done**.
 2. ~~Onboarding + Your Twin page~~ **done** (see "Steps 2-3").
 3. ~~Twin feeds the roadmap~~ **done** (see "Steps 2-3").
-4. **Exam predictor: next, new design coming from the user.** (Old outline, superseded: emphasis signals at ingest -> score boosted
-   for weak topics -> 120b likely questions with citations, cached.)
+4. ~~Exam predictor~~ **code done, run pending** (see "Step 4"). Practice mode (stretch) cut.
 5. **Proof before progress.** Submission tasks need a screenshot; vision model checks it; deterministic timestamp-vs-deadline compare.
    "Mark without proof" allowed, counted in `twin.proof.withoutProof`.
 6. Stretch, only if everything else is done before 04:30: raise risk for topics with weak prerequisites.
 
-**Cut order if behind:** 5 → 4's question generation (keep ranked topics + citations) → doubt phrasing learning → live onboarding parser (keep form + seeded twin).
 **Model routing (user rule):** every product feature uses gpt-oss-120b; never downgrade silently. gpt-oss-20b only for the Curator and
-the Your Twin summary (small jobs) and as the labelled backup once the daily quota is gone. `qwen/qwen3.8-27b` for images (verify id).
-**Protect the 120b daily quota (200k tokens/day):** Claude's dev tests run with `GROQ_MODEL=openai/gpt-oss-20b LLM_NO_FALLBACK=1` or use
-cached results; 120b only for final checks, the demo cache and the live demo.
+the Your Twin summary (small jobs) and as the labelled backup once the daily quota is gone. `qwen/qwen3.8-27b` (id verified) for image
+captions at ingest; possibly the build model for tonight's one-time jobs (`GROQ_BUILD_MODEL`, user decides).
+**Protect the 120b daily quota (200k tokens/day):** Claude's dev tests use 20b or cached results; 120b only for one-time generation runs,
+final checks and the live demo.
 
-## Steps 2-3 + rate limits (this session)
+## Multi-source ingest + titles (this session)
+- **Material** (`src/lib/rag/material.ts`), all under `data/courses/intro-to-llms/` (slides/, papers/, notes/ gitignored):
+  - `transcripts/lecture-NN.txt`: header `Lecture: N / Title: … / ---` (added this session; Claude chose the titles from content:
+    L1 RAG Pipelines and Retrieval Techniques, L2 LLM Agents and Tool Use, L3 Fine-Tuning, Memory and Quantization, L4 Vector Databases
+    and Graph RAG; no dates known). Cited "Lecture N: Title".
+  - `slides/*.pdf` (any name; 6 decks): one chunk per page (short pages merged). Title from file name (`week01-llm-introduction` ->
+    "Week 1: LLM Introduction"). Cited "<title> slides, p. X". Full course material (weight 1).
+  - `notes/*.md` (8 Obsidian notes): frontmatter, `[[link|alias]]`, highlights, callouts, comments stripped; `#` headings = sections.
+    Cited "Notes: <note title>". `![[Pasted image ….png]]` embeds -> figure chunks (21 of 28 PNGs are embedded; orphans skipped).
+  - `papers/*.pdf` (5; two renamed by the user to `a-survey-on-prompt-engineering.pdf` / `a-survey-to-improve-prompt-engineering.pdf`):
+    the ABSTRACT is one chunk at weight 0.3; the body is indexed (weight 0.5, stops at References) but only searched for papers the
+    student ticks "Discussed in detail in class" (Course material panel on /course/llm; `twin.detailedPapers`, `setPaperDetailed()`;
+    sent as `detailedPapers` to `/api/chat`). Cited "Paper: <title> (abstract)" / "Paper: <title>, p. X".
+- **Figures:** captioned once by qwen (`describeImage()` in `llm.ts`, `GROQ_VISION_MODEL`), cached by file hash, indexed as caption +
+  ~60 words of note text around it. Payload carries `image` (file name); `Citation.image` is passed to the client. **Not built yet:**
+  showing the image in chat (needs an image route reading `notes/`; images are local-only/gitignored: for the deployed demo either
+  ship only the demo-cache images or say "images are local-only").
+- **Topics:** one call per source (each transcript, slide deck, note; all paper abstracts together), then merge by id (code keeps every
+  item), told to reuse the current 15 topic names when it is the same topic. Paper bodies inherit their abstract's topics and never count
+  toward `chunkCount`. Topic map gained `sources[]` (per topic) and `meta.sources[]`. **Resumable:** every topic/merge call is cached by
+  model+prompt in `data/courses/<dir>/.cache/topics.json`; the daily-quota error stops the run immediately. Flags: `--dry-run` (no AI,
+  no Qdrant: prints sources, chunks, citations, abstracts), `--no-images`, `--no-topics`.
+- **Qdrant:** payload indexes on `kind` + `paper` (Qdrant Cloud refuses unindexed filters). `hybridSearch()` hides paper bodies unless
+  detailed and multiplies scores by payload `weight`; on an old collection without the index it retries unfiltered (verified). The
+  filter was verified on a throwaway collection (deleted). `scrollAll()`, `setPayload()` added.
+- **`npm run titles`** (`scripts/update-titles.mts`): pushes transcript header titles into Qdrant `title`/`cite` + the topic map; no
+  re-embedding, no LLM. Run this session: 152/152 points updated; chat citations now read "Lecture 3: Fine-Tuning, Memory and Quantization".
+- **Seed hours (user-approved):** one LLM "lecture" = one taught session (transcript or slide deck, ~10 sessions), so slides/notes
+  don't triple LLM revision hours (`llmTopics()` in `seed.ts`).
+
+## Step 4: exam predictor (this session; code complete, not yet run on real data)
+- **Papers:** `data/past-papers/intro-to-llms/2024.pdf` + `2126.pdf` (gitignored), each holding TWO exams. Read from the content:
+  Mid-Sem Oct 2025 (30M) and Comprehensive Dec 2025 (40M) = Sem 1 2025-26; Mid-Sem May 2026 (25M) and Comprehensive Jun 2026 (70M) = Sem 2.
+  **No answer keys.** Some question text is missing (images): 2126 Mid-Sem Q1/Q2, the 2024 Mid-Sem Q5 hint, the LoRA matrix size.
+- **`npm run predict`** (`scripts/predict.mts`; `--dry-run`, `--no-generate`, `--regen`):
+  1. `src/lib/predict/extract.ts`: split each PDF into exams at exam headers; kind/semester/date/marks from the header; key = a narrow
+     text hint or a `<name>-key.pdf` companion. One build-model call per exam: number, stem (≤50 words, no MCQ options), marks, type
+     (mcq/short_answer/conceptual/numerical/derivation/design/diagram/code), topic (exact name or unmatched), area, key answer.
+     Cached in `data/past-papers/intro-to-llms/.cache/extracted.json` (gitignored; keyed by text + topic list + model).
+  2. Emphasis from Qdrant payloads (`scrollAll`): taught chunks (transcripts + slides), sessions, cue phrases ("important", "exam"…),
+     notes + figure chunks.
+  3. `src/lib/predict/score.ts` (pure, client-safe): **score = 0.4 frequency + 0.2 recency + 0.3 lecture emphasis + 0.1 notes
+     coverage** (user-approved, incl. the emphasis split). Recency: each paper weighted 0.5^(months before the latest paper / 6).
+     Emphasis = 0.5 chunks + 0.25 sessions + 0.25 cues, each relative to the top topic. Every topic gets a reason ("Appeared in 3 of 4
+     past papers (14 marks, most recently Comprehensive, Jun 2026); taught in Lecture 3 and …; stressed 2× …; in 2 of your notes.").
+     Unmatched questions -> "Also examined, not in your lectures", grouped by area, ranked by frequency, no generated questions.
+  4. Top 5 topics: 2 questions each (one short 0.5-3M, one longer 4-8M) in the professor's style (past questions on the topic + one
+     sample per type), grounded in 4 retrieved excerpts, model answer labelled **"AI model answer, grounded in [citation] (no official
+     key)"** (user wording). Cached in `.cache/generated.json`.
+  5. Writes `src/lib/rag/generated/predictions-intro-to-llms.json` (committed; currently an empty placeholder): exams, question
+     REFERENCES only (exam + number + marks + type + topic + area; **no past-paper text**, user rule), emphasis, scores, reasons,
+     generated questions, model.
+- **Client:** `src/lib/predict/index.ts` `coursePrediction()` = committed JSON + `state.pastPapers` uploads, re-scored in the browser;
+  `predictionFactor()` 0.6–1.4× (user-approved). `PastPaper` type replaced (exam meta + question refs with text, browser only).
+- **Upload:** `/api/past-paper` (PDF ≤4 MB, ≤3 exams, product model, one call per exam) -> stored in `state.pastPapers`; the store
+  replans when `pastPapers` changes. Exams already in the committed set (same kind + month) are skipped.
+- **UI:** `components/PredictorPanel.tsx` at the bottom of /course/llm: score formula line, "Revise first" banner, ranked topics with
+  score bar, reason, past-question chips ("Comp Jun 2026 Q2.c · 6M"), weak flag **"Likely to come, and you're weak here: revise first"
+  (beginner AND score ≥ 0.3, user-approved)**, predicted questions with "Show model answer" + citations, not-in-lectures list, uploads
+  with remove. Not yet seen in a browser with real data.
+- **Roadmap:** `topicWeightFn` × `predictionFactor` (likely topics get more time and sort first); Plan page line "LLM: likely exam
+  topics first … X: likely to come, and you're weak here, so revise first."
+- **Eval:** `eval/predict-eval.mts` (no LLM; reads the committed JSON; optional path arg for test data, which is then not saved): 4
+  leave-one-out folds + time-ordered (predict the Jun 2026 Comprehensive from the 3 earlier), top-k topic hit rate (k = # lecture topics
+  the held-out paper asked) vs frequency-only, material-only and random (expected values, ties split evenly), + marks covered. Writes
+  `eval/results/predict-eval.md` for the README. Verified on synthetic data only.
+
+## Steps 2-3 + rate limits (previous session)
 ### Rate limits (`src/lib/llm.ts`)
 - **Per-minute 429** (short retry-after): the server streams a status line every second, "High demand — retrying in 23s…" (wait from the
   `retry-after` header or the "try again in 9m31s / 640ms" text, capped at 45s), then retries **120b**, up to 2 times. Then: demo/last-good
@@ -147,21 +234,32 @@ cached results; 120b only for final checks, the demo cache and the live demo.
 - **Design rules:** the LLM decides what work exists; deterministic code decides when and how risky; every number has a reason.
 
 ## Open items
-- Lecture titles still empty: the user fills them and re-ingests (`npm run ingest -- llm`).
+- **The pending LLM steps at the top** (re-ingest, predict, eval + spot-check, demo cache), then a browser check of /course/llm
+  (Course material panel, paper toggles, Predicted questions panel) and the Plan page's predictor line, then `npm run build`
+  (with the dev server stopped or after the user OKs it).
+- Figure images in chat (stretch): image route + `Citation.image` rendering; deploy story for gitignored images.
+- `.env.example`: add empty `GROQ_BUILD_MODEL=` and `GROQ_VISION_MODEL=` lines (not done: the user may prefer to edit env files).
+- README: past-paper results table from `eval/results/predict-eval.md` (honest small-sample notes), which model built the topic map /
+  predictions / demo cache, "model answers are AI-written (no official key)", past-paper text not committed, papers abstract-only by default.
 - Real Intro to LLMs code + evaluation scheme (placeholders now). `llm-a1` has no cached AI steps (`eval/gen-seed-steps.mts`, then bump store key).
 - Groq/Qdrant retention terms not checked: don't claim anything about retention. Update old "only public course documents go to the AI"
   copy in `UploadView.tsx`, `handout/route.ts` and README.
 - Whether `/data/handouts/*.pdf` were already tracked in git: user to check. Truth files `data/handouts/*.truth.json` written by Claude: spot-check.
 - **README must say the demo twin's Curator history (5 accepted/rejected entries on Your Twin) is simulated** (user decision).
-- **Demo cache still empty:** needs the user's 3-4 stage questions, generated once with 120b.
+- **Demo cache still empty:** the 4 stage questions are known (see pending step 5); generate after the re-ingest.
 - Seed OS/PPL/TOC are placeholder data: disclose in README. Risk weights hand-set (`EXAM_SEVERITY = 0.35`); risk eval on synthetic students not done.
 - README needs team members + roles, the privacy wording, AI testing table. Pitch PDF in `/pitch`. Vercel env vars (incl. Qdrant), deploy before 07:00.
 
 ## How to run
 ```bash
 npm install && cp .env.example .env.local     # add GROQ_API_KEY, QDRANT_URL, QDRANT_API_KEY
-npm run ingest                                # index course material into Qdrant + rebuild the topic map
-npm run dev                                   # http://localhost:3000  (doubt chat: /course/llm)
+npm run ingest                                # index course material into Qdrant + rebuild the topic map (resumable)
+npm run ingest -- llm --dry-run               # check material (sources, chunks, citations): no AI, no Qdrant
+npm run titles                                # push transcript titles to Qdrant + topic map (no LLM)
+npm run predict                               # exam predictor (past papers in data/past-papers/intro-to-llms/); --dry-run first
+npx tsx eval/predict-eval.mts                 # predictor eval (no LLM) -> eval/results/predict-eval.md
+# Build jobs (ingest topics, predict, demo cache) use GROQ_BUILD_MODEL, else GROQ_MODEL, else openai/gpt-oss-120b.
+npm run dev                                   # http://localhost:3000  (doubt chat + predictor: /course/llm)
 npx tsc --noEmit && npx eslint src scripts && npm run build
 npx tsx --env-file=.env.local eval/out/merge-check.mts    # topic merge on a synthetic 4-lecture list (1 LLM call)
 npx tsx --env-file=.env.local eval/out/curator-check.mts  # Curator on a synthetic session

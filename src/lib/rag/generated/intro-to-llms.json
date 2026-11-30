@@ -4,28 +4,28 @@
     {
       "n": 1,
       "date": null,
-      "title": "Lecture 1",
+      "title": "RAG Pipelines and Retrieval Techniques",
       "chunks": 58,
       "slides": false
     },
     {
       "n": 2,
       "date": null,
-      "title": "Lecture 2",
+      "title": "LLM Agents and Tool Use",
       "chunks": 37,
       "slides": false
     },
     {
       "n": 3,
       "date": null,
-      "title": "Lecture 3",
+      "title": "Fine-Tuning, Memory and Quantization",
       "chunks": 20,
       "slides": false
     },
     {
       "n": 4,
       "date": null,
-      "title": "Lecture 4",
+      "title": "Vector Databases and Graph RAG",
       "chunks": 37,
       "slides": false
     }

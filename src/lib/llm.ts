@@ -17,6 +17,11 @@ import { z } from "zod";
 
 const PRIMARY = () => process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const FALLBACK = () => process.env.GROQ_FALLBACK_MODEL || "openai/gpt-oss-20b";
+/**
+ * Model for one-time build jobs (ingest topics, predict, demo cache), separate from the live product model:
+ * GROQ_BUILD_MODEL, else GROQ_MODEL, else gpt-oss-120b. E.g. GROQ_BUILD_MODEL=qwen/qwen3.8-27b to spare the 120b quota.
+ */
+export const BUILD_MODEL = () => process.env.GROQ_BUILD_MODEL || PRIMARY();
 
 let client: Groq | null = null;
 function groq(): Groq {
@@ -123,20 +128,21 @@ export async function extractJson<T>(opts: {
   const strict = process.env.LLM_NO_FALLBACK === "1";
 
   const call = async (model: string) => {
+    // gpt-oss: strict structured outputs + reasoning effort. Other models (e.g. qwen as a build model):
+    // JSON mode with the schema in the prompt, any <think> block stripped, then the same zod validation.
+    const gptOss = /gpt-oss/.test(model);
     const res = await groq().chat.completions.create({
       model,
       temperature: opts.temperature ?? 0,
-      ...(opts.reasoningEffort ? { reasoning_effort: opts.reasoningEffort } : {}),
+      ...(opts.reasoningEffort && gptOss ? { reasoning_effort: opts.reasoningEffort } : {}),
       messages: [
-        { role: "system", content: opts.system },
+        { role: "system", content: gptOss ? opts.system : `${opts.system}\n\nReply with ONE JSON object only, matching this JSON schema:\n${JSON.stringify(jsonSchema)}` },
         { role: "user", content: opts.user },
       ],
-      response_format: {
-        type: "json_schema",
-        json_schema: { name: opts.schemaName, schema: jsonSchema, strict: true },
-      },
+      response_format: gptOss ? { type: "json_schema", json_schema: { name: opts.schemaName, schema: jsonSchema, strict: true } } : { type: "json_object" },
     });
-    const text = res.choices[0]?.message?.content ?? "";
+    const raw = res.choices[0]?.message?.content ?? "";
+    const text = gptOss ? raw : raw.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
     const data = opts.schema.parse(JSON.parse(text));
     remember(key, data);
     return data;
