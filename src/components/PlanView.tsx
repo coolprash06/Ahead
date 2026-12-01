@@ -8,7 +8,8 @@ import type { AppState } from "@/lib/types";
 import { twinAdjustments } from "@/lib/tune";
 import Link from "next/link";
 import { CrunchStrip } from "./CrunchStrip";
-import { Card, CourseChip, factorText, hours, Loading, mergeChunks } from "./ui";
+import { Card, CourseChip, factorText, hours, Loading, mergeChunks, SectionTitle } from "./ui";
+import { useState } from "react";
 
 const WEEKS = 4;
 
@@ -58,9 +59,13 @@ export function PlanView() {
                       d === s.today ? "border-black bg-amber-50 shadow-[3px_3px_0_#000]" : "border-black/30 bg-white"
                     } ${past ? "opacity-40" : ""}`}
                   >
-                    <div className="mb-1 flex justify-between">
-                      <span className="font-medium">{formatShort(d).slice(0, 6)}</span>
-                      {!past && <span className="text-zinc-400">{hours(h)}/{hours(capacityOn(s, d))}</span>}
+                    <div className="mb-1.5 border-b-2 border-black/15 pb-1">
+                      <div className="font-semibold">{formatShort(d).slice(0, 6)}</div>
+                      {!past && (
+                        <div className={`tabular-nums ${h > capacityOn(s, d) + 0.25 ? "font-semibold text-red-700" : "text-zinc-500"}`}>
+                          {hours(h)} / {hours(capacityOn(s, d))}
+                        </div>
+                      )}
                     </div>
                     {due.map((a) => (
                       <div key={a.id} className="mb-1 rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] text-white" title={`${a.weightage}% of grade`}>
@@ -68,11 +73,13 @@ export function PlanView() {
                       </div>
                     ))}
                     <ul className="space-y-1">
-                      {mergeChunks(ts, (t) => effectiveHours(t, f)).map(({ key, task: t, hours: hh }) => {
+                      {mergeChunks(ts, (t) => effectiveHours(t, f)).map(({ key, task: t, hours: hh, part }) => {
                         const c = cById.get(aById.get(t.assessmentId)!.courseId)!;
                         return (
                           <li key={key} className="leading-tight">
-                            <CourseChip course={c} /> <span className="text-zinc-600">{t.title}</span> <span className="text-zinc-400">{hours(hh)}</span>
+                            <CourseChip course={c} /> <span className="text-zinc-700">{t.title}</span>
+                            {part && <span className="ml-1 border border-black bg-zinc-100 px-1 text-[11px] font-semibold tabular-nums" title={`Part ${part} of this step`}>{part}</span>}{" "}
+                            <span className="text-zinc-500">{hours(hh)}</span>
                           </li>
                         );
                       })}
@@ -88,28 +95,30 @@ export function PlanView() {
   );
 }
 
-/** What the twin changed in this plan, each with its reason (lib/tune.ts). */
+/** What the twin changed in this plan: one short chip per rule, the reason on click (lib/tune.ts). */
 function TunedCard({ s }: { s: AppState }) {
+  const [open, setOpen] = useState<number | null>(null);
   const adj = twinAdjustments(s);
   if (!adj.length) return null;
   return (
-    <Card className="border-indigo-200">
-      <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="font-pixel text-xs">Tuned to your twin</h2>
-        <Link href="/twin" className="text-xs text-indigo-600 hover:underline">
-          change what Ahead knows →
-        </Link>
+    <Card>
+      <SectionTitle icon="shield" right={<Link href="/twin" className="btn btn-sm">change what Ahead knows →</Link>}>
+        Tuned to your twin
+      </SectionTitle>
+      <div className="flex flex-wrap gap-2">
+        {adj.flatMap((a, i) =>
+          (a.chips ?? [a.title]).map((c) => (
+            <button key={`${i}-${c}`} type="button" onClick={() => setOpen(open === i ? null : i)} aria-expanded={open === i} className={`btn btn-sm ${open === i ? "btn-gold" : ""}`}>
+              {c}
+            </button>
+          )),
+        )}
       </div>
-      <ul className="space-y-2 text-sm">
-        {adj.map((a) => (
-          <li key={a.title} className="flex gap-2">
-            <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
-            <span>
-              <strong className="font-medium">{a.title}.</strong> <span className="text-zinc-600">{a.text}</span>
-            </span>
-          </li>
-        ))}
-      </ul>
+      {open != null && adj[open] && (
+        <p className="mt-2 border-2 border-black bg-white p-2 text-sm text-zinc-700">
+          <strong>{adj[open]!.title}.</strong> {adj[open]!.text}
+        </p>
+      )}
     </Card>
   );
 }

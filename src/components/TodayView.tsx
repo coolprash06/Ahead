@@ -8,7 +8,7 @@ import { capacityOn, completeTask, deferTask, doneOn, isProjectedLate, reopenTas
 import { update, useAppState } from "@/lib/store";
 import type { AppState, Assessment, Course, Task } from "@/lib/types";
 import { RiskPanel } from "./RiskPanel";
-import { Badge, Card, CourseChip, factorText, hours, InventorySlot, Loading, mergeChunks, PageTitle, SectionTitle, SegmentedBar, shortName } from "./ui";
+import { Badge, Card, CourseChip, factorText, hours, InventorySlot, Loading, mergeChunks, PageTitle, SectionTitle, SegmentedBar, shortAssessment, shortName } from "./ui";
 
 const LONG_DATE = new Intl.DateTimeFormat("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
@@ -27,18 +27,29 @@ export function TodayView() {
   const planned = today.reduce((x, t) => x + effectiveHours(t, f), 0);
   const budget = capacityOn(s, s.today);
 
-  const biggest = Math.max(0, ...assessRisks(s).filter((r) => r.assessment.date >= s.today).map((r) => r.probability));
-  const riskPct = Math.round(biggest * 100);
+  const top = assessRisks(s)
+    .filter((r) => r.assessment.date >= s.today)
+    .sort((x, y) => y.probability - x.probability)[0];
+  const riskPct = Math.round((top?.probability ?? 0) * 100);
+  const topCourse = top ? cById.get(top.assessment.courseId) : undefined;
+  const topLabel = top && topCourse ? `${shortName(topCourse)} ${shortAssessment(top.assessment.name, true)}` : "nothing due";
+  const doneHours = done.reduce((x, t) => x + (t.actualHours ?? 0), 0);
 
   return (
     <div className="space-y-5">
       <PageTitle sub={LONG_DATE.format(parseISO(s.today))}>Do this today</PageTitle>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <InventorySlot icon="clock" value={hours(planned)} label="today's hours" title={`Your budget today: ${hours(budget)}`} />
-        <InventorySlot icon="check" value={today.length} label="tasks left" tone={today.length === 0 ? "good" : "plain"} />
-        <InventorySlot icon="flame" value={`${riskPct}%`} label="biggest risk" tone={riskPct >= 50 ? "danger" : riskPct >= 25 ? "warn" : "good"} />
-        <InventorySlot icon="hourglass" value={hours(budget)} label="budget today" />
+        <InventorySlot icon="clock" value={hours(planned)} label="hours left today" title={`Your study budget today: ${hours(budget)}`} />
+        <InventorySlot icon="check" value={hours(doneHours)} label="hours done today" tone={doneHours > 0 ? "good" : "plain"} />
+        <InventorySlot icon="hourglass" value={today.length} label="tasks left" />
+        <InventorySlot
+          icon="flame"
+          value={`${riskPct}%`}
+          label={`${topLabel} · ${top && !["assignment", "project", "lab"].includes(top.assessment.kind) ? "under-prep" : "late"} risk`}
+          title={top ? `Highest single risk: ${top.assessment.name}. (Early warning below counts marks at risk per course.)` : undefined}
+          tone={riskPct >= 50 ? "danger" : riskPct >= 25 ? "warn" : "good"}
+        />
       </div>
 
       <div className="grid items-start gap-5 lg:grid-cols-[1fr_280px]">
@@ -210,7 +221,7 @@ function ComingUp({
               {open && (
                 <ul className="mt-1.5 space-y-0.5">
                   {over && <li className="text-xs text-red-700">{ts.length === 1 ? `Longer than the day's ${hours(cap)} budget: one sitting, or split it.` : "Over budget for the day."}</li>}
-                  {mergeChunks(ts, (t) => effectiveHours(t, f)).map(({ key, task: t, hours: hh }) => {
+                  {mergeChunks(ts, (t) => effectiveHours(t, f)).map(({ key, task: t, hours: hh, part }) => {
                     const a = aById.get(t.assessmentId)!;
                     const c = cById.get(a.courseId)!;
                     return (
@@ -218,6 +229,7 @@ function ComingUp({
                         <span className="h-2 w-2 shrink-0 border border-black" style={{ backgroundColor: c.color }} />
                         <span className="min-w-0 flex-1 truncate" title={t.title}>
                           <strong>{shortName(c)}</strong> {t.title}
+                          {part && <span className="text-zinc-500"> ({part})</span>}
                         </span>
                         <span className="shrink-0 tabular-nums">{hours(hh)}</span>
                       </li>

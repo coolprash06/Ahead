@@ -29,7 +29,7 @@ export function CrunchStrip({ s }: { s: AppState }) {
               title={`${w.due.length} due · ${hours(w.demand)} needed · ${hours(w.capacity)} available${w.latestStart ? ` · start by ${formatShort(w.latestStart)}` : ""}`}
             >
               <div className="relative flex h-24 items-end rounded-md bg-zinc-50">
-                <div className="absolute inset-x-0 border-t border-dashed border-zinc-300" style={{ bottom: `${(1 / max) * 100}%` }} />
+                <div className="pointer-events-none absolute inset-x-0 z-10 border-t-[3px] border-dashed border-black" style={{ bottom: `${(1 / max) * 100}%` }} />
                 <div className={`w-full rounded-md ${color}`} style={{ height: `${Math.max(3, (load / max) * 100)}%` }} />
               </div>
               <div className="mt-1 text-center text-xs font-medium">{formatDayMonth(w.start)}</div>
@@ -50,7 +50,7 @@ export function CrunchStrip({ s }: { s: AppState }) {
           );
         })}
       </div>
-      <p className="mt-3 text-xs text-zinc-500">Dashed line = 100% of your study time. Red weeks need more hours than you have: their work has to start the week before.</p>
+      <p className="mt-3 text-xs text-zinc-500"><strong className="text-zinc-800">Black dashed line = 100% of your study time.</strong> Red weeks need more hours than you have: their work has to start the week before.</p>
     </Card>
   );
 }

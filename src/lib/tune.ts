@@ -84,6 +84,8 @@ export function retune(s: AppState): AppState {
 export interface Adjustment {
   title: string;
   text: string;
+  /** Short chip labels for the Plan page (defaults to the title). */
+  chips?: string[];
 }
 
 /** What the twin changed in the plan, and why: one line each. */
@@ -120,7 +122,13 @@ export function twinAdjustments(s: AppState): Adjustment[] {
       less.length ? `0.7× on ${less.join(", ")} (advanced)` : "",
       tf > 1 ? `+${Math.round((tf - 1) * 100)}% revision hours because you're aiming for ${twinCourse(t, c.id)?.targetGrade}` : "",
     ].filter(Boolean);
-    out.push({ title: `${c.short ?? c.title} revision`, text: `${bits.join("; ")}.` });
+    const name = c.short ?? c.title;
+    const chips = [
+      more.length ? `${name}: ${more.length} beginner topic${more.length === 1 ? "" : "s"} ×1.5` : "",
+      less.length ? `${name}: ${less.length} advanced ×0.7` : "",
+      tf > 1 ? `${name}: +${Math.round((tf - 1) * 100)}% for target ${twinCourse(t, c.id)?.targetGrade}` : "",
+    ].filter(Boolean);
+    out.push({ title: `${name} revision`, text: `${bits.join("; ")}.`, chips });
   }
 
   // Exam predictor: likely topics first, weak + likely flagged.

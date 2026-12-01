@@ -61,19 +61,40 @@ export function factorText(f: number): string {
  * Chunks of the same task on the same day (e.g. two 1.5h halves of one build
  * step) shown as one row with combined hours, so they don't look like duplicates.
  */
-export function mergeChunks<T extends { id: string; assessmentId: string; title: string }>(ts: T[], hoursOf: (t: T) => number): { key: string; task: T; count: number; hours: number }[] {
-  const out = new Map<string, { key: string; task: T; count: number; hours: number }>();
+export function mergeChunks<T extends { id: string; assessmentId: string; title: string }>(ts: T[], hoursOf: (t: T) => number): { key: string; task: T; count: number; hours: number; part?: string }[] {
+  const out = new Map<string, { key: string; task: T; count: number; hours: number; parts: number[]; of: number }>();
   for (const t0 of ts) {
     // "Implement X (1/2)" and "Implement X (2/2)" are halves of one step.
+    const m = t0.title.match(/\s*\((\d+)\/(\d+)\)$/);
     const t = { ...t0, title: t0.title.replace(/\s*\(\d+\/\d+\)$/, "") };
     const k = `${t.assessmentId}|${t.title}`;
     const cur = out.get(k);
     if (cur) {
       cur.count++;
       cur.hours += hoursOf(t);
-    } else out.set(k, { key: t.id, task: t, count: 1, hours: hoursOf(t) });
+      if (m) cur.parts.push(Number(m[1]));
+    } else out.set(k, { key: t.id, task: t, count: 1, hours: hoursOf(t), parts: m ? [Number(m[1])] : [], of: m ? Number(m[2]) : 0 });
   }
-  return [...out.values()];
+  // "1/2", or "1–2/3" when several chunks of one step land on the same day.
+  return [...out.values()].map(({ parts, of, ...x }) => {
+    const lo = Math.min(...parts);
+    const hi = Math.max(...parts);
+    return { ...x, part: parts.length ? `${lo === hi ? lo : `${lo}–${hi}`}/${of}` : undefined };
+  });
+}
+
+/** "Assignment 2: CPU scheduler simulator" -> "A2 · CPU scheduler simulator"; "Comprehensive exam" -> "Compre". */
+export function shortAssessment(name: string, headOnly = false): string {
+  const [head0, ...rest] = name.split(":");
+  const head = head0!
+    .trim()
+    .replace(/^assignment\s*(\d+)/i, "A$1")
+    .replace(/^quiz\s*(\d+)/i, "Q$1")
+    .replace(/^lab\s*(\d+)/i, "Lab $1")
+    .replace(/^comprehensive( exam)?/i, "Compre")
+    .replace(/^mid[- ]?sem(ester)?( exam)?/i, "Midsem");
+  const tail = rest.join(":").trim().split(/\s+/).slice(0, 3).join(" ");
+  return tail && !headOnly ? `${head} · ${tail}` : head;
 }
 
 export function Loading() {

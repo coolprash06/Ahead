@@ -6,7 +6,7 @@ import { weekLoads } from "@/lib/crunch";
 import { applyRecovery, assessRisks, combinedRecovery, type AssessmentRisk } from "@/lib/risk";
 import { update } from "@/lib/store";
 import type { AppState, Course } from "@/lib/types";
-import { CourseChip, hours, PixelIcon, SectionTitle, shortName } from "./ui";
+import { CourseChip, hours, PixelIcon, SectionTitle, shortAssessment, shortName } from "./ui";
 
 /** Assessments due within this many days get full tiles on Today. */
 const NEAR_DAYS = 21;
@@ -128,7 +128,7 @@ export function RiskPanel({ s }: { s: AppState }) {
       {shown.length === 0 && farHigh.length === 0 ? (
         <p className="mt-3 text-sm text-zinc-500">Everything due in the next 3 weeks is on track at your current pace.</p>
       ) : (
-        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
           {shown.map((r) => (
             <RiskTile key={r.assessment.id} r={r} course={cById.get(r.assessment.courseId)!} s={s} />
           ))}
@@ -159,7 +159,7 @@ function RiskTile({ r, course, s, further }: { r: AssessmentRisk; course: Course
   const isExam = !(a.kind === "assignment" || a.kind === "project" || a.kind === "lab");
 
   return (
-    <article className={`border-[3px] border-black bg-white shadow-[3px_3px_0_#000] ${open ? "sm:col-span-2 lg:col-span-3" : ""}`}>
+    <article className={`border-[3px] border-black bg-white shadow-[3px_3px_0_#000] ${open ? "sm:col-span-2" : ""}`}>
       <div className="flex items-stretch">
         <div className={`flex w-20 shrink-0 flex-col items-center justify-center border-r-[3px] border-black px-1 py-2 ${b.tile}`} title={b.label}>
           <span className="font-pixel text-base tabular-nums">{Math.round(r.probability * 100)}%</span>
@@ -170,8 +170,8 @@ function RiskTile({ r, course, s, further }: { r: AssessmentRisk; course: Course
             <CourseChip course={course} />
             {further && <span className="text-[11px] font-bold uppercase text-red-700">further out</span>}
           </div>
-          <h3 className="mt-1 truncate font-semibold" title={a.name}>
-            {a.name}
+          <h3 className="mt-1 line-clamp-2 font-semibold leading-snug" title={a.name}>
+            {shortAssessment(a.name)}
           </h3>
           <p className="truncate text-xs text-zinc-600" title={r.headline}>
             {isExam ? "On" : "Due"} {relativeDay(s.today, a.date)} · ≈{r.marksAtRisk.toFixed(1)}% of {shortName(course)} grade
