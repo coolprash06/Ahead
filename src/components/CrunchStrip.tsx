@@ -14,7 +14,7 @@ export function CrunchStrip({ s }: { s: AppState }) {
   return (
     <Card>
       <div className="mb-4 flex items-baseline justify-between">
-        <h2 className="font-medium">Crunch forecast</h2>
+        <h2 className="font-pixel text-xs">Crunch forecast</h2>
         <span className="text-xs text-zinc-500">hours of work due each week vs your study time that week</span>
       </div>
       <div className="grid grid-cols-8 gap-2">

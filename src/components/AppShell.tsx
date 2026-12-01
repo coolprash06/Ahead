@@ -21,46 +21,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-full flex-1 flex-col">
-      <header className="sticky top-0 z-10 border-b border-zinc-200 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
-          <Link href="/" className="flex items-center gap-2 font-semibold tracking-tight">
-            <span className="grid h-7 w-7 place-items-center rounded-md bg-zinc-900 text-sm text-white">A</span>
+      <header className="sticky top-0 z-10 border-b-[3px] border-black bg-[#1d1d1d] text-paper shadow-[0_4px_0_#5da130]">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+          <Link href="/" className="flex items-center gap-2 font-pixel text-sm text-gold [text-shadow:2px_2px_0_#000]">
+            <span className="grid h-8 w-8 place-items-center border-[3px] border-black bg-gold text-xs text-ink shadow-[2px_2px_0_#000]">A</span>
             {APP_NAME}
           </Link>
-          <nav className="flex gap-1 text-sm">
+          <nav className="flex flex-wrap gap-1 text-sm">
             {NAV.map((n) => {
               const active = n.href === "/" ? path === "/" : path.startsWith(n.href) || (!!n.also && path.startsWith(n.also));
               return (
                 <Link
                   key={n.href}
                   href={n.href}
-                  className={`rounded-md px-3 py-1.5 ${active ? "bg-zinc-900 text-white" : "text-zinc-600 hover:bg-zinc-100"}`}
+                  className={`rounded px-3 py-1.5 ${active ? "border-2 border-black bg-gold font-bold text-ink shadow-[2px_2px_0_#000]" : "border-2 border-transparent font-medium text-[#e6e0d3] hover:border-black hover:bg-white/10"}`}
                 >
                   {n.label}
                 </Link>
               );
             })}
           </nav>
-          <div className="ml-auto text-xs text-zinc-500">Your data stays in this browser</div>
+          <div className="ml-auto text-xs text-[#cfc9bc]">Your data stays in this browser</div>
         </div>
       </header>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
 
       {s && (
-        <footer className="border-t border-zinc-200 bg-white">
-          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-2 text-xs text-zinc-500">
+        <footer className="border-t-[3px] border-black bg-[#1d1d1d] text-[#e6e0d3]">
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-3 px-4 py-2 text-xs text-[#cfc9bc]">
             <span>
-              {s.isDemo ? "Demo student" : s.profile.name} · clock: <strong className="text-zinc-700">{formatShort(s.today)}</strong>
+              {s.isDemo ? "Demo student" : s.profile.name} · clock: <strong className="text-paper">{formatShort(s.today)}</strong>
             </span>
             <button
               onClick={() => update(advanceDay)}
-              className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-100"
+              className="btn btn-sm"
               title="Move the clock forward one day. Anything not done today counts as missed and the plan reshuffles."
             >
               Skip to next day →
             </button>
-            <button onClick={resetDemo} className="rounded border border-zinc-300 px-2 py-1 hover:bg-zinc-100">
+            <button onClick={resetDemo} className="btn btn-sm">
               Reset demo
             </button>
           </div>

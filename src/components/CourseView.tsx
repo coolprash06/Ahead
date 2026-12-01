@@ -293,7 +293,7 @@ function CourseInner({
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-3">
         {chip}
-        <h1 className="text-2xl font-semibold tracking-tight">{courseTitle}</h1>
+        <h1 className="font-pixel text-base text-gold [text-shadow:3px_3px_0_#000] sm:text-lg">{courseTitle}</h1>
         <Badge tone={STATUS_BADGE[status.level].tone}>{STATUS_BADGE[status.level].text}</Badge>
         <span className="text-xs text-zinc-500">
           {status.level === "empty"
@@ -455,7 +455,7 @@ function MaterialPanel({ meta, lectures, twin, courseId }: { meta: MaterialMeta;
   const papers = of("paper");
   return (
     <Card className="space-y-3 p-4">
-      <h2 className="text-sm font-medium">Course material</h2>
+      <h2 className="font-pixel text-xs">Course material</h2>
       {lectures.length > 0 && <div>
         <h3 className="text-[11px] font-medium uppercase tracking-wide text-zinc-400">Lectures</h3>
         <ul className="space-y-0.5 text-xs text-zinc-600">
@@ -528,30 +528,39 @@ function TopicMap({ topics, twin, courseId, fromHandout }: { topics: MaterialTop
   if (!topics.length) return null;
   return (
     <Card className="p-4">
-      <h2 className="mb-2 text-sm font-medium">Topic map · your level</h2>
-      <ul className="space-y-2">
+      <h2 className="mb-2 font-pixel text-xs">Topic map · your level</h2>
+      <ul className="space-y-1.5">
         {topics.map((t) => {
           const lv = topicLevel(twin, courseId, t.name);
           const weakPre = t.prerequisites.map((p) => byId.get(p)?.name).filter((n): n is string => !!n && weak.some((w) => w.toLowerCase() === n.toLowerCase()));
           return (
-            <li key={t.id} className="text-xs" title={t.summary}>
-              <div className="flex items-start justify-between gap-2">
-                <span className="text-zinc-800">{t.name}</span>
-                <span title={lv.why}>
-                  <Badge tone={LEVEL_TONE[lv.level]}>{lv.level}</Badge>
-                </span>
-              </div>
-              {t.prerequisites.length > 0 && (
-                <div className="text-[11px] text-zinc-500">
-                  builds on: {t.prerequisites.map((p) => byId.get(p)?.name ?? p).join(", ")}
-                  {weakPre.length > 0 && <span className="text-red-600"> (weak for you)</span>}
+            <li key={t.id} className="border-2 border-black bg-white text-xs">
+              <details className="group">
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-1.5">
+                  <span className="min-w-0 flex-1 truncate font-medium text-zinc-900" title={t.name}>
+                    {t.name}
+                  </span>
+                  {weakPre.length > 0 && <span className="h-2.5 w-2.5 shrink-0 border border-black bg-redstone" title="Builds on a topic you're weak in" />}
+                  <span title={lv.why}>
+                    <Badge tone={LEVEL_TONE[lv.level]}>{lv.level}</Badge>
+                  </span>
+                </summary>
+                <div className="space-y-1 border-t-2 border-black px-2 py-1.5 text-zinc-600">
+                  {t.summary && <p>{t.summary}</p>}
+                  <p>{lv.why}</p>
+                  {t.prerequisites.length > 0 && (
+                    <p>
+                      builds on: {t.prerequisites.map((p) => byId.get(p)?.name ?? p).join(", ")}
+                      {weakPre.length > 0 && <span className="font-semibold text-red-700"> (weak for you)</span>}
+                    </p>
+                  )}
                 </div>
-              )}
+              </details>
             </li>
           );
         })}
       </ul>
-      <p className="mt-2 text-[11px] text-zinc-400">
+      <p className="mt-2 text-[11px] text-zinc-500">
         {fromHandout
           ? "From the course handout: no material yet, so levels come from your grades and what you told Ahead. Hover a level to see why."
           : "Hover a level to see why. Topics and links were extracted from this subject's lectures, slides, tutorials, notes and paper abstracts."}
@@ -634,7 +643,7 @@ function SubjectTwin({ twin, courseId, courseTitle, material }: { twin: Twin; co
   return (
     <Card className="space-y-2 p-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-medium">Your twin in this subject</h2>
+        <h2 className="font-pixel text-xs">Your twin in this subject</h2>
         <span title={st.why}>
           <Badge tone={STRENGTH_TONE[st.level]}>{st.level}</Badge>
         </span>

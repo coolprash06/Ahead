@@ -11,7 +11,7 @@ import { postWithStatus } from "@/lib/statusStream";
 import { update } from "@/lib/store";
 import { topicLevel, type Twin } from "@/lib/twin";
 import type { AppState, PastPaper } from "@/lib/types";
-import { Badge, Card } from "./ui";
+import { Card, Chip } from "./ui";
 
 const SHOW = 8;
 
@@ -25,6 +25,8 @@ export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppS
   const twin = s.twin!;
   const [all, setAll] = useState(false);
   const [openQ, setOpenQ] = useState<string | null>(null);
+  const [openT, setOpenT] = useState<string | null>(null);
+  const [how, setHow] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -88,7 +90,7 @@ export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppS
   if (noTopics) {
     return (
       <Card className="space-y-2 p-5">
-        <h2 className="text-lg font-semibold">Predicted questions</h2>
+        <h2 className="font-pixel text-xs">Predicted questions</h2>
         <p className="text-sm text-zinc-600">
           Predictions map past exam questions onto this subject&apos;s topic map, so they need its material first. Add material, run <code>npm run ingest -- {dir ?? courseId}</code>, then put past papers in <code>data/courses/{dir ?? courseId}/past-papers/</code> and run <code>npm run predict -- {dir ?? courseId}</code>.
         </p>
@@ -99,7 +101,7 @@ export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppS
   if (!p) {
     return (
       <Card className="space-y-2 p-5">
-        <h2 className="text-lg font-semibold">Predicted questions</h2>
+        <h2 className="font-pixel text-xs">Predicted questions</h2>
         <p className="text-sm text-zinc-600">No past papers yet. Add one and Ahead will rank the topics most likely to come in your exam.</p>
         {uploadBox}
       </Card>
@@ -120,43 +122,59 @@ export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppS
     <Card className="space-y-5 p-5">
       <div className="space-y-1">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-lg font-semibold">Predicted questions</h2>
+          <h2 className="font-pixel text-xs">Predicted questions</h2>
           {uploadBox}
         </div>
+        <button type="button" onClick={() => setHow(!how)} aria-expanded={how} className="btn btn-sm">
+          {how ? "▲" : "▼"} {p.exams.length} past paper{p.exams.length === 1 ? "" : "s"} · how it&apos;s scored
+        </button>
+        {how && (
         <p className="text-xs text-zinc-500">
           From {p.exams.length} past paper{p.exams.length === 1 ? "" : "s"} ({p.exams.map((e) => examShort(e)).join(", ")}) and your lectures, slides and notes. Score ={" "}
           {WEIGHTS.frequency * 100}% how often it was asked + {WEIGHTS.recency * 100}% how recently + {WEIGHTS.emphasis * 100}% how much it was taught +{" "}
           {WEIGHTS.coverage * 100}% your notes.{p.model ? ` Questions read and predicted by ${p.model.replace(/^openai\//, "")}.` : ""}
         </p>
+        )}
         {weakLikely.length > 0 && (
-          <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 ring-1 ring-inset ring-red-200">
+          <p className="border-2 border-black bg-red-50 px-3 py-2 text-sm text-red-800">
             <span className="font-medium">Revise first:</span> {weakLikely.map((t) => t.name).join(", ")}: likely to come, and you&apos;re weak here. Your plan
             already puts {weakLikely.length === 1 ? "it" : "them"} early.
           </p>
         )}
       </div>
 
-      <ol className="space-y-3">
+      <ol className="grid gap-2.5 sm:grid-cols-2">
         {topics.map((t, i) => {
           const qs = qByTopic.get(t.name) ?? [];
           const weak = isWeak(twin, courseId, t);
+          const tOpen = openT === t.name;
           return (
-            <li key={t.name} className="space-y-1.5 border-b border-zinc-100 pb-3 last:border-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="w-5 text-right text-xs text-zinc-400">{i + 1}</span>
-                <span className="font-medium text-zinc-900">{t.name}</span>
+            <li key={t.name} className={`border-[3px] border-black bg-white shadow-[3px_3px_0_#000] ${tOpen ? "sm:col-span-2" : ""}`}>
+              <button type="button" onClick={() => setOpenT(tOpen ? null : t.name)} aria-expanded={tOpen} className="flex w-full items-center gap-2 p-2.5 text-left">
+                <span className="font-pixel text-[10px] text-zinc-500">#{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold" title={t.name}>
+                    {t.name}
+                  </span>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                    {weak && (
+                      <Chip tone="red" title={topicLevel(twin, courseId, t.name).why}>
+                        weak: revise first
+                      </Chip>
+                    )}
+                    {qs.length > 0 && <Chip tone="cyan">{qs.length} predicted Q</Chip>}
+                  </span>
+                </span>
                 <ScoreBar score={t.score} />
-                {weak && (
-                  <Badge tone="red" title={topicLevel(twin, courseId, t.name).why}>
-                    Likely to come, and you&apos;re weak here: revise first
-                  </Badge>
-                )}
-              </div>
-              <p className="pl-7 text-xs text-zinc-600">{t.reason}</p>
+                <span className="text-[10px]">{tOpen ? "▲" : "▼"}</span>
+              </button>
+              {tOpen && (
+              <div className="space-y-1.5 border-t-[3px] border-black p-2.5">
+              <p className="text-xs text-zinc-600">{t.reason}</p>
               {t.refs.length > 0 && (
-                <div className="flex flex-wrap gap-1 pl-7">
+                <div className="flex flex-wrap gap-1">
                   {t.refs.slice(0, 6).map((r) => (
-                    <span key={`${r.exam}-${r.q}`} className="rounded bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-600" title={QTYPE_LABEL[r.type]}>
+                    <span key={`${r.exam}-${r.q}`} className="border border-black bg-zinc-100 px-1.5 py-0.5 text-[11px] text-zinc-700" title={QTYPE_LABEL[r.type]}>
                       {refChip(r)}
                     </span>
                   ))}
@@ -164,12 +182,12 @@ export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppS
                 </div>
               )}
               {qs.length > 0 && (
-                <div className="space-y-2 pl-7 pt-1">
+                <div className="space-y-2 pt-1">
                   {qs.map((q, k) => {
                     const key = `${t.name}-${k}`;
                     const open = openQ === key;
                     return (
-                      <div key={key} className="rounded-lg border border-indigo-100 bg-indigo-50/40 px-3 py-2 text-sm">
+                      <div key={key} className="border-2 border-black bg-cyan-50 px-3 py-2 text-sm">
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-indigo-800">
                           <span className="font-semibold uppercase tracking-wide">Predicted</span>
                           <span>
@@ -197,12 +215,14 @@ export function PredictorPanel({ s, courseId, noTopics = false, dir }: { s: AppS
                   })}
                 </div>
               )}
+              </div>
+              )}
             </li>
           );
         })}
       </ol>
       {p.topics.length > SHOW && (
-        <button onClick={() => setAll(!all)} className="text-xs text-indigo-700 hover:underline">
+        <button onClick={() => setAll(!all)} className="btn btn-sm">
           {all ? "Show top topics only" : `Show all ${p.topics.length} topics`}
         </button>
       )}
@@ -246,11 +266,13 @@ function isWeak(twin: Twin, courseId: string, t: TopicScore): boolean {
 function ScoreBar({ score }: { score: number }) {
   const pct = Math.round(score * 100);
   return (
-    <span className="inline-flex items-center gap-1.5" title={`Likelihood score ${pct}/100`}>
-      <span className="h-1.5 w-20 overflow-hidden rounded-full bg-zinc-200">
-        <span className="block h-full rounded-full bg-indigo-500" style={{ width: `${pct}%` }} />
+    <span className="inline-flex shrink-0 flex-col items-end gap-1" title={`Likelihood score ${pct}/100`}>
+      <span className="font-pixel text-xs tabular-nums">{pct}</span>
+      <span className="flex gap-[2px]">
+        {Array.from({ length: 5 }, (_, i) => (
+          <span key={i} className="h-2 w-2.5 border border-black" style={{ backgroundColor: i < Math.round(pct / 20) ? "#f2b705" : "#e5dfd2" }} />
+        ))}
       </span>
-      <span className="text-xs tabular-nums text-zinc-500">{pct}</span>
     </span>
   );
 }

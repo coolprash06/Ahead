@@ -9,7 +9,7 @@ import { committedExamCount } from "@/lib/predict";
 import { MATERIAL, materialStatus, notesCoverage } from "@/lib/rag/courses";
 import { useAppState } from "@/lib/store";
 import { effectiveLearning, STYLE_LABEL, subjectStrength, type Strength, type Twin } from "@/lib/twin";
-import { Badge, Card, CourseChip, Loading } from "./ui";
+import { Badge, Card, CourseChip, InventorySlot, Loading } from "./ui";
 
 export const STRENGTH_TONE: Record<Strength, "red" | "amber" | "zinc" | "green"> = { weak: "red", "weak-to-intermediate": "amber", intermediate: "zinc", strong: "green" };
 export const STATUS_BADGE = {
@@ -34,7 +34,7 @@ export function SubjectsView() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Subjects</h1>
+        <h1 className="font-pixel text-base text-gold [text-shadow:3px_3px_0_#000] sm:text-lg">Subjects</h1>
         <p className="text-sm text-zinc-600">Each subject has its own material, topic map, predicted questions and its own side of your twin. Nothing is shared between subjects.</p>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
@@ -45,7 +45,7 @@ export function SubjectsView() {
           const notes = notesCoverage(m, "Your");
           return (
             <Link key={m.courseId} href={`/course/${m.courseId}`} className="group block">
-              <Card className="h-full space-y-3 transition group-hover:border-zinc-400">
+              <Card className="h-full space-y-3 transition group-hover:-translate-y-0.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <CourseChip course={course!} />
                   <h2 className="font-semibold text-zinc-900">{course!.title}</h2>
@@ -53,27 +53,22 @@ export function SubjectsView() {
                     <Badge tone={badge.tone}>{badge.text}</Badge>
                   </span>
                 </div>
-                <p className="text-sm text-zinc-600">{st.line}</p>
-                <dl className="grid grid-cols-[110px_1fr] gap-x-2 gap-y-1 text-xs">
-                  <dt className="text-zinc-400">Topics</dt>
-                  <dd className="text-zinc-700">{m.meta.topics.length ? `${m.meta.topics.length} from your material` : `${course!.topics.length} from the course handout`}</dd>
-                  {twin && strength && (
-                    <>
-                      <dt className="text-zinc-400">Your twin here</dt>
-                      <dd className="flex flex-wrap items-center gap-1.5 text-zinc-700">
-                        <span title={strength.why}>
-                          <Badge tone={STRENGTH_TONE[strength.level]}>{strength.level}</Badge>
-                        </span>
-                        <span>{styleLine(twin, m.courseId)}</span>
-                      </dd>
-                    </>
-                  )}
-                  <dt className="text-zinc-400">Notes</dt>
-                  <dd className="text-zinc-700">{notes.line}</dd>
-                  <dt className="text-zinc-400">Past papers</dt>
-                  <dd className="text-zinc-700">{st.hasPastPapers ? `${committedExamCount(m.courseId)} exams analysed` : "none analysed yet"}</dd>
-                </dl>
-                <span className="inline-block text-xs font-medium text-indigo-700 group-hover:underline">Open {course!.short ?? course!.title} →</span>
+                <p className="truncate text-sm text-zinc-600" title={`${st.line} ${notes.line}`}>
+                  {st.line}
+                </p>
+                <div className="grid grid-cols-3 gap-2">
+                  <InventorySlot icon="book" value={m.meta.topics.length || course!.topics.length} label="topics" title={m.meta.topics.length ? "From your material" : "From the course handout"} />
+                  <InventorySlot
+                    icon="shield"
+                    value={strength ? strength.level.replace("weak-to-intermediate", "weak+") : "–"}
+                    sansValue
+                    label="your level"
+                    tone={strength ? ({ weak: "danger", "weak-to-intermediate": "warn", intermediate: "info", strong: "good" } as const)[strength.level] : "plain"}
+                    title={twin && strength ? `${strength.why} · ${styleLine(twin, m.courseId)}` : undefined}
+                  />
+                  <InventorySlot icon="hourglass" value={st.hasPastPapers ? committedExamCount(m.courseId) : 0} label="past papers" />
+                </div>
+                <span className="btn btn-sm btn-gold">Open {course!.short ?? course!.title} →</span>
               </Card>
             </Link>
           );

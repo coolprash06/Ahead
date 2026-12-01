@@ -140,7 +140,7 @@ export function UploadView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Add a course from its handout</h1>
+        <h1 className="font-pixel text-base text-gold [text-shadow:3px_3px_0_#000] sm:text-lg">Add a course from its handout</h1>
         <p className="text-sm text-zinc-500">
           Upload the course handout PDF. The AI reads the evaluation scheme (components, weightages, dates); you check it; your plan is rebuilt.
           Only the handout text is sent to the AI.

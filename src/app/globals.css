@@ -1,8 +1,20 @@
 @import "tailwindcss";
 
+/*
+ * Voxel-brutalist design system.
+ * Blocky game look + neo-brutalism: 3px black borders, hard offset shadows (no blur), square corners, flat fills.
+ * Pixel font for titles and big numbers only; sentences stay in the sans font.
+ */
+
 :root {
-  --background: #f7f7f5;
-  --foreground: #18181b;
+  --background: #2b2b2b;
+  --foreground: #161616;
+  --on-stone: #f4efe6;
+  /* Original zinc text shades, so panels can restore them (see @layer base). */
+  --z400: var(--color-zinc-400);
+  --z500: var(--color-zinc-500);
+  --z600: var(--color-zinc-600);
+  --z700: var(--color-zinc-700);
 }
 
 @theme inline {
@@ -10,10 +22,166 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+  --font-pixel: var(--font-press-start), ui-monospace, monospace;
+
+  --color-grass: #5da130;
+  --color-grass-dark: #3f7a1c;
+  --color-dirt: #8b5a2b;
+  --color-stone: #7d7d7d;
+  --color-bedrock: #2b2b2b;
+  --color-gold: #f2b705;
+  --color-diamond: #4dd9e8;
+  --color-redstone: #d7263d;
+  --color-paper: #f4efe6;
+  --color-ink: #161616;
+
+  /* Readable body sizes: text-sm = 15px, text-xs = 14px (labels only go smaller). */
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.45;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.4;
 }
 
 body {
-  background: var(--background);
+  /* Dark stone blocks: 32px tiles, darker seams, a faint checker of lighter blocks. */
+  background-color: var(--background);
+  background-image:
+    linear-gradient(rgb(0 0 0 / 0.35) 2px, transparent 2px),
+    linear-gradient(90deg, rgb(0 0 0 / 0.35) 2px, transparent 2px),
+    conic-gradient(rgb(255 255 255 / 0.025) 25%, transparent 0 50%, rgb(255 255 255 / 0.025) 0 75%, transparent 0);
+  background-size: 32px 32px, 32px 32px, 64px 64px;
   color: var(--foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+@layer base {
+  /* Text sitting straight on the stone turns light... */
+  main {
+    color: var(--on-stone);
+    --color-zinc-400: #b9b3a6;
+    --color-zinc-500: #cfc9bc;
+    --color-zinc-600: #ddd7ca;
+    --color-zinc-700: #e9e3d6;
+  }
+  /* ...while anything with its own background (panels, chips, tiles) keeps dark-on-light. */
+  main :where([class*="bg-"], section, details, form, table, .panel) {
+    color: var(--foreground);
+    --color-zinc-400: var(--z400);
+    --color-zinc-500: var(--z500);
+    --color-zinc-600: var(--z600);
+    --color-zinc-700: var(--z700);
+  }
+  main :where(input, select, textarea) {
+    border: 2px solid #000;
+    background: #fff;
+  }
+}
+
+/* Square corners everywhere: it's a block world. */
+main *,
+header *,
+footer * {
+  border-radius: 0 !important;
+}
+
+/* Tiny arbitrary sizes from older markup, lifted to readable. */
+main .text-\[10px\] {
+  font-size: 12px;
+}
+main .text-\[11px\] {
+  font-size: 13px;
+}
+
+/* Panel: the brutalist card. */
+.panel,
+.card-chunky {
+  border: 3px solid #000;
+  background: var(--color-paper);
+  box-shadow: 4px 4px 0 0 #000;
+}
+
+/* Buttons press down: the shadow shrinks as the block moves into it. */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 3px solid #000;
+  box-shadow: 3px 3px 0 0 #000;
+  font-weight: 700;
+  padding: 0.35rem 0.8rem;
+  transition: transform 60ms, box-shadow 60ms;
+  background: var(--color-paper);
+  color: var(--foreground);
+}
+.btn:hover {
+  filter: brightness(1.06);
+}
+.btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 0 0 0 0 #000;
+}
+.btn-go {
+  background: var(--color-grass);
+  color: #0c1a04;
+}
+.btn-gold {
+  background: var(--color-gold);
+}
+.btn-danger {
+  background: var(--color-redstone);
+  color: #fff;
+}
+.btn-sm {
+  padding: 0.15rem 0.5rem;
+  border-width: 2px;
+  box-shadow: 2px 2px 0 0 #000;
+  font-size: 0.8125rem;
+}
+.btn-sm:active {
+  transform: translate(2px, 2px);
+}
+
+/* Older dark buttons and links pick up the same block style without touching their logic. */
+main :is(button, a).bg-zinc-900,
+main button.bg-emerald-600,
+main button.bg-indigo-600 {
+  background: var(--color-grass);
+  color: #0c1a04;
+  border: 3px solid #000;
+  box-shadow: 3px 3px 0 0 #000;
+  font-weight: 700;
+}
+main :is(button, a).bg-zinc-900:active,
+main button.bg-emerald-600:active,
+main button.bg-indigo-600:active {
+  transform: translate(3px, 3px);
+  box-shadow: none;
+}
+main button[class*="border-zinc-3"] {
+  border: 2px solid #000;
+  background: var(--color-paper);
+  box-shadow: 2px 2px 0 0 #000;
+}
+main button[class*="border-zinc-3"]:active {
+  transform: translate(2px, 2px);
+  box-shadow: none;
+}
+
+/* Pixel titles and numbers wrap instead of overflowing. */
+.font-pixel {
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+/* Pixel icons stay crisp. */
+.px-icon {
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+  flex-shrink: 0;
+}
+.btn-lg {
+  padding: 0.55rem 1rem;
+  font-size: 1.05rem;
 }

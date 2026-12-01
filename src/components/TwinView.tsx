@@ -52,7 +52,8 @@ import {
 import { MATERIAL, materialFor, notesCoverage } from "@/lib/rag/courses";
 import type { AppState, Course } from "@/lib/types";
 import { STRENGTH_TONE } from "./SubjectsView";
-import { Badge, Card, CourseChip, Loading } from "./ui";
+import { Badge, Card, Chip, CourseChip, InventorySlot, Loading, SegmentedBar, Tabs, type IconName } from "./ui";
+import { TwinStage } from "./twin3d/TwinStage";
 
 const LEVEL_TONE: Record<Level, "red" | "amber" | "green"> = { beginner: "red", intermediate: "amber", advanced: "green" };
 const TAG_STYLE: Record<SourceTag, string> = {
@@ -86,25 +87,14 @@ export function TwinView() {
 
 function TwinInner({ s, twin }: { s: AppState; twin: Twin }) {
   return (
-    <div className="space-y-6">
-      <ProfileCard s={s} twin={twin} />
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
-          <Traits s={s} twin={twin} />
-          <WhatWorks twin={twin} />
+    <div className="space-y-5">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        <div>
+          <TwinStage />
         </div>
-        <div className="space-y-6">
-          <UpdatePanel s={s} twin={twin} />
-          <Timeline twin={twin} />
-        </div>
+        <CharacterSheet s={s} twin={twin} />
       </div>
-      <SubjectProfiles s={s} twin={twin} />
-      <section className="space-y-3">
-        <h2 className="text-lg font-semibold tracking-tight">Your courses</h2>
-        {s.courses.map((c) => (
-          <CourseCard key={c.id} course={c} twin={twin} defaultOpen={c.id === "llm"} />
-        ))}
-      </section>
+      <TwinTabs s={s} twin={twin} />
       <p className="text-[11px] leading-snug text-zinc-500">{PRIVACY_NOTE}</p>
     </div>
   );
@@ -112,7 +102,7 @@ function TwinInner({ s, twin }: { s: AppState; twin: Twin }) {
 
 // ---------------- profile card ----------------
 
-function ProfileCard({ s, twin }: { s: AppState; twin: Twin }) {
+function CharacterSheet({ s, twin }: { s: AppState; twin: Twin }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const asked = useRef(false);
@@ -143,8 +133,6 @@ function ProfileCard({ s, twin }: { s: AppState; twin: Twin }) {
     }
   }, [twin.summary]);
 
-  const counts = { you: 0, inferred: 0, usage: 0, chat: 0, edited: Object.keys(twin.edited).length };
-  for (const v of Object.values(twin.sources)) counts[v]++;
   const b = twin.behaviour;
   const a = approachSummary(twin);
   const chips = [
@@ -156,29 +144,28 @@ function ProfileCard({ s, twin }: { s: AppState; twin: Twin }) {
 
   return (
     <Card className="overflow-hidden p-0">
-      <div className="bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-4 text-white">
+      <div className="border-b-[3px] border-black bg-bedrock px-4 py-3 text-paper">
         <div className="flex flex-wrap items-center gap-3">
-          <div className="grid h-12 w-12 place-items-center rounded-full bg-white/20 text-lg font-semibold">{(s.isDemo ? "D" : s.profile.name[0] ?? "Y").toUpperCase()}</div>
-          <div>
-            <h1 className="text-xl font-semibold tracking-tight">Your Twin</h1>
-            <p className="text-xs text-indigo-100">
+          <div className="min-w-0">
+            <h1 className="font-pixel text-base text-gold [text-shadow:3px_3px_0_#000] sm:text-lg">Your Twin</h1>
+            <p className="mt-1 text-xs text-[#d6d0c2]">
               {s.isDemo ? "Demo student" : s.profile.name} · {s.profile.program} · year {s.profile.year}
               {twin.context.weekOfSemester ? ` · week ${twin.context.weekOfSemester}` : ""}
             </p>
           </div>
           <div className="ml-auto text-right text-sm">
-            <div className="text-2xl font-semibold">{twin.academics.cgpa ?? "–"}</div>
-            <div className="text-xs text-indigo-100">CGPA{twin.academics.targetCgpa ? ` → aiming for ${twin.academics.targetCgpa}` : ""}</div>
+            <div className="font-pixel text-lg text-gold">{twin.academics.cgpa ?? "–"}</div>
+            <div className="mt-1 text-xs text-[#d6d0c2]">CGPA{twin.academics.targetCgpa ? ` → aiming for ${twin.academics.targetCgpa}` : ""}</div>
           </div>
         </div>
         <p className="mt-3 text-base font-medium leading-snug">“{busy && !twin.summary ? fallbackSummary(twin) : (twin.summary?.text ?? fallbackSummary(twin))}”</p>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-indigo-100">
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[#d6d0c2]">
           <span>{twin.summary ? "AI summary of your twin" : "Summary from your twin's fields"}</span>
           {busy ? (
             <span className="animate-pulse">{busy}</span>
           ) : (
             stale && (
-              <button onClick={() => void refresh()} className="rounded bg-white/15 px-2 py-0.5 hover:bg-white/25">
+              <button onClick={() => void refresh()} className="btn btn-sm btn-gold">
                 {twin.summary ? "Your twin changed: refresh summary" : "Write AI summary"}
               </button>
             )
@@ -186,19 +173,15 @@ function ProfileCard({ s, twin }: { s: AppState; twin: Twin }) {
           {err && <span className="text-amber-200">{err}</span>}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-2 px-5 py-3 text-xs">
-        {chips.map((c) => (
-          <span key={c} className="rounded-full bg-zinc-100 px-2.5 py-1 text-zinc-700">
-            {c}
-          </span>
-        ))}
-        <span className="ml-auto flex flex-wrap gap-1.5 text-[11px]">
-          <Tag tag="you told us" n={counts.you} />
-          <Tag tag="inferred" n={counts.inferred} />
-          <Tag tag="learned from usage" n={counts.usage} />
-          <Tag tag="inferred from chat" n={counts.chat} />
-          {counts.edited > 0 && <Tag tag="set by you" n={counts.edited} />}
-        </span>
+      <div className="space-y-3 px-4 py-3">
+        {chips.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {chips.map((c) => (
+              <Chip key={c}>{c}</Chip>
+            ))}
+          </div>
+        )}
+        <SubjectStats s={s} twin={twin} />
       </div>
     </Card>
   );
@@ -266,49 +249,193 @@ function Traits({ s, twin }: { s: AppState; twin: Twin }) {
     { path: "doubts.phrasing", label: "How you ask questions", value: twin.doubts.phrasing ?? "not known yet", usage: "Learned from the questions you ask in the doubt chat.", editor: (d) => <EditSelect value={twin.doubts.phrasing ?? ""} options={["", ...PHRASINGS]} onSave={(v) => (setTwin((t) => editPhrasing(t, (v || null) as Twin["doubts"]["phrasing"])), d())} /> },
   ];
   return (
-    <Card className="space-y-5">
+    <div className="space-y-4">
       <TraitGroup title="How you work" hint={`Learned from ${b.basedOnTasks} finished tasks`} twin={twin} items={work} />
       <TraitGroup title="Goals" twin={twin} items={goals} />
       <TraitGroup title="How you learn" hint="Global defaults: each subject below can override them" twin={twin} items={learn} />
-    </Card>
-  );
-}
-
-function TraitGroup({ title, hint, twin, items }: { title: string; hint?: string; twin: Twin; items: TraitDef[] }) {
-  return (
-    <div>
-      <div className="mb-1 flex items-baseline gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {hint && <span className="text-[11px] text-zinc-400">{hint}</span>}
-      </div>
-      <ul className="divide-y divide-zinc-100">
-        {items.map((it) => (
-          <TraitRow key={it.path} twin={twin} item={it} />
-        ))}
-      </ul>
     </div>
   );
 }
 
-function TraitRow({ twin, item }: { twin: Twin; item: TraitDef }) {
+const PERK_ICON: Record<string, IconName> = {
+  "behaviour.eveOfDeadline": "flame",
+  "behaviour.procrastination": "flame",
+  "behaviour.estimateFactor": "hourglass",
+  "behaviour.adherence": "check",
+  "behaviour.deferralRate": "hourglass",
+  "behaviour.sessionLengthMin": "clock",
+  "behaviour.preferredStudyTime": "clock",
+  "behaviour.weekendWorker": "check",
+  "goals.primary": "shield",
+  "academics.cgpa": "shield",
+  "academics.targetCgpa": "shield",
+  "goals.hoursPerWeek": "clock",
+  "context.weekOfSemester": "clock",
+  "goals.constraints": "shield",
+  "learning.styles": "bulb",
+  "learning.depth": "book",
+  "learning.mathComfort": "bulb",
+  "learning.prefersCode": "book",
+  "doubts.phrasing": "bulb",
+};
+
+/** A group of perks as inventory slots; clicking one opens its reason, source and editor below the grid. */
+function TraitGroup({ title, hint, twin, items }: { title: string; hint?: string; twin: Twin; items: TraitDef[] }) {
+  const [sel, setSel] = useState<string | null>(null);
+  const item = items.find((x) => x.path === sel);
+  return (
+    <div>
+      <h3 className="mb-2 font-pixel text-[10px]" title={hint}>
+        {title}
+      </h3>
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        {items.map((it) => {
+          const words = it.value.length > 7 && !/^[\d.,×%/ –-]+(min|h)?$/.test(it.value);
+          return (
+            <InventorySlot
+              key={it.path}
+              icon={PERK_ICON[it.path]}
+              value={it.value}
+              sansValue={words}
+              label={it.label}
+              tone={sourceTag(twin, it.path) === "set by you" ? "warn" : "plain"}
+              onClick={() => setSel(sel === it.path ? null : it.path)}
+              active={sel === it.path}
+              title="Show why, the source, and edit"
+            />
+          );
+        })}
+      </div>
+      {item && <PerkDetail twin={twin} item={item} />}
+    </div>
+  );
+}
+
+function PerkDetail({ twin, item }: { twin: Twin; item: TraitDef }) {
   const [editing, setEditing] = useState(false);
   const tag = sourceTag(twin, item.path);
   return (
-    <li className="py-2">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-xs text-zinc-500">{item.label}</span>
-            {!editing && <span className="text-sm font-medium text-zinc-900">{item.value}</span>}
-          </div>
-          {editing ? <div className="mt-1">{item.editor(() => setEditing(false))}</div> : <p className="text-[11px] text-zinc-500">{reasonFor(twin, item.path, item.usage)}</p>}
-        </div>
+    <div className="mt-2.5 border-[3px] border-black bg-white p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-semibold">{item.label}</span>
+        <span className="text-sm text-zinc-700">{item.value}</span>
         <Tag tag={tag} />
-        <button onClick={() => setEditing(!editing)} className="text-[11px] text-indigo-600 hover:underline">
+        <button type="button" onClick={() => setEditing(!editing)} className="btn btn-sm ml-auto">
           {editing ? "Cancel" : "Edit"}
         </button>
       </div>
-    </li>
+      {editing ? <div className="mt-2">{item.editor(() => setEditing(false))}</div> : <p className="mt-1 text-sm text-zinc-600">{reasonFor(twin, item.path, item.usage)}</p>}
+    </div>
+  );
+}
+
+// ---------------- character sheet: subject bars, topic chips, tabs ----------------
+
+const STRENGTH_BAR: Record<Strength, string> = { weak: "#d7263d", "weak-to-intermediate": "#f2b705", intermediate: "#4dd9e8", strong: "#5da130" };
+
+/** One XP-style bar per subject (8 blocks, 2 per strength step). Reason on hover. */
+function SubjectStats({ s, twin }: { s: AppState; twin: Twin }) {
+  return (
+    <ul className="space-y-2">
+      {s.courses.map((c) => {
+        const st = subjectStrength(twin, c.id);
+        return (
+          <li key={c.id} title={`${st.why} (${st.tag})`}>
+            <div className="mb-1 flex items-center gap-2">
+              <CourseChip course={c} />
+              <span className="ml-auto font-pixel text-[10px] uppercase">{st.level.replace("weak-to-intermediate", "weak+")}</span>
+            </div>
+            <SegmentedBar filled={(STRENGTHS.indexOf(st.level) + 1) * 2} segments={8} color={STRENGTH_BAR[st.level]} label={`${c.title} strength`} />
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const LEVEL_CHIP: Record<Level, "red" | "amber" | "green"> = { beginner: "red", intermediate: "amber", advanced: "green" };
+
+/** Topic levels as compact chips: weak and strong ones by default, all on request. */
+function TopicBadges({ s, twin }: { s: AppState; twin: Twin }) {
+  const [all, setAll] = useState(false);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-1.5">
+        {LEVELS.map((l) => (
+          <Chip key={l} tone={LEVEL_CHIP[l]}>
+            {l}
+          </Chip>
+        ))}
+        <button type="button" onClick={() => setAll(!all)} className="btn btn-sm ml-auto">
+          {all ? "Only weak + strong" : "Show all"}
+        </button>
+      </div>
+      {s.courses.map((c) => {
+        const levels = c.topics.map((t) => ({ name: t.name, est: topicLevel(twin, c.id, t.name) }));
+        const shown = all ? levels : levels.filter((x) => x.est.level !== "intermediate");
+        return (
+          <div key={c.id} className="flex flex-wrap items-center gap-1.5">
+            <CourseChip course={c} />
+            {shown.length === 0 ? (
+              <span className="text-xs text-zinc-500">{levels.length ? `${levels.length} topics, all intermediate` : "no topics yet"}</span>
+            ) : (
+              shown.map((x) => (
+                <Chip key={x.name} tone={LEVEL_CHIP[x.est.level]} title={`${x.est.level} · ${x.est.tag}: ${x.est.why}`} className="max-w-[14rem]">
+                  {x.name}
+                </Chip>
+              ))
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+type TwinTab = "perks" | "topics" | "works" | "learned" | "update";
+
+/** Everything below the hero, one tab at a time. */
+function TwinTabs({ s, twin }: { s: AppState; twin: Twin }) {
+  const [tab, setTab] = useState<TwinTab>("perks");
+  return (
+    <div className="space-y-3">
+      <Tabs<TwinTab>
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "perks", label: "Perks", icon: "shield" },
+          { id: "topics", label: "Topic levels", icon: "book" },
+          { id: "works", label: "What works", icon: "bulb" },
+          { id: "learned", label: "What Ahead learned", icon: "check", count: twin.pending.length },
+          { id: "update", label: "Update your twin", icon: "hourglass" },
+        ]}
+      />
+      {tab === "perks" && (
+        <Card>
+          <Traits s={s} twin={twin} />
+        </Card>
+      )}
+      {tab === "topics" && (
+        <>
+          <Card>
+            <TopicBadges s={s} twin={twin} />
+          </Card>
+          <section className="space-y-3">
+            {s.courses.map((c) => (
+              <CourseCard key={c.id} course={c} twin={twin} defaultOpen={false} />
+            ))}
+          </section>
+        </>
+      )}
+      {tab === "works" && (
+        <>
+          <WhatWorks twin={twin} />
+          <SubjectProfiles s={s} twin={twin} />
+        </>
+      )}
+      {tab === "learned" && <Timeline twin={twin} />}
+      {tab === "update" && <UpdatePanel s={s} twin={twin} />}
+    </div>
   );
 }
 
@@ -385,7 +512,7 @@ function WhatWorks({ twin }: { twin: Twin }) {
   const f = twin.approaches.failed;
   return (
     <Card>
-      <h2 className="text-sm font-semibold">What works for you, across all subjects</h2>
+      <h2 className="font-pixel text-xs">What works for you, across all subjects</h2>
       <p className="mb-3 text-[11px] text-zinc-500">From your answers to the doubt chat&apos;s check questions in every subject: an approach &quot;landed&quot; when you got the check right after it. A subject&apos;s own results (below) win over these inside that subject.</p>
       <ul className="grid gap-2 sm:grid-cols-2">
         {STYLES.map((st) => {
@@ -432,7 +559,7 @@ function Timeline({ twin }: { twin: Twin }) {
   const items = [...twin.history].reverse();
   return (
     <Card>
-      <h2 className="text-sm font-semibold">What Ahead has learned</h2>
+      <h2 className="font-pixel text-xs">What Ahead has learned</h2>
       <p className="mb-3 text-[11px] text-zinc-500">After each doubt-chat session the Twin Curator proposes updates, quoting what you said. Nothing changes until you accept.</p>
       {twin.pending.length > 0 && (
         <Link href={`/course/${twin.pending[0]!.courseId}`} className="mb-3 block rounded-md bg-indigo-50 px-2 py-1.5 text-xs text-indigo-800 hover:bg-indigo-100">
@@ -471,7 +598,7 @@ function CourseCard({ course, twin, defaultOpen }: { course: Course; twin: Twin;
   const levels = names.map((n) => topicLevel(twin, course.id, n));
   const mix = LEVELS.map((l) => [l, levels.filter((x) => x.level === l).length] as const);
   return (
-    <details open={defaultOpen} className="group rounded-xl border border-zinc-200 bg-white shadow-sm">
+    <details open={defaultOpen} className="group card-chunky">
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-3 px-5 py-3">
         <CourseChip course={course} />
         <span className="font-medium">{course.title}</span>
@@ -783,7 +910,7 @@ function UpdatePanel({ s, twin }: { s: AppState; twin: Twin }) {
   return (
     <Card className="space-y-3">
       <div>
-        <h2 className="text-sm font-semibold">Update your twin</h2>
+        <h2 className="font-pixel text-xs">Update your twin</h2>
         <p className="text-[11px] text-zinc-500">Any time in the semester: new grades, a rough week, a change of plan.</p>
       </div>
       <div className="flex gap-1 text-xs">
@@ -886,7 +1013,7 @@ function SubjectProfiles({ s, twin }: { s: AppState; twin: Twin }) {
   return (
     <section className="space-y-3">
       <div>
-        <h2 className="text-lg font-semibold tracking-tight">Your twin, per subject</h2>
+        <h2 className="font-pixel text-sm text-gold [text-shadow:2px_2px_0_#000]">Your twin, per subject</h2>
         <p className="text-xs text-zinc-500">
           Each subject keeps its own strength, explanation style, what worked, recurring confusions and notes coverage. Anything not set falls back to your global defaults above (marked &quot;default&quot;). The Twin Curator only updates the subject a chat was about.
         </p>

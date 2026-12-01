@@ -34,6 +34,18 @@ NOT re-run (it would clobber the user's running dev server's `.next`). Store key
   shows real numbers only after the LLM re-ingest; `npm run build` check; README (subjects, isolation check, per-subject twin, demo seed
   decisions, which model built what).
 
+### Voxel twin UI + stone theme (Dec 1 ~04:30, no LLM calls)
+- `/twin` hero: `components/twin3d/` (`studentModel.ts` = original voxel student + pedestal + room, no three import;
+  `TwinScene.tsx` = r3f scene, idle turn + drag; `TwinStage.tsx` = `next/dynamic` ssr:false + WebGL check + static SVG front view).
+  Beside it the character sheet (`CharacterSheet` in TwinView: summary, subject stat bars, traits as perks with edits, topic badges).
+- Design system "voxel-brutalist" (user-directed): `globals.css` tokens (grass/dirt/stone/bedrock/gold/diamond/redstone/paper/ink),
+  `.panel`, `.btn` (+ `btn-go/gold/danger/sm/lg`, press-down), square corners app-wide, text-sm=15px/text-xs=14px, `main` remaps zinc
+  400-700 to light only on the stone. `ui.tsx` kit: Panel, PixelIcon (original 8×8 icons), InventorySlot, SegmentedBar, Chip, Tabs,
+  Expand, PageTitle, SectionTitle. Pixel font for titles + big numbers only, never sentences.
+  Today = HUD slots + task tiles + risk tiles (why/recovery on click, crunch + fix-all merged strip). Twin = hero (3D + summary +
+  subject bars) then Tabs. Predicted questions + topic map = tiles with expand. Deps added: three, @react-three/fiber,
+  @react-three/postprocessing, postprocessing, @types/three. Never call the style "Minecraft" anywhere.
+
 ### Multi-subject + per-subject twin (Dec 1 ~04:30, no LLM calls used)
 - **Subjects:** `MATERIAL` in `rag/courses.ts` = llm (`intro-to-llms/`), os (`os/`), ppl (`popl/`), toc (`toc/`), each with its own
   folder (`transcripts/ slides/ tutorials/ notes/ papers/ past-papers/`, `.gitkeep`, contents gitignored), Qdrant collection

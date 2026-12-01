@@ -24,9 +24,9 @@ export function PlanView() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Your plan</h1>
-        <p className="text-sm text-zinc-500">
-          Rebuilt automatically every time you finish, skip or miss something. Hours include your {factorText(f.factor)} personal factor.
+        <h1 className="font-pixel text-base text-gold [text-shadow:3px_3px_0_#000] sm:text-lg">Your plan</h1>
+        <p className="text-sm text-zinc-500" title="Rebuilt automatically every time you finish, skip or miss something.">
+          Auto-rebuilt · hours include your {factorText(f.factor)} pace factor
         </p>
       </div>
 
@@ -41,9 +41,9 @@ export function PlanView() {
         const days = rangeDays(start, addDays(start, 6));
         return (
           <Card key={start}>
-            <h2 className="mb-3 font-medium">
+            <h2 className="mb-3 font-pixel text-xs">
               Week of {formatDayMonth(start)}
-              {w === 0 && <span className="ml-2 text-xs font-normal text-zinc-500">this week</span>}
+              {w === 0 && <span className="ml-2 border-2 border-black bg-gold px-1 font-sans text-xs font-bold">this week</span>}
             </h2>
             <div className="grid gap-2 sm:grid-cols-7">
               {days.map((d) => {
@@ -54,8 +54,8 @@ export function PlanView() {
                 return (
                   <div
                     key={d}
-                    className={`min-h-28 rounded-lg border p-2 text-xs ${
-                      d === s.today ? "border-zinc-900" : "border-zinc-200"
+                    className={`min-h-28 border-2 p-2 text-xs ${
+                      d === s.today ? "border-black bg-amber-50 shadow-[3px_3px_0_#000]" : "border-black/30 bg-white"
                     } ${past ? "opacity-40" : ""}`}
                   >
                     <div className="mb-1 flex justify-between">
@@ -95,7 +95,7 @@ function TunedCard({ s }: { s: AppState }) {
   return (
     <Card className="border-indigo-200">
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <h2 className="font-medium">Tuned to your twin</h2>
+        <h2 className="font-pixel text-xs">Tuned to your twin</h2>
         <Link href="/twin" className="text-xs text-indigo-600 hover:underline">
           change what Ahead knows →
         </Link>
@@ -123,7 +123,7 @@ function TbaCard({ s }: { s: AppState }) {
     update((x) => replan({ ...x, assessments: x.assessments.map((a) => (a.id === id ? { ...a, date, dateStatus: "fixed" as const } : a)) }));
   return (
     <Card>
-      <h2 className="font-medium">Dates still TBA</h2>
+      <h2 className="font-pixel text-xs">Dates still TBA</h2>
       <p className="mb-3 text-xs text-zinc-500">The handout didn&apos;t give a date, so these aren&apos;t planned yet. Add the date once it&apos;s announced.</p>
       <ul className="space-y-2 text-sm">
         {tba.map((a) => (
