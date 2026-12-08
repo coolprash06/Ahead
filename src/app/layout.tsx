@@ -22,7 +22,7 @@ const pixel = Press_Start_2P({
 
 export const metadata: Metadata = {
   title: `${APP_NAME}: ${TAGLINE}`,
-  description: "An AI planner for university students that forecasts crunch weeks, warns before work slips, and predicts likely exam topics.",
+  description: "An AI tutor for Intro to LLMs: answers your questions from the course material, with citations, and adapts to how you learn.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

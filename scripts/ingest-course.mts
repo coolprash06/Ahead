@@ -1,14 +1,16 @@
-// Re-ingest a course's material into Qdrant and re-derive its topic map.
+// Re-ingest the course material into Qdrant and re-derive its topic map.
 //
-//   npm run ingest                       (all courses in src/lib/rag/courses.ts)
-//   npm run ingest -- llm                (one course: id or folder name, e.g. llm, os, popl / ppl, toc)
-//   npm run ingest -- llm --dry-run      (read + chunk only: prints sources, chunks, figures; no AI, no Qdrant)
-//   npm run ingest -- llm --no-images    (skip figure captions)
-//   npm run ingest -- llm --no-topics    (re-index only, keep the current topic map; chunks get no topic tags)
+//   npm run ingest
+//   npm run ingest -- --dry-run      (read + chunk only: prints sources, chunks, figures; no AI, no Qdrant)
+//   npm run ingest -- --no-images    (skip figure captions)
+//   npm run ingest -- --no-topics    (re-index only, keep the current topic map; chunks get no topic tags)
+//   npm run ingest -- --textbook     (ONLY add or refresh the textbook sections of src/lib/rag/textbook.ts; everything
+//                                     else in the index stays; no AI calls; add --dry-run to preview)
 //
-// 1. Reads data/courses/<dir>/ (see src/lib/rag/material.ts): transcripts/*.txt, slides/*.pdf (any name),
-//    tutorials/*.pdf (like slides), notes/*.md (Obsidian), papers/*.pdf (abstract = low-weight chunk; body indexed for "discussed in detail").
-// 2. Figures: every ![[image.png]] embedded in a note is captioned once by the vision model
+// 1. Reads data/courses/<dir>/ (see src/lib/rag/material.ts): transcripts, slides, tutorials, notes (Obsidian), papers
+//    (abstract; body indexed for "discussed in detail"), and the textbooks already in the manifest (their page ranges
+//    only: no figures, no topics).
+// 2. Figures: every ![[image.png]] embedded in a note (and, for uploads that asked for it, every picture in the PDF) is captioned once by the vision model
 //    (qwen/qwen3.8-27b), cached by file hash in data/courses/<dir>/.cache/captions.json, and indexed as a
 //    chunk = caption + the note text around it. Failures are skipped with a warning.
 // 3. Topics (build model: BUILD_MODEL, default Gemini Flash; samples per segment, not full text):
@@ -23,40 +25,30 @@
 //    once, so re-running after a crash skips finished sources (a changed file changes its prompt = re-done).
 //    Paper body chunks inherit their paper abstract's topics and never count toward a topic's chunkCount.
 // 4. Recreates the Qdrant collection and upserts every chunk (hybrid: dense MiniLM + BM25).
-// 5. Writes src/lib/rag/generated/<dir>.json (sources + topic map, no material text).
+// 5. Writes src/lib/rag/generated/<dir>.json (topic map) and <dir>.resources.json (sources; chapter tags are kept).
+//    No material text in either.
 
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
-import { BUILD_MODEL, describeImage, extractJson, isDailyQuotaMessage, isGemini, VISION_MODEL } from "../src/lib/llm";
-import { MATERIAL, resolveCourseId, type MaterialMeta, type MaterialSource, type MaterialTopic } from "../src/lib/rag/courses";
-import { citeLabel, loadMaterial, type Chunk, type ImageRef, type Source } from "../src/lib/rag/material";
+import { BUILD_MODEL, extractJson, isGemini } from "../src/lib/llm";
+import { MATERIAL, type MaterialMeta, type MaterialTopic, type Source, type SourceKind } from "../src/lib/rag/courses";
+import { captionFigures, indexSource, patient, sourceEntry, toPoints } from "../src/lib/rag/indexing";
+import { loadManifest, updateManifest } from "../src/lib/rag/manifest";
+import { citeLabel, loadMaterial, loadSource, type Chunk } from "../src/lib/rag/material";
 import { recreateCollection, upsertTexts } from "../src/lib/rag/qdrant";
+import { TEXTBOOK } from "../src/lib/rag/textbook";
 
 process.env.LLM_NO_FALLBACK = "1"; // topic quality: the build model only (BUILD_MODEL, default Gemini Flash), we wait out per-minute limits instead
 const MIN_COVERAGE = 0.9;
 // Listing chars per merge call: Groq free tier ~8k tokens/min -> ~2.3k tokens; Gemini has room for the whole list in
 // one call (a single global view also groups better than batches).
 const MERGE_BUDGET_CHARS = isGemini(BUILD_MODEL()) ? 40_000 : 9000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const log = (msg: string) => console.log(`  ${msg}`);
 const clean = (s: string) => s.replace(/[‐-―]/g, "-").replace(/\s+/g, " ").trim();
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 48);
 const norm = (s: string) => clean(s).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
-async function patient<T>(label: string, fn: () => Promise<T>): Promise<T> {
-  for (let i = 0; ; i++) {
-    try {
-      return await fn();
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      // Daily quota: waiting won't help. Stop now; finished steps are cached, so a re-run resumes here.
-      if (i >= 5 || isDailyQuotaMessage(msg)) throw err;
-      console.log(`  ${label}: ${msg.slice(0, 160)}; waiting 25s (rate limit)…`);
-      await sleep(25_000);
-    }
-  }
-}
 
 // ---------- resumable LLM steps ----------
 // Every topic/merge call is cached by (model + prompt) in data/courses/<dir>/.cache/topics.json, so a run that
@@ -66,80 +58,30 @@ let stepFile = "";
 let steps: Record<string, unknown> = {};
 let stepHits = 0;
 
+/** Which model produced each step this run used (cached or fresh): written into the topic map as `models`. */
+const usedModels = new Map<string, number>();
+// BUILD_CACHE_MODELS=a,b: also reuse cached steps another model already finished (e.g. after one model's daily
+// quota ran out mid-run). The topic map then records every model that built it, so a mix is never silent.
+const CACHE_MODELS = (process.env.BUILD_CACHE_MODELS ?? "").split(",").map((m) => m.trim()).filter(Boolean);
+
 async function buildJson<T>(label: string, opts: Omit<Parameters<typeof extractJson<T>>[0], "model">): Promise<{ data: T }> {
   const model = BUILD_MODEL();
-  const key = createHash("sha256").update([model, opts.schemaName, opts.system, opts.user].join("\n")).digest("hex").slice(0, 32);
-  if (key in steps) {
-    stepHits++;
-    return { data: opts.schema.parse(steps[key]) };
+  const keyFor = (m: string) => createHash("sha256").update([m, opts.schemaName, opts.system, opts.user].join("\n")).digest("hex").slice(0, 32);
+  for (const m of [model, ...CACHE_MODELS]) {
+    const k = keyFor(m);
+    if (k in steps) {
+      stepHits++;
+      usedModels.set(m, (usedModels.get(m) ?? 0) + 1);
+      return { data: opts.schema.parse(steps[k]) };
+    }
   }
-  const { data } = await patient(label, () => extractJson({ ...opts, model }));
+  const key = keyFor(model);
+  const { data } = await patient(label, () => extractJson({ ...opts, model }), log);
+  usedModels.set(model, (usedModels.get(model) ?? 0) + 1);
   steps[key] = data;
   await mkdir(path.dirname(stepFile), { recursive: true });
   await writeFile(stepFile, JSON.stringify(steps) + "\n");
   return { data };
-}
-
-// ---------- figures ----------
-
-let courseTitle = "";
-
-async function captionFigures(courseDir: string, images: ImageRef[], sources: Source[]): Promise<Chunk[]> {
-  const cacheFile = path.join(courseDir, ".cache", "captions.json");
-  const cache: Record<string, string> = JSON.parse(await readFile(cacheFile, "utf8").catch(() => "{}"));
-  const out: Chunk[] = [];
-  let made = 0;
-  let failed = 0;
-  for (const [i, ref] of images.entries()) {
-    const file = path.join(courseDir, "notes", ref.file);
-    const bytes = await readFile(file).catch(() => null);
-    if (!bytes) {
-      console.log(`  figure ${ref.file}: file not found in notes/, skipped`);
-      continue;
-    }
-    const hash = createHash("sha256").update(bytes).digest("hex");
-    if (!cache[hash]) {
-      const ext = path.extname(ref.file).slice(1).toLowerCase().replace("jpg", "jpeg");
-      try {
-        const caption = await patient(`caption ${ref.file}`, () =>
-          describeImage(
-            `data:image/${ext};base64,${bytes.toString("base64")}`,
-            `This image is from a student's notes for a university "${courseTitle}" course (note: "${ref.noteTitle}"${ref.section ? `, section "${ref.section}"` : ""}). ` +
-              "Describe it in detail for someone who cannot see it: what kind of figure it is (diagram, slide, chart, table, equation, screenshot), " +
-              "ALL readable text, labels and formulas, and how the parts connect (arrows, flow, layers). Then one sentence on the concept it illustrates. " +
-              "Plain text, no preamble, at most 200 words.",
-          ),
-        );
-        if (!caption) throw new Error("empty caption");
-        cache[hash] = clean(caption);
-        made++;
-        await mkdir(path.dirname(cacheFile), { recursive: true });
-        await writeFile(cacheFile, JSON.stringify(cache, null, 2) + "\n");
-      } catch (err) {
-        failed++;
-        console.log(`  figure ${ref.file}: caption failed (${err instanceof Error ? err.message.slice(0, 80) : "error"}), skipped`);
-        continue;
-      }
-    }
-    const src = sources.find((s) => s.key === ref.source)!;
-    const n = out.filter((c) => c.source === ref.source).length + 1;
-    out.push({
-      id: `${ref.source}-img${n}`,
-      source: ref.source,
-      kind: "image",
-      lecture: null,
-      title: src.title,
-      section: ref.section,
-      page: null,
-      text: `Figure: ${cache[hash]}\nContext from the note: ${ref.before} [figure] ${ref.after}`.slice(0, 2200),
-      weight: 1,
-      paper: null,
-      image: ref.file,
-    });
-    if ((i + 1) % 5 === 0) console.log(`  figures: ${i + 1}/${images.length}`);
-  }
-  console.log(`  figures: ${out.length}/${images.length} indexed (${made} newly captioned by ${VISION_MODEL()}, ${failed} failed, rest from cache)`);
-  return out;
 }
 
 // ---------- a. per-source topics ----------
@@ -273,7 +215,7 @@ function topicCount(u: Unit): string {
 }
 
 /** The topic-step prompt for one unit (exported for the token audit: eval/out/token-audit.mts). */
-export function unitPrompt(u: Unit, title = courseTitle) {
+export function unitPrompt(u: Unit, title = MATERIAL.title) {
   const segs = segmentsOf(u);
   const header = runningHeader(u.chunks);
   return {
@@ -315,7 +257,7 @@ async function unitTopics(u: Unit) {
   return topics;
 }
 
-/** Units the topic step reads (paper bodies are left out: they inherit their abstract's topics). */
+/** Units the topic step reads. Left out: paper bodies (they inherit their abstract's topics) and textbooks (the topic map is the lectures'). */
 export function buildUnits(sources: Source[], chunks: Chunk[]): Unit[] {
   const units: Unit[] = [];
   let sN = 0;
@@ -362,6 +304,11 @@ export interface MergeContext {
   anchors: string[];
 }
 
+const CATCH_ALL = /^(additional|other|misc|miscellaneous|general|remaining|various|assorted|extra)\b|\b(topics|misc)$/i;
+/** More source topics than this in one group = an umbrella, not one topic (the largest real group is ~8). */
+const MAX_GROUP_ITEMS = 12;
+let catchAllRejected = 0;
+
 async function mergeOnce(items: { id: string; label: string; summary: string; members: string[] }[], label: string, ctx: MergeContext): Promise<Group[]> {
   const listing = items.map((it) => `${it.id} ${it.label}: ${it.summary}`).join("\n");
   const { data } = await buildJson(label, {
@@ -385,6 +332,13 @@ async function mergeOnce(items: { id: string; label: string; summary: string; me
   for (const t of data.topics) {
     const mine = t.members.map((x) => x.trim().toUpperCase()).filter((x) => byId.has(x) && !claimed.has(x));
     if (!mine.length) continue;
+    // Catch-all guard: a weak model can dump everything it couldn't place into "Additional topics". Such a
+    // group is not a topic: leave its items unclaimed so they are kept as their own topics below.
+    if (CATCH_ALL.test(clean(t.name)) || mine.length > MAX_GROUP_ITEMS) {
+      console.log(`  ${label}: rejected catch-all group "${clean(t.name)}" (${mine.length} items); its items stay separate`);
+      catchAllRejected++;
+      continue;
+    }
     mine.forEach((x) => claimed.add(x));
     groups.push({ name: clean(t.name), summary: clean(t.summary), members: mine.flatMap((x) => byId.get(x)!.members), prerequisites: t.prerequisites.map(clean) });
   }
@@ -405,7 +359,13 @@ export async function mergeTopics(lts: LectureTopic[], ctx: MergeContext, codeOf
   let groups: { name: string; summary: string; members: string[]; prerequisites?: string[] }[] = lts.map((t) => ({ name: t.name, summary: t.summary, members: [t.key] }));
   for (let round = 1; ; round++) {
     let items = asItems(groups, 160);
-    if (sizeOf(items) <= MERGE_BUDGET_CHARS) return mergeOnce(items, round === 1 ? "merge" : "merge final", ctx);
+    if (sizeOf(items) <= MERGE_BUDGET_CHARS) {
+      const before = catchAllRejected;
+      const out = await mergeOnce(items, round === 1 ? "merge" : "merge final", ctx);
+      if (catchAllRejected === before) return out;
+      // A catch-all was rejected: its items came back ungrouped. One more (guarded) pass over the result.
+      return mergeOnce(asItems(out, 160), "merge pass 2", ctx);
+    }
     if (round > 1 && sizeOf(asItems(groups, 90)) <= MERGE_BUDGET_CHARS * 1.3) {
       items = asItems(groups, 90); // close enough after batching: one final call with shorter summaries
       return mergeOnce(items, "merge final", ctx);
@@ -438,26 +398,28 @@ export async function mergeTopics(lts: LectureTopic[], ctx: MergeContext, codeOf
 
 // ---------- ingest ----------
 
-async function ingest(courseId: string, opts: { topics: boolean; images: boolean; dryRun: boolean }) {
-  const m = MATERIAL[courseId]!;
-  courseTitle = m.title;
+async function ingest(opts: { topics: boolean; images: boolean; dryRun: boolean }) {
+  const m = MATERIAL;
   const dir = path.join("data", "courses", m.dir);
   stepFile = path.join(dir, ".cache", "topics.json");
   steps = JSON.parse(await readFile(stepFile, "utf8").catch(() => "{}"));
   stepHits = 0;
   if (!opts.dryRun && opts.topics) console.log(`  topic model: ${BUILD_MODEL()} (BUILD_MODEL, default Gemini Flash); ${Object.keys(steps).length} cached step(s) in ${stepFile}`);
-  const { sources, lectures, chunks: textChunks, images } = await loadMaterial(dir);
-  const count = (k: Source["kind"]) => sources.filter((s) => s.kind === k).length;
+  const loaded = await loadMaterial(await loadManifest());
+  const sources = loaded.map((l) => l.source);
+  const textChunks = loaded.flatMap((l) => l.chunks);
+  const images = loaded.flatMap((l) => l.images);
+  const count = (k: SourceKind) => sources.filter((s) => s.kind === k).length;
   console.log(
-    `${courseId}: ${count("transcript")} transcript(s), ${count("slides")} slide deck(s), ${count("tutorial")} tutorial sheet(s), ${count("notes")} note(s), ${count("paper")} paper(s); ` +
-      `${textChunks.length} text chunks; ${images.length} figure(s) embedded in notes`,
+    `${m.title}: ${count("transcript")} transcript(s), ${count("slides")} slide deck(s), ${count("tutorial")} tutorial sheet(s), ${count("notes")} note(s), ${count("textbook")} textbook section(s), ${count("paper")} paper(s); ` +
+      `${textChunks.length} text chunks; ${images.length} figure(s)`,
   );
   if (opts.dryRun) {
     for (const s of sources) {
       const cs = textChunks.filter((c) => c.source === s.key);
       const extra = s.kind === "paper" ? ` (abstract ${cs.find((c) => c.kind === "abstract")!.text.split(/\s+/).length} words + ${cs.length - 1} body chunks)` : "";
       const figs = images.filter((i) => i.source === s.key).length;
-      console.log(`  ${s.key.padEnd(44)} ${String(cs.length).padStart(4)} chunks${extra}${figs ? `, ${figs} figures` : ""}  cite: "${citeLabel({ ...cs[0]!, kind: cs[0]!.kind })}"`);
+      console.log(`  ${s.key.padEnd(44)} ${String(cs.length).padStart(4)} chunks${extra}${figs ? `, ${figs} figures` : ""}  cite: "${cs[0] ? citeLabel(cs[0]) : "-"}"`);
     }
     for (const s of sources.filter((x) => x.kind === "paper")) console.log(`\n  ${s.title} abstract: ${textChunks.find((c) => c.source === s.key)!.text.slice(0, 220)}…`);
     return;
@@ -468,7 +430,7 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
   }
 
   // Figures: caption chunks sit right after their note's text chunks.
-  const figures = opts.images && images.length ? await captionFigures(dir, images, sources) : [];
+  const figures = opts.images ? await captionFigures(images, sources, log) : [];
   const chunks: Chunk[] = [];
   for (const s of sources) chunks.push(...textChunks.filter((c) => c.source === s.key), ...figures.filter((c) => c.source === s.key));
 
@@ -537,7 +499,7 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
       const tagged = chunks.filter((c) => c.kind !== "paper" && chunkTopics.get(c.id)?.includes(t.name));
       t.lectures = [...new Set(tagged.map((c) => c.lecture).filter((n): n is number => n !== null))].sort((a, b) => a - b);
       t.sources = [...new Set(tagged.map((c) => c.source))];
-      t.chunkCount = tagged.filter((c) => c.weight === 1).length;
+      t.chunkCount = tagged.filter((c) => c.kind !== "abstract").length;
     }
     const lost = m.meta.topics.map((t) => t.name).filter((n) => !topics.some((t) => t.name === n));
     if (lost.length) console.log(`  NOTE: these previous topic names are gone (twin entries keyed by them won't match): ${lost.join(" | ")}`);
@@ -547,49 +509,46 @@ async function ingest(courseId: string, opts: { topics: boolean; images: boolean
 
   // Index
   await recreateCollection(m.collection);
-  await upsertTexts(
-    m.collection,
-    courseId,
-    chunks.map((c, i) => ({
-      id: i + 1,
-      // Heading helps both BM25 and the dense model place the chunk.
-      text: `${c.title}${c.section ? ` - ${c.section}` : ""}\n${c.text}`,
-      payload: { ...c, course: courseId, cite: citeLabel(c), topics: chunkTopics.get(c.id) ?? [] },
-    })),
-  );
-  console.log(`  upserted ${chunks.length} chunks into ${m.collection} (every point tagged course="${courseId}")`);
+  await upsertTexts(m.collection, toPoints(chunks, 1, (id) => chunkTopics.get(id) ?? []));
+  console.log(`  upserted ${chunks.length} chunks into ${m.collection}`);
 
-  const srcMeta: MaterialSource[] = sources.map((s) => ({
-    key: s.key,
-    kind: s.kind,
-    title: s.title,
-    lecture: s.lecture,
-    chunks: chunks.filter((c) => c.source === s.key).length,
-    ...(s.kind === "notes" ? { figures: chunks.filter((c) => c.source === s.key && c.kind === "image").length } : {}),
-  }));
+  const srcMeta = sources.map((s) => sourceEntry(s, chunks));
   const meta: MaterialMeta = {
     builtAt: new Date().toISOString(),
-    lectures: lectures.map((l) => ({ n: l.lecture, date: l.date, title: l.title, chunks: chunks.filter((c) => c.source === l.key).length, slides: false })),
-    sources: srcMeta,
+    ...(usedModels.size ? { models: Object.fromEntries(usedModels) } : {}),
     topics,
   };
   const out = path.join("src", "lib", "rag", "generated", `${m.dir}.json`);
   await writeFile(out, JSON.stringify(meta, null, 2) + "\n");
+  await updateManifest((cur) => ({ sources: srcMeta, tags: cur.tags }));
   const untagged = chunks.filter((c) => !chunkTopics.get(c.id)?.length).length;
   console.log(`  wrote ${out}: ${topics.length} topics; chunks without a topic: ${untagged}`);
+  if (usedModels.size) console.log(`  topic steps by model: ${[...usedModels].map(([mm, n]) => `${mm} ×${n}`).join(", ")}`);
   for (const s of srcMeta) console.log(`    ${s.key}: ${s.title}, ${s.chunks} chunks${s.figures ? `, ${s.figures} figures` : ""}`);
   const codeOfSource = (k: string) => (k.startsWith("L") ? k : k.split("-")[0]);
   for (const t of topics)
-    console.log(`    - ${t.name} (${(t.sources ?? []).map(codeOfSource).join(",")}; ${t.chunkCount} chunks)${t.prerequisites.length ? ` <- ${t.prerequisites.join(", ")}` : ""}`);
+    console.log(`    - ${t.name} (${t.sources.map(codeOfSource).join(",")}; ${t.chunkCount} chunks)${t.prerequisites.length ? ` <- ${t.prerequisites.join(", ")}` : ""}`);
+}
+
+/** Add or refresh the textbook sections only: the rest of the collection, the topic map and existing tags are untouched. */
+async function ingestTextbook(dryRun: boolean) {
+  for (const s of TEXTBOOK.sections) {
+    const ref = { kind: "textbook", file: TEXTBOOK.file, key: s.key, title: s.title, pages: s.pages } as const;
+    const pages = s.pages.map((r) => r.join("-")).join(", ");
+    if (dryRun) {
+      const { chunks } = await loadSource(ref);
+      console.log(`${s.title} (PDF pp. ${pages}; ${s.chapters.join(", ")}): ${chunks.length} chunks, e.g. "${citeLabel(chunks[0]!)}"`);
+      continue;
+    }
+    console.log(`${s.title} (PDF pp. ${pages})`);
+    const { manifest } = await indexSource(ref, s.chapters, log);
+    console.log(`  done: ${manifest.sources.find((x) => x.key === s.key)!.chunks} chunks`);
+  }
 }
 
 // Run only when executed directly (eval scripts import mergeTopics).
 if (/ingest-course/.test(process.argv[1] ?? "")) {
   const args = process.argv.slice(2);
-  const ids = args.filter((a) => !a.startsWith("--"));
-  for (const arg of ids.length ? ids : Object.keys(MATERIAL)) {
-    const id = resolveCourseId(arg);
-    if (!id) throw new Error(`Unknown course "${arg}". Known: ${Object.values(MATERIAL).map((x) => `${x.courseId} (${x.dir})`).join(", ")}`);
-    await ingest(id, { topics: !args.includes("--no-topics"), images: !args.includes("--no-images"), dryRun: args.includes("--dry-run") });
-  }
+  if (args.includes("--textbook")) await ingestTextbook(args.includes("--dry-run"));
+  else await ingest({ topics: !args.includes("--no-topics"), images: !args.includes("--no-images"), dryRun: args.includes("--dry-run") });
 }

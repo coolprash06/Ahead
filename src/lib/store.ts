@@ -1,38 +1,38 @@
 "use client";
 
-// Browser-only state store. The whole AppState lives in localStorage:
-// progress, grades and history never leave the student's device.
+// Browser-only state store: the whole AppState lives in localStorage.
 
 import { useSyncExternalStore } from "react";
-import { localToday } from "./dates";
-import { replan, syncToday } from "./planner";
-import { buildSeed } from "./seed";
-import { emptyTwin, normalizeTwin, refreshTwin } from "./twin";
-import type { AppState } from "./types";
+import { emptyTwin, type Twin } from "./twin";
 
-const KEY = "hah26-state-v6"; // bump to force a re-seed after seed changes
+export interface AppState {
+  /** False until the student has saved or skipped their instructions on the first visit. */
+  onboarded: boolean;
+  /** The student model (twin.ts). */
+  twin: Twin;
+}
+
+const PREFIX = "hah26-state-";
+const KEY = `${PREFIX}v9`; // older versions are deleted on load; fields added within v9 are filled in (load())
 
 let state: AppState | null = null;
 const listeners = new Set<() => void>();
 
+const fresh = (): AppState => ({ onboarded: false, twin: emptyTwin() });
+
 function load(): AppState {
-  const today = localToday();
   try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(PREFIX) && k !== KEY) localStorage.removeItem(k);
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as AppState;
-      // Untouched-by-time demo data is re-anchored to the real date, so a demo
-      // seeded last night still tells the same story this morning.
-      if (parsed.version === 1 && !(parsed.isDemo && parsed.createdOn !== today)) {
-        // Days that passed since the last visit roll over as missed.
-        parsed.twin = normalizeTwin(parsed.twin ?? emptyTwin(today));
-        return parsed.isDemo ? parsed : refreshTwin(syncToday(parsed, today));
-      }
+      const saved = JSON.parse(raw) as AppState;
+      // Fields added since it was saved (e.g. instructions) start empty.
+      return { ...saved, twin: { ...emptyTwin(), ...saved.twin } };
     }
   } catch {
-    // Corrupt or unavailable storage: fall through to a fresh seed.
+    // Corrupt or unavailable storage: start fresh.
   }
-  return buildSeed(today);
+  return fresh();
 }
 
 function persist() {
@@ -58,14 +58,13 @@ function subscribe(fn: () => void) {
 
 /** Replace state with the result of `fn` and notify subscribers. */
 export function update(fn: (s: AppState) => AppState) {
-  // The twin's usage-learned behaviour follows every change to the task history.
-  const prev = get();
-  let next = refreshTwin(fn(prev));
-  // The plan follows the twin and the exam predictor (tune.ts): a twin change or a new past paper replans.
-  if (next.twin !== prev.twin || next.pastPapers !== prev.pastPapers) next = replan(next);
-  state = next;
+  state = fn(get());
   persist();
   listeners.forEach((l) => l());
+}
+
+export function updateTwin(fn: (t: Twin) => Twin) {
+  update((s) => ({ ...s, twin: fn(s.twin) }));
 }
 
 /** Current state outside React (for async handlers that must not use a stale render). */
@@ -73,9 +72,9 @@ export function getState(): AppState {
   return get();
 }
 
-/** Throw away everything and re-seed the demo student. */
-export function resetDemo() {
-  update(() => buildSeed(localToday()));
+/** Forget everything about the student and go back to onboarding. */
+export function resetState() {
+  update(fresh);
 }
 
 /** Current AppState, or null during server render / before hydration. */

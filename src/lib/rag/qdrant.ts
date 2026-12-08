@@ -5,8 +5,11 @@
 //   sparse: qdrant/bm25 (IDF modifier)
 // Search = both, fused with reciprocal rank fusion (hybrid).
 
-export const DENSE_MODEL = "sentence-transformers/all-minilm-l6-v2";
-export const SPARSE_MODEL = "qdrant/bm25";
+import type { ChunkKind } from "./material";
+import { rankHits, RANKING } from "./ranking";
+
+const DENSE_MODEL = "sentence-transformers/all-minilm-l6-v2";
+const SPARSE_MODEL = "qdrant/bm25";
 
 function env() {
   const url = process.env.QDRANT_URL?.replace(/\/$/, "");
@@ -15,7 +18,7 @@ function env() {
   return { url, key };
 }
 
-export async function qdrant<T = unknown>(method: string, p: string, body?: unknown): Promise<T> {
+async function qdrant<T = unknown>(method: string, p: string, body?: unknown): Promise<T> {
   const { url, key } = env();
   const res = await fetch(url + p, {
     method,
@@ -29,13 +32,7 @@ export async function qdrant<T = unknown>(method: string, p: string, body?: unkn
 }
 
 /** Keyword-indexed payload fields (Qdrant Cloud refuses filters on unindexed fields). */
-export const INDEXED_FIELDS = ["course", "kind", "paper"] as const;
-
-export async function ensureIndexes(name: string) {
-  for (const field of INDEXED_FIELDS) {
-    await qdrant("PUT", `/collections/${name}/index?wait=true`, { field_name: field, field_schema: "keyword" });
-  }
-}
+const INDEXED_FIELDS = ["kind", "paper", "source"] as const;
 
 export async function recreateCollection(name: string) {
   await qdrant("DELETE", `/collections/${name}`).catch(() => {});
@@ -46,94 +43,108 @@ export async function recreateCollection(name: string) {
   await ensureIndexes(name);
 }
 
-/** Every point MUST carry its subject id in payload `course` (strict per-subject isolation). */
-export async function upsertTexts(name: string, courseId: string, points: { id: number; text: string; payload: Record<string, unknown> }[]) {
-  if (!courseId) throw new Error("upsertTexts: courseId is required");
+/** Create the payload indexes (no effect on ones that exist, and no re-embedding). Returns the field names. */
+export async function ensureIndexes(name: string): Promise<readonly string[]> {
+  for (const field of INDEXED_FIELDS) {
+    await qdrant("PUT", `/collections/${name}/index?wait=true`, { field_name: field, field_schema: "keyword" });
+  }
+  return INDEXED_FIELDS;
+}
+
+/** True for Qdrant's "Index required but not found" error: the collection predates a field in INDEXED_FIELDS. */
+export function isMissingIndex(err: unknown): boolean {
+  return err instanceof Error && /index required/i.test(err.message);
+}
+
+/** Only the chunks of these source files (payload `source`, e.g. "L1", "S-week01-llm-introduction"). */
+const sourceFilter = (sources: string[]) => ({ must: [{ key: "source", match: { any: sources } }] });
+
+export async function upsertTexts(name: string, points: { id: number; text: string; payload: Record<string, unknown> }[], onProgress?: (done: number) => void) {
   for (let i = 0; i < points.length; i += 32) {
+    onProgress?.(i);
     await qdrant("PUT", `/collections/${name}/points?wait=true`, {
       points: points.slice(i, i + 32).map((p) => ({
         id: p.id,
-        payload: { ...p.payload, course: courseId },
+        payload: p.payload,
         vector: { dense: { text: p.text, model: DENSE_MODEL }, bm25: { text: p.text, model: SPARSE_MODEL } },
       })),
     });
   }
 }
 
-export interface Hit<P> {
+export async function deletePoints(name: string, ids: number[]) {
+  if (ids.length) await qdrant("POST", `/collections/${name}/points/delete?wait=true`, { points: ids });
+}
+
+interface Hit<P> {
   id: number;
   score: number;
   payload: P;
 }
 
-/**
- * The search filter for one subject: only points whose `course` is this subject, and paper BODY chunks only
- * for papers the student marked "discussed in detail". Pure, so eval/isolation-check.mts can test it offline.
- */
-export function courseFilter(courseId: string, detailedPapers: string[] = []) {
-  if (!courseId) throw new Error("courseFilter: courseId is required");
+/** Hides paper BODY chunks, except for the papers (slugs) in `fullPapers`. */
+function paperFilter(fullPapers: string[]) {
   return {
-    must: [{ key: "course", match: { value: courseId } }],
     must_not: [
       {
         must: [{ key: "kind", match: { value: "paper" } }],
-        ...(detailedPapers.length ? { must_not: [{ key: "paper", match: { any: detailedPapers } }] } : {}),
+        ...(fullPapers.length ? { must_not: [{ key: "paper", match: { any: fullPapers } }] } : {}),
       },
     ],
   };
 }
 
-/** Defence in depth: drop anything whose payload isn't this subject's (never trust the filter alone). */
-export function onlyCourse<T extends { payload: { course?: unknown } }>(courseId: string, hits: T[]): T[] {
-  return hits.filter((h) => h.payload.course === courseId);
-}
-
-export const NOT_TAGGED = "This subject's index has no course tags yet: run `npx tsx --env-file=.env.local scripts/tag-course.mts` or re-ingest.";
+/** What to search: everything, one file, or a chapter's files. */
+export type SearchScope = { file: string } | { sources: string[] } | null;
 
 /**
- * Hybrid search over ONE subject's material. Always filtered by `course` (never retried unfiltered).
- * Paper BODY chunks (kind "paper") are only searched for papers in `detailedPapers`; abstracts always are.
- * Each hit's fused score is multiplied by its payload `weight` (paper abstract 0.3, body 0.5, course
- * material 1), so papers only win when nothing in the course material is close.
+ * Hybrid search over the course material, ranked by source type (ranking.ts).
+ * Paper BODY chunks (kind "paper") are only searched for papers in `fullPapers` (course papers + "discussed in detail"); abstracts always are.
+ * A paper the student scoped to (`file`) is searched in full, whatever `fullPapers` says.
  */
-export async function hybridSearch<P extends { weight?: number; course?: string }>(name: string, courseId: string, query: string, limit = 5, detailedPapers: string[] = []): Promise<Hit<P>[]> {
-  const filter = courseFilter(courseId, detailedPapers);
-  const res = await qdrant<{ points: Hit<P>[] }>("POST", `/collections/${name}/points/query`, {
-    prefetch: [
-      { query: { text: query, model: DENSE_MODEL }, using: "dense", limit: 20, filter },
-      { query: { text: query, model: SPARSE_MODEL }, using: "bm25", limit: 20, filter },
-    ],
-    query: { fusion: "rrf" },
-    filter,
-    limit: limit + 5,
-    with_payload: true,
-  }).catch((err: unknown) => {
-    if (err instanceof Error && /Index required/i.test(err.message)) throw new Error(`Qdrant: ${NOT_TAGGED}`);
-    throw err;
-  });
-  return onlyCourse(courseId, res.points)
-    .map((h) => ({ ...h, score: h.score * (h.payload.weight ?? 1) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+export async function hybridSearch<P extends { kind: ChunkKind; source: string }>(name: string, query: string, opts: { limit: number; fullPapers: string[]; coursePapers: string[]; scope: SearchScope }): Promise<P[]> {
+  const { scope } = opts;
+  const oneFile = !!scope && "file" in scope;
+  const inScope = scope ? sourceFilter("file" in scope ? [scope.file] : scope.sources) : { must: [] };
+  const filter = oneFile ? inScope : { ...inScope, ...paperFilter(opts.fullPapers) };
+  const search = (body: Record<string, unknown>) => qdrant<{ points: Hit<P>[] }>("POST", `/collections/${name}/points/query`, { ...body, with_payload: true });
+  const [fused, primary] = await Promise.all([
+    search({
+      prefetch: [
+        { query: { text: query, model: DENSE_MODEL }, using: "dense", limit: 20, filter },
+        { query: { text: query, model: SPARSE_MODEL }, using: "bm25", limit: 20, filter },
+      ],
+      query: { fusion: "rrf" },
+      filter,
+      limit: 40,
+    }),
+    // The professor's material on its own, so a long textbook can't push it out of the candidates (one file: nothing to balance).
+    oneFile
+      ? { points: [] }
+      : search({
+          query: { text: query, model: DENSE_MODEL },
+          using: "dense",
+          filter: { must: [...inScope.must, { key: "kind", match: { any: RANKING.primary } }] },
+          score_threshold: RANKING.relevantCosine,
+          limit: opts.limit,
+        }),
+  ]);
+  return rankHits(fused.points, primary.points, opts.limit, opts.coursePapers);
 }
 
-/**
- * Every point's payload (or the listed fields) for ONE subject, paging through the collection.
- * `courseId: null` = unfiltered, only for maintenance scripts that tag or inspect a collection.
- */
-export async function scrollAll<P>(name: string, courseId: string | null, fields?: string[]): Promise<{ id: number; payload: P }[]> {
+/** The listed payload fields of every point (or of one source's points), in id order = reading order, paging through the collection. */
+export async function scrollAll<P>(name: string, fields: string[], source: string | null = null): Promise<{ id: number; payload: P }[]> {
   const out: { id: number; payload: P }[] = [];
   let offset: unknown = null;
-  const withPayload = fields && courseId ? [...new Set([...fields, "course"])] : (fields ?? true);
   do {
     const res: { points: { id: number; payload: P }[]; next_page_offset: unknown } = await qdrant("POST", `/collections/${name}/points/scroll`, {
       limit: 256,
-      with_payload: withPayload,
+      with_payload: fields,
       with_vector: false,
-      ...(courseId ? { filter: { must: [{ key: "course", match: { value: courseId } }] } } : {}),
+      ...(source ? { filter: sourceFilter([source]) } : {}),
       ...(offset !== null ? { offset } : {}),
     });
-    out.push(...(courseId ? res.points.filter((p) => (p.payload as { course?: unknown }).course === courseId) : res.points));
+    out.push(...res.points);
     offset = res.next_page_offset ?? null;
   } while (offset !== null);
   return out;

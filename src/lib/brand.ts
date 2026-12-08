@@ -1,8 +1,7 @@
 // Product name in one place so it's trivial to change.
 export const APP_NAME = "Ahead";
-export const TAGLINE = "See the crunch before it hits.";
-export const TEAM_NAME = "Riverdale";
+export const TAGLINE = "Your Intro to LLMs tutor";
 
-/** Shown in the app wherever twin data or questions leave the browser (and in the README). */
+/** Shown wherever twin data or questions leave the browser. Keep in step with the providers in llm.ts and rag/qdrant.ts. */
 export const PRIVACY_NOTE =
-  "Your twin lives only in your browser. When you use an AI feature, Ahead sends just the part of your twin that feature needs to our AI provider (Groq) for that one request. Your doubt questions are also sent to Qdrant to search the course material. Submission screenshots are sent to Groq to check them. Nothing goes to your university, and Ahead has no server-side copy of your twin.";
+  "Your twin is saved only in this browser; Ahead keeps no copy on a server. When you use an AI feature, your messages or instructions and the parts of your twin that feature needs are sent to Groq, or to Google Gemini as a backup when Groq's daily quota is used up. Your questions are also sent to Qdrant to search the course material. Nothing is sent to your university.";

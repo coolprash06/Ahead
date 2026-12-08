@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local scratch scripts (gitignored, also excluded in tsconfig.json):
+    "eval/out/**",
   ]),
 ]);
 

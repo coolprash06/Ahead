@@ -1,11 +1,10 @@
-// Which courses have searchable material, and the topic map derived from it at
-// ingest (generated/*.json, written by `npm run ingest`). Safe to import on
-// the client: no transcript text lives here, only lecture titles and topics.
+// The Intro to LLMs course material: where it lives, the topic map derived from
+// it at ingest (generated/intro-to-llms.json, written by `npm run ingest`), and
+// the shape of the resource manifest (read and written by manifest.ts, server only).
+// Safe to import on the client: no material text lives here.
 
-import llmMeta from "./generated/intro-to-llms.json";
-import osMeta from "./generated/os.json";
-import poplMeta from "./generated/popl.json";
-import tocMeta from "./generated/toc.json";
+import type { ChapterId } from "../course";
+import meta from "./generated/intro-to-llms.json";
 
 export interface MaterialTopic {
   id: string;
@@ -13,149 +12,145 @@ export interface MaterialTopic {
   summary: string;
   /** Lectures (transcripts) that cover it. */
   lectures: number[];
-  /** Source keys that cover it (transcripts "L1", slides "S-…", notes "N-…", papers "P-…"). */
-  sources?: string[];
+  /** Source keys that cover it (transcripts "L1", slides "S-…", tutorials "T-…", notes "N-…", papers "P-…"; never textbooks). */
+  sources: string[];
   /** Topic ids this one builds on (the lite knowledge graph). */
   prerequisites: string[];
   /** Course-material chunks tagged with it (transcripts, slides, notes, figures; not papers): a rough "time spent" signal. */
   chunkCount: number;
 }
 
-export type SourceKindMeta = "transcript" | "slides" | "tutorial" | "notes" | "paper";
+export type SourceKind = "transcript" | "slides" | "tutorial" | "notes" | "textbook" | "paper";
 
-export interface MaterialSource {
+/** course = given in class or listed in the handout; other = extra reading. */
+export const PAPER_TYPES = ["course", "other"] as const;
+export type PaperType = (typeof PAPER_TYPES)[number];
+
+/** PDF pages, both ends included. */
+export type PageRange = [number, number];
+
+export interface Source {
+  /** "L1", "S-week01-llm-introduction", "T-tutorial-3", "N-intro-to-llm-s-week-2", "B-ai-engineering-rag", "P-attention-is-all-you-need" */
   key: string;
-  kind: SourceKindMeta;
+  kind: SourceKind;
   title: string;
+  /** Lecture number (transcripts only). */
   lecture: number | null;
+  date: string | null;
+  /** File name in the kind's folder (material.ts FOLDERS). Textbook sections share one file. */
+  file: string;
+  /** Textbooks: the indexed pages (missing = all). */
+  pages?: PageRange[];
+  /** Papers: missing = the student hasn't said yet (ranked as "other"). Not stored in Qdrant, so changing it re-indexes nothing. */
+  paperType?: PaperType;
+  /** Figure captions: PDF slides and notes only get them when true, .md notes unless false. */
+  captions?: boolean;
+}
+
+export interface MaterialSource extends Source {
   /** Chunks indexed (for papers: abstract + body). */
   chunks: number;
-  /** Notes: figures captioned. */
+  /** Figures captioned. */
   figures?: number;
 }
 
+export interface ResourceManifest {
+  /** Every indexed source. */
+  sources: MaterialSource[];
+  /** Source key -> chapters the student confirmed. No entry = not tagged yet; [] = belongs to no chapter. */
+  tags: Record<string, ChapterId[]>;
+}
+
 export interface MaterialMeta {
-  builtAt: string | null;
-  lectures: { n: number; date: string | null; title: string; chunks: number; slides: boolean }[];
-  /** Every indexed source (older maps: absent). */
-  sources?: MaterialSource[];
+  builtAt: string;
+  /** Build model -> number of topic/merge steps it produced (cached or fresh). */
+  models?: Record<string, number>;
   topics: MaterialTopic[];
 }
 
 export interface CourseMaterial {
-  courseId: string;
-  /** Course name used in ingest / predictor prompts. */
+  /** Course name used in the ingest prompts (part of their cache key: changing it redoes every topic call). */
   title: string;
   /** Folder under data/courses/ (and the generated/<dir>.json name). */
   dir: string;
-  /** Qdrant collection (one per subject; every point also carries `course` and every search filters on it). */
+  /** Qdrant collection. */
   collection: string;
   meta: MaterialMeta;
 }
 
-/** The subjects, in nav order. Every subject has a folder, a collection and a (possibly empty) topic map. */
-export const MATERIAL: Record<string, CourseMaterial> = {
-  llm: { courseId: "llm", title: "Intro to LLMs", dir: "intro-to-llms", collection: "ahead-intro-to-llms", meta: llmMeta as MaterialMeta },
-  os: { courseId: "os", title: "Operating Systems", dir: "os", collection: "ahead-os", meta: osMeta as MaterialMeta },
-  ppl: { courseId: "ppl", title: "Principles of Programming Languages", dir: "popl", collection: "ahead-popl", meta: poplMeta as MaterialMeta },
-  toc: { courseId: "toc", title: "Theory of Computation", dir: "toc", collection: "ahead-toc", meta: tocMeta as MaterialMeta },
+export const MATERIAL: CourseMaterial = {
+  title: "Intro to LLMs",
+  dir: "intro-to-llms",
+  collection: "ahead-intro-to-llms",
+  meta: meta as MaterialMeta,
 };
 
-export function materialFor(courseId: string): CourseMaterial | undefined {
-  return MATERIAL[courseId];
-}
+export const TOPIC_NAMES: string[] = MATERIAL.meta.topics.map((t) => t.name);
 
-/** Course id from an id or a folder name ("popl" -> "ppl"), for the CLI scripts. */
-export function resolveCourseId(arg: string): string | undefined {
-  const a = arg.toLowerCase();
-  return MATERIAL[a] ? a : Object.values(MATERIAL).find((m) => m.dir === a)?.courseId;
-}
+/** Resource groups in display order (= ranking order, see ranking.ts). */
+export const RESOURCE_GROUPS: { kind: SourceKind; paperType?: PaperType; label: string }[] = [
+  { kind: "transcript", label: "Lecture transcripts" },
+  { kind: "slides", label: "Slides" },
+  { kind: "tutorial", label: "Tutorials" },
+  { kind: "notes", label: "Notes" },
+  { kind: "paper", paperType: "course", label: "Course papers" },
+  { kind: "textbook", label: "Textbook" },
+  { kind: "paper", paperType: "other", label: "Other papers" },
+  { kind: "paper", label: "Papers to sort: course or other?" },
+];
 
-/** Material folders a subject can have (data/courses/<dir>/<folder>/). */
-export const MATERIAL_FOLDERS = [
-  { folder: "transcripts", kind: "transcript", label: "lecture transcripts (.txt)" },
-  { folder: "slides", kind: "slides", label: "slide decks (.pdf)" },
-  { folder: "tutorials", kind: "tutorial", label: "tutorial sheets (.pdf)" },
-  { folder: "notes", kind: "notes", label: "your notes (.md)" },
-  { folder: "papers", kind: "paper", label: "research papers (.pdf)" },
-  { folder: "past-papers", kind: null, label: "past exam papers (.pdf)" },
-] as const;
-
-export interface MaterialStatus {
-  /** "full" = taught material + notes; "partial" = something indexed but gaps; "empty" = nothing indexed. */
-  level: "full" | "partial" | "empty";
-  counts: Record<SourceKindMeta, number>;
-  hasPastPapers: boolean;
-  /** "2 slide decks" etc., for "Answers come from …". */
-  have: string[];
-  /** Folders with nothing in them, e.g. "lecture transcripts (.txt)". */
-  missing: string[];
-  /** One line for the course page, e.g. "Answers come from 2 slide decks only." */
-  line: string;
+/** "Lecture 1: RAG Pipelines and Retrieval Techniques" / "Week 1: LLM Introduction". */
+export function sourceLabel(s: MaterialSource): string {
+  if (s.kind !== "transcript") return s.title;
+  return s.title === `Lecture ${s.lecture}` ? s.title : `Lecture ${s.lecture}: ${s.title}`;
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-/** What a subject's ingested material covers and what's missing (from the committed topic map + predictions). */
-export function materialStatus(m: CourseMaterial | undefined, pastPaperExams = 0): MaterialStatus {
-  const src = m?.meta.sources ?? [];
-  const counts = { transcript: 0, slides: 0, tutorial: 0, notes: 0, paper: 0 } as Record<SourceKindMeta, number>;
-  for (const x of src) counts[x.kind] = (counts[x.kind] ?? 0) + 1;
-  // Older maps have lectures but no sources list.
-  if (!src.length && m?.meta.lectures.length) counts.transcript = m.meta.lectures.length;
+/** "Answers come from 4 lecture transcripts, 6 slide decks and 2 course papers." */
+export function materialLine(sources: MaterialSource[]): string {
+  const count = (k: SourceKind) => sources.filter((s) => s.kind === k).length;
+  const course = sources.filter((s) => s.paperType === "course").length;
   const have = [
-    counts.transcript && plural(counts.transcript, "lecture transcript"),
-    counts.slides && plural(counts.slides, "slide deck"),
-    counts.tutorial && plural(counts.tutorial, "tutorial sheet"),
-    counts.notes && `${plural(counts.notes, "page")} of your notes`,
-    counts.paper && plural(counts.paper, "paper abstract"),
+    count("transcript") && plural(count("transcript"), "lecture transcript"),
+    count("slides") && plural(count("slides"), "slide deck"),
+    count("tutorial") && plural(count("tutorial"), "tutorial sheet"),
+    count("notes") && `${plural(count("notes"), "page")} of your notes`,
+    count("textbook") && plural(count("textbook"), "textbook section"),
+    course && plural(course, "course paper"),
+    count("paper") > course && plural(count("paper") - course, "other paper"),
   ].filter((x): x is string => !!x);
-  const hasPastPapers = pastPaperExams > 0;
-  const missing = MATERIAL_FOLDERS.filter((f) => (f.kind ? !counts[f.kind] : !hasPastPapers)).map((f) => `${f.folder}/ (${f.label})`);
-  const taught = counts.transcript + counts.slides + counts.tutorial;
-  const level: MaterialStatus["level"] = !have.length ? "empty" : taught && counts.notes && hasPastPapers ? "full" : "partial";
-  const list = have.length > 1 ? `${have.slice(0, -1).join(", ")} and ${have.at(-1)}` : (have[0] ?? "");
-  const line = level === "empty" ? "No course material yet: answers, topics and predictions need it." : level === "partial" ? `Answers come from ${list} only.` : `Answers come from ${list}.`;
-  return { level, counts, hasPastPapers, have, missing, line };
+  if (!have.length) return "No course material is indexed yet.";
+  return `Answers come from ${have.length > 1 ? `${have.slice(0, -1).join(", ")} and ${have.at(-1)}` : have[0]}.`;
 }
 
 export interface NotesCoverage {
-  /** "unknown" = the topic map predates per-source tracking (re-ingest to measure). */
-  state: "none" | "measured" | "unknown" | "no-topics";
-  notes: number;
-  covered: number;
-  total: number;
-  /** Topic names no note of yours covers (taught-material topics only). */
-  missing: string[];
-  quality: "good" | "partial" | "poor" | null;
+  quality: "good" | "partial" | "poor";
   line: string;
 }
 
 /**
- * Notes quality, MEASURED (never guessed): the share of this subject's topics that at least one of the
+ * Notes quality, MEASURED (never guessed): the share of the course's topics that at least one of the
  * student's own notes (source keys "N-…") was tagged with at ingest. Paper-only topics are left out.
  */
-export function notesCoverage(m: CourseMaterial | undefined, short = "your"): NotesCoverage {
-  const meta = m?.meta;
-  const noteCount = meta?.sources?.filter((s) => s.kind === "notes").length ?? 0;
-  const base = { notes: noteCount, covered: 0, total: 0, missing: [] as string[], quality: null };
-  if (!meta || !meta.topics.length) return { ...base, state: "no-topics", line: noteCount ? `${noteCount} notes, but no topic map yet.` : "No topic map yet, so notes coverage can't be measured." };
-  if (!meta.sources) return { ...base, state: "unknown", total: meta.topics.length, line: "Re-ingest with your notes to measure how many topics they cover." };
-  const taught = meta.topics.filter((t) => (t.sources ?? []).some((k) => !k.startsWith("P-")));
-  const total = taught.length;
-  if (!noteCount) return { ...base, state: "none", total, missing: taught.map((t) => t.name), line: `No notes yet: add them to notes/ (0 of ${total} topics covered).` };
-  const missing = taught.filter((t) => !(t.sources ?? []).some((k) => k.startsWith("N-"))).map((t) => t.name);
-  const covered = total - missing.length;
-  const share = total ? covered / total : 0;
-  const quality = share >= 0.7 ? "good" : share >= 0.4 ? "partial" : "poor";
+export function notesCoverage(sources: MaterialSource[]): NotesCoverage {
+  const present = new Set(sources.map((s) => s.key));
+  const taught = MATERIAL.meta.topics.filter((t) => t.sources.some((k) => !k.startsWith("P-")));
+  const missing = taught.filter((t) => !t.sources.some((k) => k.startsWith("N-") && present.has(k))).map((t) => t.name);
+  const covered = taught.length - missing.length;
+  const share = taught.length ? covered / taught.length : 0;
   const miss = missing.length ? `; missing: ${missing.slice(0, 3).join(", ")}${missing.length > 3 ? ` +${missing.length - 3} more` : ""}` : "";
-  return { state: "measured", notes: noteCount, covered, total, missing, quality, line: `${short} notes cover ${covered} of ${total} topics${miss}.` };
+  return {
+    quality: share >= 0.7 ? "good" : share >= 0.4 ? "partial" : "poor",
+    line: `Your notes cover ${covered} of ${taught.length} topics${miss}.`,
+  };
 }
 
 /** Prerequisite topics (names) of the given topic names. */
-export function prerequisitesOf(m: MaterialMeta, topicNames: string[]): string[] {
-  const byName = new Map(m.topics.map((t) => [t.name.toLowerCase(), t]));
-  const byId = new Map(m.topics.map((t) => [t.id, t]));
+export function prerequisitesOf(topicNames: string[]): string[] {
+  const { topics } = MATERIAL.meta;
+  const byName = new Map(topics.map((t) => [t.name.toLowerCase(), t]));
+  const byId = new Map(topics.map((t) => [t.id, t]));
   const out = new Set<string>();
   for (const n of topicNames) for (const p of byName.get(n.toLowerCase())?.prerequisites ?? []) {
     const name = byId.get(p)?.name;

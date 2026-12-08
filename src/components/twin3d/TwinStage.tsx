@@ -1,11 +1,11 @@
 "use client";
 
-// Hero stage for Your Twin. Lazy-loads the three.js scene only when WebGL is
+// Voxel avatar: hero stage on Your Twin, small portrait on the home profile card. Lazy-loads the three.js scene only when WebGL is
 // available; otherwise (and while the scene loads) shows a static front view
 // of the same voxel student.
 
 import dynamic from "next/dynamic";
-import { useMemo, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { frontView, STUDENT_H, student } from "./studentModel";
 
 const TwinScene = dynamic(() => import("./TwinScene"), { ssr: false, loading: () => null });
@@ -24,16 +24,23 @@ function hasWebGL(): boolean {
 }
 const noSubscribe = () => () => {};
 
-export function TwinStage() {
+/** compact: small portrait for inside a link (turns by itself, ignores the pointer, no captions). */
+export function TwinStage({ compact = false }: { compact?: boolean }) {
   // null on the server; the browser answers after hydration.
   const gl = useSyncExternalStore<boolean | null>(noSubscribe, hasWebGL, () => null);
+  // Next keeps visited pages mounted but hidden, and hiding disposes the canvas's WebGL context.
+  // A new key gives the scene a fresh canvas when the page is shown again.
+  const [run, setRun] = useState(0);
+  useEffect(() => () => setRun((r) => r + 1), []);
   return (
-    <div className="relative h-[320px] overflow-hidden border-[3px] border-black bg-[#07080d] shadow-[4px_4px_0_#000] sm:h-[380px]">
+    <div className={`relative overflow-hidden border-[3px] border-black bg-[#07080d] ${compact ? "pointer-events-none h-28 w-24 shrink-0" : "h-[320px] shadow-[4px_4px_0_#000] sm:h-[380px]"}`}>
       <StaticStudent dim={gl === true} />
-      {gl && <TwinScene />}
-      <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-zinc-400">
-        {gl === false ? "3D view needs WebGL: showing a still image" : "Drag to rotate"}
-      </p>
+      {gl && <TwinScene key={run} />}
+      {!compact && (
+        <p className="pointer-events-none absolute inset-x-0 bottom-2 text-center text-[11px] text-zinc-400">
+          {gl === false ? "3D view needs WebGL: showing a still image" : "Drag to rotate"}
+        </p>
+      )}
     </div>
   );
 }

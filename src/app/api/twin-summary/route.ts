@@ -1,8 +1,8 @@
 // POST { profile } -> NDJSON status lines, then { summary }: one sentence for the Your Twin profile card.
-// `profile` is twin.ts summaryContext(): a short text slice, no grades per component, no chat text.
+// `profile` is twin.ts summaryContext(): a short text slice, no chat text.
 
 import { z } from "zod";
-import { summarizeTwin } from "@/lib/ai/onboard";
+import { summarizeTwin } from "@/lib/ai/summary";
 import { statusStream } from "@/lib/llm";
 
 export const maxDuration = 30;

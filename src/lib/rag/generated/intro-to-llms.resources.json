@@ -1,0 +1,220 @@
+{
+  "sources": [
+    {
+      "key": "L1",
+      "kind": "transcript",
+      "lecture": 1,
+      "date": null,
+      "title": "RAG Pipelines and Retrieval Techniques",
+      "file": "lecture-01.txt",
+      "chunks": 58
+    },
+    {
+      "key": "L2",
+      "kind": "transcript",
+      "lecture": 2,
+      "date": null,
+      "title": "LLM Agents and Tool Use",
+      "file": "lecture-02.txt",
+      "chunks": 37
+    },
+    {
+      "key": "L3",
+      "kind": "transcript",
+      "lecture": 3,
+      "date": null,
+      "title": "Fine-Tuning, Memory and Quantization",
+      "file": "lecture-03.txt",
+      "chunks": 20
+    },
+    {
+      "key": "L4",
+      "kind": "transcript",
+      "lecture": 4,
+      "date": null,
+      "title": "Vector Databases and Graph RAG",
+      "file": "lecture-04.txt",
+      "chunks": 37
+    },
+    {
+      "key": "S-prompt-engineering-teaching",
+      "kind": "slides",
+      "title": "Prompt Engineering Teaching",
+      "lecture": null,
+      "date": null,
+      "file": "prompt-engineering-teaching.pdf",
+      "chunks": 37
+    },
+    {
+      "key": "S-week01-llm-introduction",
+      "kind": "slides",
+      "title": "Week 1: LLM Introduction",
+      "lecture": null,
+      "date": null,
+      "file": "week01-llm-introduction.pdf",
+      "chunks": 44
+    },
+    {
+      "key": "S-week02-word-vectors-1",
+      "kind": "slides",
+      "title": "Week 2: Word Vectors 1",
+      "lecture": null,
+      "date": null,
+      "file": "week02-word-vectors-1.pdf",
+      "chunks": 19
+    },
+    {
+      "key": "S-week02-word-vectors-2",
+      "kind": "slides",
+      "title": "Week 2: Word Vectors 2",
+      "lecture": null,
+      "date": null,
+      "file": "week02-word-vectors-2.pdf",
+      "chunks": 37
+    },
+    {
+      "key": "S-week03-fancy-rnns",
+      "kind": "slides",
+      "title": "Week 3: Fancy RNNs",
+      "lecture": null,
+      "date": null,
+      "file": "week03-fancy-rnns.pdf",
+      "chunks": 35
+    },
+    {
+      "key": "S-week03-rnn-language-models",
+      "kind": "slides",
+      "title": "Week 3: RNN Language Models",
+      "lecture": null,
+      "date": null,
+      "file": "week03-rnn-language-models.pdf",
+      "chunks": 46
+    },
+    {
+      "key": "N-intro-to-llm-s-ppt-1",
+      "kind": "notes",
+      "title": "Intro to LLM's PPT 1",
+      "lecture": null,
+      "date": null,
+      "file": "Intro to LLM's PPT 1.md",
+      "chunks": 37,
+      "figures": 5
+    },
+    {
+      "key": "N-intro-to-llm-s-week-2",
+      "kind": "notes",
+      "title": "Intro to LLM's Week 2",
+      "lecture": null,
+      "date": null,
+      "file": "Intro to LLM's Week 2.md",
+      "chunks": 40,
+      "figures": 5
+    },
+    {
+      "key": "N-intro-to-llm-s-week-3-ppt-2",
+      "kind": "notes",
+      "title": "Intro to LLM's Week 3 PPT 2",
+      "lecture": null,
+      "date": null,
+      "file": "Intro to LLM's Week 3 PPT 2.md",
+      "chunks": 20,
+      "figures": 2
+    },
+    {
+      "key": "N-intro-to-llm-s-week-3",
+      "kind": "notes",
+      "title": "Intro to LLM's Week 3",
+      "lecture": null,
+      "date": null,
+      "file": "Intro to LLM's Week 3.md",
+      "chunks": 31,
+      "figures": 4
+    },
+    {
+      "key": "N-intro-to-llm-s-week-4-ppt-2",
+      "kind": "notes",
+      "title": "Intro to LLM's Week 4 PPT 2",
+      "lecture": null,
+      "date": null,
+      "file": "Intro to LLM's Week 4 PPT 2.md",
+      "chunks": 6,
+      "figures": 4
+    },
+    {
+      "key": "N-intro-to-llm-s-week-4",
+      "kind": "notes",
+      "title": "Intro to LLM's Week 4",
+      "lecture": null,
+      "date": null,
+      "file": "Intro to LLM's Week 4.md",
+      "chunks": 4
+    },
+    {
+      "key": "N-introduction",
+      "kind": "notes",
+      "title": "Introduction",
+      "lecture": null,
+      "date": null,
+      "file": "Introduction.md",
+      "chunks": 8
+    },
+    {
+      "key": "N-take-home-assignment-1",
+      "kind": "notes",
+      "title": "Take Home Assignment 1",
+      "lecture": null,
+      "date": null,
+      "file": "Take Home Assignment 1.md",
+      "chunks": 5,
+      "figures": 1
+    },
+    {
+      "key": "P-a-survey-on-prompt-engineering",
+      "kind": "paper",
+      "title": "A Survey on Prompt Engineering",
+      "lecture": null,
+      "date": null,
+      "file": "a-survey-on-prompt-engineering.pdf",
+      "chunks": 46,
+      "paperType": "course"
+    },
+    {
+      "key": "P-a-survey-to-improve-prompt-engineering",
+      "kind": "paper",
+      "title": "A Survey to Improve Prompt Engineering",
+      "lecture": null,
+      "date": null,
+      "file": "a-survey-to-improve-prompt-engineering.pdf",
+      "chunks": 88,
+      "paperType": "course"
+    },
+    {
+      "key": "P-attention-is-all-you-need",
+      "kind": "paper",
+      "title": "Attention Is All You Need",
+      "lecture": null,
+      "date": null,
+      "file": "attention-is-all-you-need.pdf",
+      "chunks": 27
+    },
+    {
+      "key": "P-evolution-of-llms",
+      "kind": "paper",
+      "title": "Evolution of LLMs",
+      "lecture": null,
+      "date": null,
+      "file": "evolution-of-llms.pdf",
+      "chunks": 45
+    },
+    {
+      "key": "P-history-of-llms",
+      "kind": "paper",
+      "title": "History of LLMs",
+      "lecture": null,
+      "date": null,
+      "file": "history-of-llms.pdf",
+      "chunks": 48
+    }
+  ],
+  "tags": {}
+}

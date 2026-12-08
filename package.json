@@ -9,7 +9,7 @@
     "lint": "eslint",
     "ingest": "tsx --env-file=.env.local scripts/ingest-course.mts",
     "titles": "tsx --env-file=.env.local scripts/update-titles.mts",
-    "predict": "tsx --env-file=.env.local scripts/predict.mts"
+    "index-fields": "tsx --env-file=.env.local scripts/index-fields.mts"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",

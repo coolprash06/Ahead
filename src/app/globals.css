@@ -93,8 +93,7 @@ main .text-\[11px\] {
 }
 
 /* Panel: the brutalist card. */
-.panel,
-.card-chunky {
+.panel {
   border: 3px solid #000;
   background: var(--color-paper);
   box-shadow: 4px 4px 0 0 #000;
@@ -127,10 +126,6 @@ main .text-\[11px\] {
 }
 .btn-gold {
   background: var(--color-gold);
-}
-.btn-danger {
-  background: var(--color-redstone);
-  color: #fff;
 }
 .btn-sm {
   padding: 0.15rem 0.5rem;
@@ -180,8 +175,4 @@ main button[class*="border-zinc-3"]:active {
   image-rendering: pixelated;
   shape-rendering: crispEdges;
   flex-shrink: 0;
-}
-.btn-lg {
-  padding: 0.55rem 1rem;
-  font-size: 1.05rem;
 }

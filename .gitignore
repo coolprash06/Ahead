@@ -44,24 +44,6 @@ next-env.d.ts
 # local eval outputs / scratch
 /eval/out/
 
-/data/handouts/*.pdf
-
-# Real lecture material is not committed (only the short sample for README setup)
-/data/courses/*/transcripts/*.txt
-!/data/courses/*/transcripts/sample-lecture.txt
-/data/courses/*/slides/*.pdf
-
-/data/past-papers/**/*.pdf
-
-# Every subject's material (data/courses/<dir>/<type>/): contents ignored, folder kept via .gitkeep
-/data/courses/*/slides/*
-/data/courses/*/tutorials/*
-/data/courses/*/papers/*
-/data/courses/*/notes/*
-/data/courses/*/past-papers/*
-!/data/courses/*/*/.gitkeep
-!/data/courses/*/transcripts/sample-lecture.txt
-
-# Ingest caches (figure captions)
-/data/courses/*/.cache/
-/data/past-papers/**/.cache/
+# All course material: lectures, slides, notes, papers, textbook, uploads, past papers, ingest caches.
+# Nothing under data/ is ever committed (the repo is public).
+/data/

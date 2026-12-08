@@ -2,34 +2,10 @@
 
 "use client";
 
-import { useState } from "react";
-import type { Course } from "@/lib/types";
+import type { Level } from "@/lib/twin";
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
   return <section className={`panel p-4 ${className}`}>{children}</section>;
-}
-
-export function CourseChip({ course }: { course: Course }) {
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 border-2 border-black bg-white px-1.5 py-0.5 text-xs font-bold text-ink"
-      title={`${course.code} ${course.title}`}
-    >
-      <span className="h-2.5 w-2.5 border border-black" style={{ backgroundColor: course.color }} />
-      {shortName(course)}
-    </span>
-  );
-}
-
-/** "OS", "PPL", "TOC": initials of the significant words in the title. */
-export function shortName(course: Course): string {
-  if (course.short) return course.short;
-  const skip = new Set(["of", "and", "the", "in", "to", "for"]);
-  return course.title
-    .split(/\s+/)
-    .filter((w) => w && !skip.has(w.toLowerCase()))
-    .map((w) => w[0]!.toUpperCase())
-    .join("");
 }
 
 export function Badge({ tone, children, title }: { tone: "red" | "amber" | "zinc" | "green"; children: React.ReactNode; title?: string }) {
@@ -46,75 +22,19 @@ export function Badge({ tone, children, title }: { tone: "red" | "amber" | "zinc
   );
 }
 
-export function hours(h: number): string {
-  const r = Math.round(h * 2) / 2; // nearest half hour
-  if (r < 1) return `${Math.max(15, Math.round(h * 60 / 15) * 15)} min`;
-  return `${r % 1 === 0 ? r.toFixed(0) : r.toFixed(1)}h`;
-}
-
-/** "1.4×": the personal factor, formatted the same everywhere. */
-export function factorText(f: number): string {
-  return `${f.toFixed(1)}×`;
-}
-
-/**
- * Chunks of the same task on the same day (e.g. two 1.5h halves of one build
- * step) shown as one row with combined hours, so they don't look like duplicates.
- */
-export function mergeChunks<T extends { id: string; assessmentId: string; title: string }>(ts: T[], hoursOf: (t: T) => number): { key: string; task: T; count: number; hours: number; part?: string }[] {
-  const out = new Map<string, { key: string; task: T; count: number; hours: number; parts: number[]; of: number }>();
-  for (const t0 of ts) {
-    // "Implement X (1/2)" and "Implement X (2/2)" are halves of one step.
-    const m = t0.title.match(/\s*\((\d+)\/(\d+)\)$/);
-    const t = { ...t0, title: t0.title.replace(/\s*\(\d+\/\d+\)$/, "") };
-    const k = `${t.assessmentId}|${t.title}`;
-    const cur = out.get(k);
-    if (cur) {
-      cur.count++;
-      cur.hours += hoursOf(t);
-      if (m) cur.parts.push(Number(m[1]));
-    } else out.set(k, { key: t.id, task: t, count: 1, hours: hoursOf(t), parts: m ? [Number(m[1])] : [], of: m ? Number(m[2]) : 0 });
-  }
-  // "1/2", or "1–2/3" when several chunks of one step land on the same day.
-  return [...out.values()].map(({ parts, of, ...x }) => {
-    const lo = Math.min(...parts);
-    const hi = Math.max(...parts);
-    return { ...x, part: parts.length ? `${lo === hi ? lo : `${lo}–${hi}`}/${of}` : undefined };
-  });
-}
-
-/** "Assignment 2: CPU scheduler simulator" -> "A2 · CPU scheduler simulator"; "Comprehensive exam" -> "Compre". */
-export function shortAssessment(name: string, headOnly = false): string {
-  const [head0, ...rest] = name.split(":");
-  const head = head0!
-    .trim()
-    .replace(/^assignment\s*(\d+)/i, "A$1")
-    .replace(/^quiz\s*(\d+)/i, "Q$1")
-    .replace(/^lab\s*(\d+)/i, "Lab $1")
-    .replace(/^comprehensive( exam)?/i, "Compre")
-    .replace(/^mid[- ]?sem(ester)?( exam)?/i, "Midsem");
-  const tail = rest.join(":").trim().split(/\s+/).slice(0, 3).join(" ");
-  return tail && !headOnly ? `${head} · ${tail}` : head;
-}
+export const LEVEL_TONE: Record<Level, "red" | "amber" | "green"> = { beginner: "red", intermediate: "amber", advanced: "green" };
 
 export function Loading() {
-  return <div className="animate-pulse text-sm text-zinc-400">Loading your plan…</div>;
+  return <div className="animate-pulse text-sm text-zinc-400">Loading…</div>;
 }
 
 // ---------------- voxel-brutalist kit ----------------
 
-/** Panel: the brutalist card (alias of Card for new code). */
-export const Panel = Card;
-
 /** Original 8×8 pixel icons. k = outline, w = white, # / o = the icon's two colours. */
 const ICONS = {
-  clock: { rows: ["..kkkk..", ".kwwwwk.", "kwwkwwwk", "kwwkwwwk", "kwwkkkwk", "kwwwwwwk", ".kwwwwk.", "..kkkk.."], c: {} },
-  hourglass: { rows: ["kkkkkkkk", ".k####k.", "..k##k..", "...kk...", "...kk...", "..kw#k..", ".kw###k.", "kkkkkkkk"], c: { "#": "#f2b705" } },
   book: { rows: [".kkkkkk.", "k######k", "k#oooo#k", "k######k", "k######k", "k######k", "kwwwwwwk", ".kkkkkk."], c: { "#": "#8b5a2b", o: "#f2b705" } },
-  flame: { rows: ["...k....", "..k#k...", "..k##k..", ".k#oo#k.", ".k#oo#k.", "k##oo##k", "k#oooo#k", ".kkkkkk."], c: { "#": "#d7263d", o: "#f2b705" } },
   bulb: { rows: ["..kkkk..", ".k####k.", "k##ww##k", "k##w###k", ".k####k.", "..kook..", "..kook..", "...kk..."], c: { "#": "#f2b705", o: "#7d7d7d" } },
   check: { rows: [".......k", "......k#", ".....k#k", "k...k#k.", "#k.k#k..", "k#k#k...", ".k#k....", "..k....."], c: { "#": "#5da130" } },
-  shield: { rows: ["kkkkkkkk", "k##ww##k", "k##ww##k", "k######k", "k######k", ".k####k.", "..k##k..", "...kk..."], c: { "#": "#4dd9e8" } },
 } as const;
 export type IconName = keyof typeof ICONS;
 
@@ -130,15 +50,11 @@ export function PixelIcon({ name, size = 20, className = "" }: { name: IconName;
 
 const SLOT_TONE = {
   plain: "bg-paper text-ink",
-  danger: "bg-redstone text-white",
   warn: "bg-gold text-ink",
-  good: "bg-grass text-ink",
-  info: "bg-diamond text-ink",
-  stone: "bg-stone text-white",
 } as const;
-export type SlotTone = keyof typeof SLOT_TONE;
+type SlotTone = keyof typeof SLOT_TONE;
 
-/** Inventory slot: tile with an icon, a big pixel value and a tiny label. Clickable when onClick is set. */
+/** Inventory slot: tile with an icon, a value and a tiny label. Clickable when onClick is set. */
 export function InventorySlot({
   icon,
   value,
@@ -148,12 +64,9 @@ export function InventorySlot({
   active,
   title,
   className = "",
-  sansValue,
 }: {
   icon?: IconName;
   value: React.ReactNode;
-  /** Render the value in the sans font (for words rather than numbers). */
-  sansValue?: boolean;
   label: React.ReactNode;
   tone?: SlotTone;
   onClick?: () => void;
@@ -167,7 +80,7 @@ export function InventorySlot({
         {icon && <PixelIcon name={icon} size={20} />}
         {onClick && <span className="text-[10px] font-bold opacity-60">{active ? "▲" : "▼"}</span>}
       </span>
-      <span className={`mt-1.5 block leading-tight tabular-nums ${sansValue ? "text-base font-bold" : "font-pixel text-sm"}`}>{value}</span>
+      <span className="mt-1.5 block text-base font-bold leading-tight">{value}</span>
       <span className="mt-1 block text-[12px] font-semibold uppercase leading-tight tracking-wide opacity-85">{label}</span>
     </>
   );
@@ -202,7 +115,7 @@ const CHIP_TONE = {
   cyan: "bg-cyan-100 text-cyan-900",
   dark: "bg-ink text-paper",
 } as const;
-export type ChipTone = keyof typeof CHIP_TONE;
+type ChipTone = keyof typeof CHIP_TONE;
 export function Chip({ children, tone = "plain", title, className = "" }: { children: React.ReactNode; tone?: ChipTone; title?: string; className?: string }) {
   return (
     <span title={title} className={`inline-flex max-w-full items-center gap-1 truncate border-2 border-black px-1.5 py-0.5 text-xs font-semibold ${CHIP_TONE[tone]} ${className}`}>
@@ -225,32 +138,6 @@ export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: 
           </button>
         );
       })}
-    </div>
-  );
-}
-
-/** Click-to-expand: a one-line headline, details on demand. */
-export function Expand({ label, openLabel, children, defaultOpen = false, className = "" }: { label: string; openLabel?: string; children: React.ReactNode; defaultOpen?: boolean; className?: string }) {
-  const [open, setOpen] = useState(defaultOpen);
-  return (
-    <div className={className}>
-      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="btn btn-sm">
-        {open ? "▲" : "▼"} {open ? (openLabel ?? label) : label}
-      </button>
-      {open && <div className="mt-2">{children}</div>}
-    </div>
-  );
-}
-
-/** Pixel-font page title (gold, on the stone) with an optional one-line subtitle. */
-export function PageTitle({ children, sub, right }: { children: React.ReactNode; sub?: React.ReactNode; right?: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-end gap-x-4 gap-y-1">
-      <div className="min-w-0">
-        <h1 className="font-pixel text-base text-gold [text-shadow:3px_3px_0_#000] sm:text-lg">{children}</h1>
-        {sub && <p className="mt-1 text-sm text-zinc-500">{sub}</p>}
-      </div>
-      {right && <div className="ml-auto">{right}</div>}
     </div>
   );
 }

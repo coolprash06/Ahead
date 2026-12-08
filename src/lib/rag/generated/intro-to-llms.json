@@ -1,214 +1,378 @@
 {
-  "builtAt": "2026-11-30T21:00:54.443Z",
-  "lectures": [
-    {
-      "n": 1,
-      "date": null,
-      "title": "RAG Pipelines and Retrieval Techniques",
-      "chunks": 58,
-      "slides": false
-    },
-    {
-      "n": 2,
-      "date": null,
-      "title": "LLM Agents and Tool Use",
-      "chunks": 37,
-      "slides": false
-    },
-    {
-      "n": 3,
-      "date": null,
-      "title": "Fine-Tuning, Memory and Quantization",
-      "chunks": 20,
-      "slides": false
-    },
-    {
-      "n": 4,
-      "date": null,
-      "title": "Vector Databases and Graph RAG",
-      "chunks": 37,
-      "slides": false
-    }
-  ],
+  "builtAt": "2026-12-01T08:42:02.611Z",
+  "models": {
+    "gemini-3.5-flash": 17,
+    "gemini-3.5-flash-lite": 3
+  },
   "topics": [
     {
       "id": "embeddings-and-tokenization",
       "name": "Embeddings and Tokenization",
-      "summary": "Conversion of raw text into tokens and dense vector embeddings that capture semantic meaning, including tokenization, chunking, and basic retrieval matching.",
+      "summary": "Covers word vectors, embeddings, distributional semantics, Word2Vec, GloVe, and vector libraries.",
       "lectures": [
-        1,
         4
       ],
+      "sources": [
+        "L4",
+        "S-week02-word-vectors-1",
+        "S-week02-word-vectors-2",
+        "N-intro-to-llm-s-week-2",
+        "N-introduction",
+        "N-take-home-assignment-1"
+      ],
       "prerequisites": [],
-      "chunkCount": 19
+      "chunkCount": 80
     },
     {
       "id": "vector-databases",
       "name": "Vector Databases",
-      "summary": "Techniques and systems for storing and searching high-dimensional vector embeddings, including vector stores, hierarchical HNSW indexes, inverted files, and fast similarity search.",
+      "summary": "Covers vector search, approximate nearest neighbor algorithms, and vector database architectures like Qdrant.",
       "lectures": [
         1,
         4
       ],
-      "prerequisites": [
-        "embeddings-and-tokenization"
-      ],
-      "chunkCount": 29
-    },
-    {
-      "id": "vector-similarity-measures",
-      "name": "Vector Similarity Measures",
-      "summary": "Mathematical similarity functions such as dot product, cosine similarity, and other metrics for comparing vector embeddings.",
-      "lectures": [
-        4
+      "sources": [
+        "L1",
+        "L4"
       ],
       "prerequisites": [
         "embeddings-and-tokenization"
       ],
-      "chunkCount": 2
+      "chunkCount": 32
     },
     {
       "id": "retrieval-augmented-generation-rag-architectures",
       "name": "Retrieval-Augmented Generation (RAG) Architectures",
-      "summary": "Design of pipelines that retrieve relevant document chunks and feed them into generative language models, covering modular components, query routing, and integration strategies.",
+      "summary": "Covers foundational RAG concepts, chunking, retrieval methods, and advanced RAG architectures.",
       "lectures": [
         1
       ],
+      "sources": [
+        "L1"
+      ],
       "prerequisites": [
-        "embeddings-and-tokenization",
         "vector-databases"
       ],
-      "chunkCount": 19
+      "chunkCount": 32
     },
     {
       "id": "hybrid-rag-with-knowledge-graphs",
       "name": "Hybrid RAG with Knowledge Graphs",
-      "summary": "Combining vector similarity search with knowledge-graph retrieval to improve faithfulness and relevance in generation.",
+      "summary": "Covers the integration of knowledge graphs and entity triplets into RAG systems.",
       "lectures": [
         4
       ],
-      "prerequisites": [
-        "retrieval-augmented-generation-rag-architectures",
-        "vector-databases",
-        "embeddings-and-tokenization"
-      ],
-      "chunkCount": 10
-    },
-    {
-      "id": "query-processing-and-rewriting",
-      "name": "Query Processing and Rewriting",
-      "summary": "Techniques for transforming user queries, including rewriting, reranking, adaptive models, and decomposition into sub-questions.",
-      "lectures": [
-        1
+      "sources": [
+        "L4"
       ],
       "prerequisites": [
-        "embeddings-and-tokenization"
+        "retrieval-augmented-generation-rag-architectures"
       ],
-      "chunkCount": 10
+      "chunkCount": 6
     },
     {
       "id": "evaluation-robustness-and-counterfactuals",
       "name": "Evaluation, Robustness, and Counterfactuals",
-      "summary": "Metrics and methods for assessing answer relevance, faithfulness, robustness to counterfactual inputs, and best practices for reporting results.",
+      "summary": "Covers evaluation metrics for RAG systems, vector search performance, and legal considerations.",
       "lectures": [
-        1
+        1,
+        4
+      ],
+      "sources": [
+        "L1",
+        "L4"
       ],
       "prerequisites": [
-        "retrieval-augmented-generation-rag-architectures",
-        "hybrid-rag-with-knowledge-graphs"
+        "retrieval-augmented-generation-rag-architectures"
       ],
-      "chunkCount": 5
-    },
-    {
-      "id": "legal-ethical-and-data-governance",
-      "name": "Legal, Ethical, and Data Governance",
-      "summary": "Considerations around copyright, data infringement, regulatory compliance, and ethical deployment of LLM-based systems.",
-      "lectures": [
-        1
-      ],
-      "prerequisites": [],
-      "chunkCount": 1
+      "chunkCount": 15
     },
     {
       "id": "agent-foundations",
       "name": "Agent Foundations",
-      "summary": "Fundamental concepts of AI agents, their definitions, goals, and simple decision-making examples.",
+      "summary": "Covers the fundamentals of AI agents, interoperability, protocols, and planning workflows.",
       "lectures": [
         2
       ],
+      "sources": [
+        "L2"
+      ],
       "prerequisites": [],
-      "chunkCount": 6
+      "chunkCount": 33
     },
     {
       "id": "tool-use-and-retrieval-augmented-generation-for-",
       "name": "Tool Use and Retrieval-Augmented Generation for Agents",
-      "summary": "Equipping agents with external tools (files, APIs, calendars, databases) and using RAG techniques to retrieve up-to-date information.",
+      "summary": "Covers function calling and agentic reasoning paradigms like ReAct.",
       "lectures": [
         2
       ],
-      "prerequisites": [
-        "agent-foundations",
-        "retrieval-augmented-generation-rag-architectures"
-      ],
-      "chunkCount": 13
-    },
-    {
-      "id": "agentic-ai-advantages-limitations-and-ethics",
-      "name": "Agentic AI Advantages, Limitations, and Ethics",
-      "summary": "Benefits and challenges of autonomous agents, including adaptability, bias, safety, and ethical considerations.",
-      "lectures": [
-        2
+      "sources": [
+        "L2"
       ],
       "prerequisites": [
-        "agent-foundations",
-        "legal-ethical-and-data-governance"
+        "agent-foundations"
       ],
-      "chunkCount": 10
-    },
-    {
-      "id": "implementation-techniques-and-expert-systems",
-      "name": "Implementation Techniques and Expert Systems",
-      "summary": "Practical methods for building agents such as expert systems, function calling, SQL generation, ACT reasoning, and supervised pipelines.",
-      "lectures": [
-        2
-      ],
-      "prerequisites": [
-        "agent-foundations",
-        "tool-use-and-retrieval-augmented-generation-for-"
-      ],
-      "chunkCount": 8
+      "chunkCount": 4
     },
     {
       "id": "fine-tuning-fundamentals",
       "name": "Fine-Tuning Fundamentals",
-      "summary": "Process of adapting large language models to specific tasks by adjusting weights and adding task-specific output layers.",
+      "summary": "Covers parameter-efficient fine-tuning, memory demands, and domain adaptation.",
       "lectures": [
         3
       ],
-      "prerequisites": [],
-      "chunkCount": 5
-    },
-    {
-      "id": "model-memory-and-parameter-storage",
-      "name": "Model Memory and Parameter Storage",
-      "summary": "Understanding how model parameters occupy memory, scaling effects, and strategies for managing memory during training and inference.",
-      "lectures": [
-        3
+      "sources": [
+        "L3",
+        "S-week01-llm-introduction",
+        "N-intro-to-llm-s-ppt-1"
       ],
       "prerequisites": [],
-      "chunkCount": 8
+      "chunkCount": 19
     },
     {
       "id": "quantization-and-mixed-precision-training",
       "name": "Quantization and Mixed-Precision Training",
-      "summary": "Techniques to reduce numerical precision of model weights (e.g., FP16, INT8) and mixed-precision strategies to improve efficiency.",
+      "summary": "Covers precision representations, mixed-precision methods, and quantization for reducing memory.",
       "lectures": [
         3
       ],
-      "prerequisites": [
-        "model-memory-and-parameter-storage"
+      "sources": [
+        "L3"
       ],
-      "chunkCount": 7
+      "prerequisites": [
+        "fine-tuning-fundamentals"
+      ],
+      "chunkCount": 12
+    },
+    {
+      "id": "fundamentals-of-prompting-in-context-learning",
+      "name": "Fundamentals of Prompting & In-Context Learning",
+      "summary": "Covers core definitions of prompts, components, and in-context learning with examples.",
+      "lectures": [],
+      "sources": [
+        "S-prompt-engineering-teaching"
+      ],
+      "prerequisites": [],
+      "chunkCount": 12
+    },
+    {
+      "id": "prompt-engineering-techniques-design",
+      "name": "Prompt Engineering Techniques & Design",
+      "summary": "Covers specific strategies to optimize model outputs, prompt evaluation, security, and literature surveys.",
+      "lectures": [],
+      "sources": [
+        "S-prompt-engineering-teaching",
+        "P-a-survey-on-prompt-engineering",
+        "P-a-survey-to-improve-prompt-engineering"
+      ],
+      "prerequisites": [
+        "fundamentals-of-prompting-in-context-learning"
+      ],
+      "chunkCount": 25
+    },
+    {
+      "id": "llm-architectures-task-framing",
+      "name": "LLM Architectures & Task Framing",
+      "summary": "Covers different LLM model types and task framing for NLP.",
+      "lectures": [],
+      "sources": [
+        "S-week01-llm-introduction",
+        "N-intro-to-llm-s-ppt-1",
+        "N-intro-to-llm-s-week-2"
+      ],
+      "prerequisites": [],
+      "chunkCount": 37
+    },
+    {
+      "id": "decoding-and-sampling-strategies",
+      "name": "Decoding and Sampling Strategies",
+      "summary": "Covers text generation techniques, random sampling, top-p, and temperature scaling.",
+      "lectures": [],
+      "sources": [
+        "S-week01-llm-introduction",
+        "N-intro-to-llm-s-ppt-1"
+      ],
+      "prerequisites": [
+        "llm-architectures-task-framing"
+      ],
+      "chunkCount": 21
+    },
+    {
+      "id": "pretraining-and-scaling-laws",
+      "name": "Pretraining and Scaling Laws",
+      "summary": "Covers self-supervised pretraining, data sources, scaling laws, and model evaluation metrics.",
+      "lectures": [],
+      "sources": [
+        "S-week01-llm-introduction",
+        "N-intro-to-llm-s-ppt-1",
+        "N-intro-to-llm-s-week-4-ppt-2"
+      ],
+      "prerequisites": [
+        "llm-architectures-task-framing"
+      ],
+      "chunkCount": 24
+    },
+    {
+      "id": "neural-classification-architectures",
+      "name": "Neural Classification & Architectures",
+      "summary": "Covers window-based classification, loss functions, neural layers, and non-linearities.",
+      "lectures": [],
+      "sources": [
+        "S-week02-word-vectors-2",
+        "N-intro-to-llm-s-week-2"
+      ],
+      "prerequisites": [
+        "embeddings-and-tokenization"
+      ],
+      "chunkCount": 14
+    },
+    {
+      "id": "gradient-issues-and-solutions-in-rnns",
+      "name": "Gradient Issues and Solutions in RNNs",
+      "summary": "Covers vanishing and exploding gradients in standard RNNs and mitigation strategies.",
+      "lectures": [],
+      "sources": [
+        "S-week03-fancy-rnns",
+        "S-week03-rnn-language-models",
+        "N-intro-to-llm-s-week-3-ppt-2"
+      ],
+      "prerequisites": [
+        "recurrent-neural-networks-and-architectures"
+      ],
+      "chunkCount": 22
+    },
+    {
+      "id": "long-short-term-memory-lstm-networks",
+      "name": "Long Short-Term Memory (LSTM) Networks",
+      "summary": "Covers LSTM architectures, gate mechanisms, and cell state dynamics.",
+      "lectures": [],
+      "sources": [
+        "S-week03-fancy-rnns"
+      ],
+      "prerequisites": [
+        "recurrent-neural-networks-and-architectures"
+      ],
+      "chunkCount": 8
+    },
+    {
+      "id": "advanced-rnn-architectures",
+      "name": "Advanced RNN Architectures",
+      "summary": "Covers bidirectional RNNs, deep RNNs, and sequence-to-sequence translation.",
+      "lectures": [],
+      "sources": [
+        "S-week03-fancy-rnns"
+      ],
+      "prerequisites": [
+        "long-short-term-memory-lstm-networks"
+      ],
+      "chunkCount": 19
+    },
+    {
+      "id": "neural-network-optimization-regularization",
+      "name": "Neural Network Optimization & Regularization",
+      "summary": "Covers regularization, dropout, weight initialization, and training techniques.",
+      "lectures": [],
+      "sources": [
+        "S-week03-rnn-language-models",
+        "N-intro-to-llm-s-week-2",
+        "N-intro-to-llm-s-week-3"
+      ],
+      "prerequisites": [
+        "neural-classification-architectures"
+      ],
+      "chunkCount": 30
+    },
+    {
+      "id": "n-gram-language-models",
+      "name": "n-gram Language Models",
+      "summary": "Covers statistical language modeling using n-gram counts and Markov assumptions.",
+      "lectures": [],
+      "sources": [
+        "S-week03-rnn-language-models",
+        "N-intro-to-llm-s-week-3"
+      ],
+      "prerequisites": [],
+      "chunkCount": 19
+    },
+    {
+      "id": "recurrent-neural-network-rnn-language-models",
+      "name": "Recurrent Neural Network (RNN) Language Models",
+      "summary": "Covers transitioning to RNNs for language modeling and generation.",
+      "lectures": [],
+      "sources": [
+        "S-week03-rnn-language-models",
+        "N-intro-to-llm-s-week-3"
+      ],
+      "prerequisites": [
+        "n-gram-language-models"
+      ],
+      "chunkCount": 31
+    },
+    {
+      "id": "applications-of-language-models-and-rnns",
+      "name": "Applications of Language Models and RNNs",
+      "summary": "Covers downstream applications like sequence tagging and classification.",
+      "lectures": [],
+      "sources": [
+        "S-week03-rnn-language-models"
+      ],
+      "prerequisites": [
+        "recurrent-neural-network-rnn-language-models"
+      ],
+      "chunkCount": 6
+    },
+    {
+      "id": "recurrent-neural-networks-and-architectures",
+      "name": "Recurrent Neural Networks and Architectures",
+      "summary": "Covers fundamental mechanics and variants of RNNs.",
+      "lectures": [],
+      "sources": [
+        "N-intro-to-llm-s-week-3-ppt-2"
+      ],
+      "prerequisites": [
+        "neural-classification-architectures"
+      ],
+      "chunkCount": 14
+    },
+    {
+      "id": "transformer-architecture-and-evaluation",
+      "name": "Transformer Architecture and Evaluation",
+      "summary": "Covers Transformer model components and sequence generation evaluation.",
+      "lectures": [],
+      "sources": [
+        "N-intro-to-llm-s-week-4-ppt-2"
+      ],
+      "prerequisites": [
+        "llm-architectures-task-framing"
+      ],
+      "chunkCount": 2
+    },
+    {
+      "id": "attention-mechanism-and-information-bottleneck",
+      "name": "Attention Mechanism and Information Bottleneck",
+      "summary": "Covers the information bottleneck problem and attention mechanisms.",
+      "lectures": [],
+      "sources": [
+        "N-intro-to-llm-s-week-4",
+        "P-attention-is-all-you-need"
+      ],
+      "prerequisites": [
+        "advanced-rnn-architectures"
+      ],
+      "chunkCount": 4
+    },
+    {
+      "id": "history-of-llms",
+      "name": "History of LLMs",
+      "summary": "Covers the historical evolution of language models from statistical models to LLMs.",
+      "lectures": [],
+      "sources": [
+        "P-evolution-of-llms",
+        "P-history-of-llms"
+      ],
+      "prerequisites": [],
+      "chunkCount": 0
     }
   ]
 }

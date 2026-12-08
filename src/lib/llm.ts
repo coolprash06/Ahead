@@ -3,19 +3,18 @@
 //
 // - Groq gpt-oss: Structured Outputs (json_schema, strict). Gemini: responseJsonSchema (JSON mode). Other Groq
 //   models: JSON mode + the schema in the prompt. Every answer is then validated with the same zod schema.
-// - Routing (user decisions): live doubt chat + handout + onboarding = Groq gpt-oss-120b (GROQ_MODEL); Curator +
-//   Your Twin summary = Groq gpt-oss-20b; build jobs (ingest topics, predict, demo cache plan B) + the in-app past-paper
-//   upload = Gemini Flash (GEMINI_MODEL, default gemini-3.8-flash).
+// - Routing (user decisions): live doubt chat = Groq gpt-oss-120b (GROQ_MODEL); Curator + Your Twin summary =
+//   Groq gpt-oss-20b; build jobs (ingest topics) = Gemini Flash (GEMINI_MODEL, default gemini-3.8-flash).
 // - Busy handling, all explicit so nothing waits silently (SDK retries OFF):
 //     1. the primary model
 //     2. per-minute limit: count down (retry-after, capped) and retry the SAME model, up to 2 times;
-//        then the saved demo answer / last good result, else a clear 503
-//     3. daily quota: saved demo answer -> the cross-provider fallback chain -> last good result.
+//        then the last good result, else a clear 503
+//     3. daily quota: the cross-provider fallback chain -> last good result.
 //        Chain: Groq primary -> Gemini Flash, then Groq gpt-oss-20b (never 120b as a fallback: its quota is for
 //        the live chat); Gemini primary -> Groq gpt-oss-20b. The result carries the model + source "fallback",
 //        and the UI labels it.
 //   Each step is reported through `onStatus` so the UI can say what's happening.
-// - Set LLM_NO_FALLBACK=1 (the build scripts + evals do) to use the primary model only: a build run stops on the
+// - Set LLM_NO_FALLBACK=1 (the build scripts do) to use the primary model only: a build run stops on the
 //   daily quota and resumes from its cache later, so committed outputs are never a silent model mix.
 
 import { createHash } from "node:crypto";
@@ -24,13 +23,10 @@ import { z } from "zod";
 
 const PRIMARY = () => process.env.GROQ_MODEL || "openai/gpt-oss-120b";
 const FALLBACK = () => process.env.GROQ_FALLBACK_MODEL || "openai/gpt-oss-20b";
-/** Gemini Flash model for build jobs, the past-paper upload and the cross-provider fallback. */
-export const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
+/** Gemini Flash model for build jobs and the cross-provider fallback. */
+const GEMINI_MODEL = () => process.env.GEMINI_MODEL || "gemini-3.8-flash";
 export const isGemini = (model: string) => /^(models\/)?gemini/i.test(model);
-/**
- * Model for one-time build jobs (ingest topics, predict, demo cache): BUILD_MODEL (or the older GROQ_BUILD_MODEL),
- * else Gemini Flash. Plan A for the demo cache: BUILD_MODEL=openai/gpt-oss-120b.
- */
+/** Model for one-time build jobs (ingest topics): BUILD_MODEL (or the older GROQ_BUILD_MODEL), else Gemini Flash. */
 export const BUILD_MODEL = () => process.env.BUILD_MODEL || process.env.GROQ_BUILD_MODEL || GEMINI_MODEL();
 
 let client: Groq | null = null;
@@ -63,7 +59,7 @@ function strictify(node: unknown): unknown {
   return out;
 }
 
-export type LlmSource = "primary" | "retry" | "fallback" | "cache" | "demo";
+export type LlmSource = "primary" | "retry" | "fallback" | "cache";
 
 export interface ExtractResult<T> {
   data: T;
@@ -175,7 +171,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const short = (m: string) => m.replace(/^openai\//, "");
 
 // Last good result per exact request (in-memory: survives within one server
-// process, which covers repeated demo uploads; serverless cold starts lose it).
+// process; serverless cold starts lose it).
 const CACHE = new Map<string, unknown>();
 const CACHE_MAX = 64;
 function remember(key: string, value: unknown) {
@@ -195,10 +191,6 @@ export async function extractJson<T>(opts: {
   temperature?: number;
   /** gpt-oss reasoning effort; "low" saves tokens (and free-tier TPM) on simple jobs. */
   reasoningEffort?: "low" | "medium" | "high";
-  /** A saved answer (demo cache) to serve if the daily quota is reached, before the backup model. */
-  demoData?: T | null;
-  /** The model that built demoData (shown in the label). */
-  demoModel?: string;
 }): Promise<ExtractResult<T>> {
   const jsonSchema = strictify(z.toJSONSchema(opts.schema)) as JsonSchema;
   const status = opts.onStatus ?? (() => {});
@@ -246,17 +238,11 @@ export async function extractJson<T>(opts: {
     return data;
   };
 
-  const demo = (why: string): ExtractResult<T> | null => {
-    if (!opts.demoData) return null;
-    status(`${why} Showing the saved demo answer.`);
-    return { data: opts.demoData, model: opts.demoModel ?? "demo cache", usedFallback: true, source: "demo" };
-  };
   const lastGood = (why: string): ExtractResult<T> | null => {
     if (!CACHE.has(key)) return null;
     status(`${why} Showing the last saved result for this request.`);
     return { data: CACHE.get(key) as T, model: "cache", usedFallback: true, source: "cache" };
   };
-  const savedOr = (why: string) => demo(why) ?? lastGood(why);
 
   // 1 + 2: primary; on the per-minute limit, count down out loud and retry the SAME model.
   for (let attempt = 0; ; attempt++) {
@@ -267,7 +253,7 @@ export async function extractJson<T>(opts: {
       if (!isBusy(err) || strict) throw err;
       if (isDailyLimit(err)) break;
       if (attempt >= MINUTE_RETRIES) {
-        const saved = savedOr("Still high demand.");
+        const saved = lastGood("Still high demand.");
         if (saved) return saved;
         throw new RouteError("High demand on the AI service right now. Please try again in a minute.", 503);
       }
@@ -279,10 +265,8 @@ export async function extractJson<T>(opts: {
     }
   }
 
-  // 3: daily quota reached. Saved demo answer first, then the cross-provider chain, then the last good result.
+  // 3: daily quota reached. The cross-provider chain, then the last good result.
   const why = `Today's quota for ${short(primary)} is used up.`;
-  const d = demo(why);
-  if (d) return d;
   for (const fb of chain) {
     try {
       status(`${why} Answering with the backup model (${short(fb)})…`);
