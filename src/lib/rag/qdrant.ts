@@ -132,6 +132,19 @@ export async function hybridSearch<P extends { kind: ChunkKind; source: string }
   return rankHits(fused.points, primary.points, opts.limit, opts.coursePapers);
 }
 
+/** Cosine similarity of the closest chunk to the query (0 if there is none): hybridSearch() always returns something, this says whether it can be relevant. */
+export async function topSimilarity(name: string, query: string, scope: SearchScope): Promise<number> {
+  const filter = scope ? sourceFilter("file" in scope ? [scope.file] : scope.sources) : undefined;
+  const { points } = await qdrant<{ points: { score: number }[] }>("POST", `/collections/${name}/points/query`, { query: { text: query, model: DENSE_MODEL }, using: "dense", limit: 1, with_payload: false, ...(filter ? { filter } : {}) });
+  return points[0]?.score ?? 0;
+}
+
+/** The passages of these sources that are closest in meaning to the query, best first, without any ranking by source type. */
+export async function searchSources<P>(name: string, query: string, sources: string[], limit: number, minSimilarity: number): Promise<{ id: number; score: number; payload: P }[]> {
+  const { points } = await qdrant<{ points: Hit<P>[] }>("POST", `/collections/${name}/points/query`, { query: { text: query, model: DENSE_MODEL }, using: "dense", limit, score_threshold: minSimilarity, with_payload: true, filter: sourceFilter(sources) });
+  return points;
+}
+
 /** The listed payload fields of every point (or of one source's points), in id order = reading order, paging through the collection. */
 export async function scrollAll<P>(name: string, fields: string[], source: string | null = null): Promise<{ id: number; payload: P }[]> {
   const out: { id: number; payload: P }[] = [];

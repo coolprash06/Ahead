@@ -8,6 +8,7 @@ import { Onboarding } from "./Onboarding";
 
 const NAV = [
   { href: "/", label: "Study" },
+  { href: "/agent", label: "Agent Lessons" },
   { href: "/twin", label: "Your Twin" },
 ];
 
@@ -15,8 +16,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const s = useAppState();
   const onboarding = !!s && !s.onboarded;
-  // The study screen is wide and, on large screens, exactly one window tall (its panels scroll inside).
-  const home = path === "/" && !onboarding;
+  // The study and agent screens are wide and, on large screens, exactly one window tall (their panels scroll inside).
+  const home = (path === "/" || path === "/agent") && !onboarding;
   const width = home ? "max-w-[1600px]" : "max-w-5xl";
 
   return (

@@ -11,7 +11,7 @@
 //        then the last good result, else a clear 503
 //     3. daily quota: the cross-provider fallback chain -> last good result.
 //        Chain: Groq primary -> Gemini Flash, then Groq gpt-oss-20b (never 120b as a fallback: its quota is for
-//        the live chat); Gemini primary -> Groq gpt-oss-20b. The result carries the model + source "fallback",
+//        the live chat, except for agent calls that list it in `spares`); Gemini primary -> Groq gpt-oss-20b. The result carries the model + source "fallback",
 //        and the UI labels it.
 //   Each step is reported through `onStatus` so the UI can say what's happening.
 // - Set LLM_NO_FALLBACK=1 (the build scripts do) to use the primary model only: a build run stops on the
@@ -125,27 +125,24 @@ function geminiSchema(schema: z.ZodType): JsonSchema {
   return s;
 }
 
-async function geminiJson(opts: { model: string; system: string; user: string; schema: JsonSchema; temperature?: number; reasoningEffort?: "low" | "medium" | "high"; schemaInPrompt?: boolean }) {
+interface GeminiPart {
+  text?: string;
+  thought?: boolean;
+  functionCall?: { name: string; args?: unknown };
+}
+
+async function geminiGenerate(model: string, request: Record<string, unknown>) {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not set. Add it to .env.local.");
-  const gen3 = /gemini-[3-9]/i.test(opts.model);
-  const generationConfig: Record<string, unknown> = {
-    responseMimeType: "application/json",
-    ...(opts.schemaInPrompt ? {} : { responseJsonSchema: opts.schema }),
-    // Gemini 3+: Google advises keeping the default temperature (1.0); lower values can loop. Older: as asked.
-    ...(!gen3 && opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
-    ...(gen3 && opts.reasoningEffort ? { thinkingConfig: { thinkingLevel: opts.reasoningEffort } } : {}),
-  };
-  const system = opts.schemaInPrompt ? `${opts.system}\n\nReply with ONE JSON object only, matching this JSON schema:\n${JSON.stringify(opts.schema)}` : opts.system;
-  const res = await fetch(`${GEMINI_URL}/${opts.model.replace(/^models\//, "")}:generateContent`, {
+  const res = await fetch(`${GEMINI_URL}/${model.replace(/^models\//, "")}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: opts.user }] }], generationConfig }),
+    body: JSON.stringify(request),
     signal: AbortSignal.timeout(120_000),
   });
   const body = (await res.json().catch(() => ({}))) as {
     error?: { message?: string; status?: string; details?: { "@type"?: string; retryDelay?: string; violations?: { quotaId?: string }[] }[] };
-    candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[];
+    candidates?: { content?: { parts?: GeminiPart[] }; finishReason?: string }[];
     usageMetadata?: { totalTokenCount?: number };
   };
   if (!res.ok || body.error) {
@@ -157,9 +154,23 @@ async function geminiJson(opts: { model: string; system: string; user: string; s
     throw new GeminiError(msg, res.status, delay ? Number.parseFloat(delay) || null : null);
   }
   const cand = body.candidates?.[0];
-  const text = (cand?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("");
-  if (!text) throw new Error(`Gemini returned no text (finishReason ${cand?.finishReason ?? "?"}).`);
-  return { text: text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim(), tokens: body.usageMetadata?.totalTokenCount };
+  const parts = (cand?.content?.parts ?? []).filter((p) => !p.thought);
+  return { parts, text: parts.map((p) => p.text ?? "").join(""), tokens: body.usageMetadata?.totalTokenCount, finishReason: cand?.finishReason };
+}
+
+async function geminiJson(opts: { model: string; system: string; user: string; schema: JsonSchema; temperature?: number; reasoningEffort?: "low" | "medium" | "high"; schemaInPrompt?: boolean }) {
+  const gen3 = /gemini-[3-9]/i.test(opts.model);
+  const generationConfig: Record<string, unknown> = {
+    responseMimeType: "application/json",
+    ...(opts.schemaInPrompt ? {} : { responseJsonSchema: opts.schema }),
+    // Gemini 3+: Google advises keeping the default temperature (1.0); lower values can loop. Older: as asked.
+    ...(!gen3 && opts.temperature !== undefined ? { temperature: opts.temperature } : {}),
+    ...(gen3 && opts.reasoningEffort ? { thinkingConfig: { thinkingLevel: opts.reasoningEffort } } : {}),
+  };
+  const system = opts.schemaInPrompt ? `${opts.system}\n\nReply with ONE JSON object only, matching this JSON schema:\n${JSON.stringify(opts.schema)}` : opts.system;
+  const { text, tokens, finishReason } = await geminiGenerate(opts.model, { systemInstruction: { parts: [{ text: system }] }, contents: [{ role: "user", parts: [{ text: opts.user }] }], generationConfig });
+  if (!text) throw new Error(`Gemini returned no text (finishReason ${finishReason ?? "?"}).`);
+  return { text: text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim(), tokens };
 }
 
 const DAILY_AFTER_SECS = 90;
@@ -180,6 +191,64 @@ function remember(key: string, value: unknown) {
   if (CACHE.size > CACHE_MAX) CACHE.delete(CACHE.keys().next().value as string);
 }
 
+/** Cross-provider fallback chain for the daily quota (see the header). 120b is never a fallback. */
+const fallbackChain = (primary: string) => (isGemini(primary) ? [FALLBACK()] : [...(process.env.GEMINI_API_KEY ? [GEMINI_MODEL()] : []), FALLBACK()]).filter((m) => m !== primary);
+
+/** One model, waiting out its per-minute limit out loud (2 times). Null = it can't answer today: daily quota used up, or the request is larger than its limit. */
+async function patiently<T>(model: string, call: (model: string) => Promise<T>, status: StatusFn): Promise<{ data: T; waited: boolean } | null> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return { data: await call(model), waited: attempt > 0 };
+    } catch (err) {
+      if (!isBusy(err) || process.env.LLM_NO_FALLBACK === "1") throw err;
+      // Too large for this model's per-minute limit: waiting wouldn't help either.
+      if (isDailyLimit(err) || /request too large/i.test(err.message)) return null;
+      if (attempt >= MINUTE_RETRIES) throw new RouteError("High demand on the AI service right now. Please try again in a minute.", 503);
+      const secs = Math.min(MINUTE_WAIT_CAP_SECS, Math.max(2, Math.ceil(retryAfterSecs(err) ?? 5)));
+      for (let left = secs; left > 0; left--) {
+        status(`High demand — retrying in ${left}s…`);
+        await sleep(1000);
+      }
+    }
+  }
+}
+
+/**
+ * Runs `call` with the busy handling described in the header: wait and retry, then the fallback chain, then `spares`
+ * (agents only: more models with a quota of their own), then `lastGood`.
+ */
+async function withFallback<T>(primary: string, call: (model: string) => Promise<T>, status: StatusFn, lastGood: (why: string) => T | null, spares: string[] = []): Promise<{ data: T; model: string; source: LlmSource }> {
+  // 1 + 2: the primary model, with its per-minute waits.
+  try {
+    const res = await patiently(primary, call, status);
+    if (res) return { data: res.data, model: primary, source: res.waited ? "retry" : "primary" };
+  } catch (err) {
+    const saved = err instanceof RouteError ? lastGood("Still high demand.") : null;
+    if (saved !== null) return { data: saved, model: "cache", source: "cache" };
+    throw err;
+  }
+
+  // 3: daily quota reached. The cross-provider chain, then the spare models, then the last good result.
+  const why = `Today's quota for ${short(primary)} is used up.`;
+  const chain = fallbackChain(primary);
+  for (const fb of chain) {
+    try {
+      status(`${why} Answering with the backup model (${short(fb)})…`);
+      return { data: await call(fb), model: fb, source: "fallback" };
+    } catch (err) {
+      console.warn(`LLM fallback ${fb} failed:`, err instanceof Error ? err.message.slice(0, 200) : err);
+    }
+  }
+  for (const model of spares.filter((m) => m !== primary && !chain.includes(m))) {
+    status(`${why} Answering with ${short(model)}…`);
+    const res = await patiently(model, call, status);
+    if (res) return { data: res.data, model, source: "fallback" };
+  }
+  const saved = lastGood(why);
+  if (saved !== null) return { data: saved, model: "cache", source: "cache" };
+  throw new RouteError("Today's AI quota is used up and the backup models are unavailable. Please try again later.", 503);
+}
+
 export async function extractJson<T>(opts: {
   schema: z.ZodType<T>;
   schemaName: string;
@@ -191,14 +260,15 @@ export async function extractJson<T>(opts: {
   temperature?: number;
   /** gpt-oss reasoning effort; "low" saves tokens (and free-tier TPM) on simple jobs. */
   reasoningEffort?: "low" | "medium" | "high";
+  /** Tried in order when the model and its fallbacks have no quota left today. */
+  spares?: string[];
+  /** Cap on the answer including its reasoning (Groq only). Doubled when a cut-off answer is asked for again. */
+  maxTokens?: number;
 }): Promise<ExtractResult<T>> {
   const jsonSchema = strictify(z.toJSONSchema(opts.schema)) as JsonSchema;
   const status = opts.onStatus ?? (() => {});
   const key = createHash("sha256").update(`${opts.schemaName}\n${opts.system}\n${opts.user}`).digest("hex");
   const primary = opts.model ?? PRIMARY();
-  // Cross-provider fallback chain for the daily quota (see the header). 120b is never a fallback.
-  const chain = (isGemini(primary) ? [FALLBACK()] : [...(process.env.GEMINI_API_KEY ? [GEMINI_MODEL()] : []), FALLBACK()]).filter((m) => m !== primary);
-  const strict = process.env.LLM_NO_FALLBACK === "1";
   let tokens: number | undefined;
 
   const call = async (model: string): Promise<T> => {
@@ -222,6 +292,7 @@ export async function extractJson<T>(opts: {
       const res = await groq().chat.completions.create({
         model,
         temperature: opts.temperature ?? 0,
+        ...(opts.maxTokens ? { max_completion_tokens: opts.maxTokens } : {}),
         ...(opts.reasoningEffort && gptOss ? { reasoning_effort: opts.reasoningEffort } : {}),
         messages: [
           { role: "system", content: gptOss ? opts.system : `${opts.system}\n\nReply with ONE JSON object only, matching this JSON schema:\n${JSON.stringify(jsonSchema)}` },
@@ -238,47 +309,142 @@ export async function extractJson<T>(opts: {
     return data;
   };
 
-  const lastGood = (why: string): ExtractResult<T> | null => {
+  const res = await withFallback(primary, call, status, (why) => {
     if (!CACHE.has(key)) return null;
     status(`${why} Showing the last saved result for this request.`);
-    return { data: CACHE.get(key) as T, model: "cache", usedFallback: true, source: "cache" };
+    return CACHE.get(key) as T;
+  }, opts.spares);
+  return { ...res, usedFallback: res.source !== "primary", tokens: res.source === "cache" ? undefined : tokens };
+}
+
+// ---------- tool calling (agents) ----------
+
+export interface ToolSpec {
+  name: string;
+  description: string;
+  /** Arguments. Optional ones need a default: unlike structured outputs, models leave them out of tool calls, and Groq rejects that for required ones. */
+  schema: z.ZodType;
+}
+
+export interface ToolTurn {
+  /** The model's text when it called no tool. */
+  text: string;
+  call: { name: string; args: unknown } | null;
+}
+
+/** JSON schema of a tool's arguments, where fields with a default may be left out. */
+function argsSchema(schema: z.ZodType): JsonSchema {
+  const s = z.toJSONSchema(schema, { io: "input" }) as JsonSchema;
+  delete s.$schema;
+  return s;
+}
+
+/** The model's output can't be used (unknown tool, arguments that don't match): asking again usually fixes it. */
+const isMalformed = (err: unknown) =>
+  err instanceof z.ZodError || err instanceof SyntaxError || (err instanceof APIError && err.status === 400 && /tool_use_failed|failed_generation|json_validate_failed|tool call validation|failed to parse/i.test(err.message));
+
+/** The tool a failed answer asked for although it can't be used now: refused by us (closed, unknown) or by Groq (not in the request). */
+class WrongTool extends SyntaxError {
+  constructor(readonly tool: string) {
+    super(`The model called "${tool}", which it can't use now.`);
+  }
+}
+const wrongTool = (err: unknown): string | null => (err instanceof WrongTool ? err.tool : (err instanceof APIError && /attempted to call tool '([^']+)'/.exec(err.message)?.[1]) || null);
+
+/**
+ * One model turn with native function calling: the model picks one of `tools` (or, with choice "auto" or no tools, answers in text).
+ * Single-turn on purpose: earlier tool results go into `user`, so the same request works on Groq and on Gemini.
+ */
+export async function callTools(opts: {
+  system: string;
+  user: string;
+  tools: ToolSpec[];
+  /**
+   * Tools the agent has used but may not use again (its searches are used up). They stay in the request, because Groq
+   * refuses the whole answer when a model asks for a tool that isn't listed. Asking for one gets a reminder instead.
+   */
+  closed?: ToolSpec[];
+  choice: "auto" | "required";
+  onStatus?: StatusFn;
+  model?: string;
+  temperature?: number;
+  reasoningEffort?: "low" | "medium" | "high";
+  /** Tried in order when the model and its fallbacks have no quota left today. */
+  spares?: string[];
+  /** Cap on the answer including its reasoning (Groq only). Doubled when a cut-off answer is asked for again. */
+  maxTokens?: number;
+}): Promise<ToolTurn & { model: string; source: LlmSource; tokens?: number }> {
+  let tokens: number | undefined;
+  const parse = (name: string, args: unknown): ToolTurn["call"] => {
+    // gpt-oss sometimes leaks its channel markers into the tool name.
+    const clean = name.replace(/<\|.*$/, "").replace(/^functions\./, "").trim();
+    const tool = opts.tools.find((t) => t.name === clean);
+    if (!tool) throw new WrongTool(clean);
+    return { name: clean, args: tool.schema.parse(args) };
   };
 
-  // 1 + 2: primary; on the per-minute limit, count down out loud and retry the SAME model.
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const data = await call(primary);
-      return { data, model: primary, usedFallback: attempt > 0, source: attempt ? "retry" : "primary", tokens };
-    } catch (err) {
-      if (!isBusy(err) || strict) throw err;
-      if (isDailyLimit(err)) break;
-      if (attempt >= MINUTE_RETRIES) {
-        const saved = lastGood("Still high demand.");
-        if (saved) return saved;
-        throw new RouteError("High demand on the AI service right now. Please try again in a minute.", 503);
-      }
-      const secs = Math.min(MINUTE_WAIT_CAP_SECS, Math.max(2, Math.ceil(retryAfterSecs(err) ?? 5)));
-      for (let left = secs; left > 0; left--) {
-        status(`High demand — retrying in ${left}s…`);
-        await sleep(1000);
-      }
-    }
-  }
+  const listed = [...opts.tools, ...(opts.closed ?? []).filter((c) => !opts.tools.some((t) => t.name === c.name))];
+  const count = (n?: number) => {
+    if (n !== undefined) tokens = (tokens ?? 0) + n;
+  };
 
-  // 3: daily quota reached. The cross-provider chain, then the last good result.
-  const why = `Today's quota for ${short(primary)} is used up.`;
-  for (const fb of chain) {
-    try {
-      status(`${why} Answering with the backup model (${short(fb)})…`);
-      const data = await call(fb);
-      return { data, model: fb, usedFallback: true, source: "fallback", tokens };
-    } catch (err) {
-      console.warn(`LLM fallback ${fb} failed:`, err instanceof Error ? err.message.slice(0, 200) : err);
+  const once = async (model: string, user: string, maxTokens?: number): Promise<ToolTurn> => {
+    if (isGemini(model)) {
+      const res = await geminiGenerate(model, {
+        systemInstruction: { parts: [{ text: opts.system }] },
+        contents: [{ role: "user", parts: [{ text: user }] }],
+        ...(listed.length
+          ? {
+              tools: [{ functionDeclarations: listed.map((t) => ({ name: t.name, description: t.description, parametersJsonSchema: argsSchema(t.schema) })) }],
+              toolConfig: { functionCallingConfig: { mode: opts.choice === "required" ? "ANY" : "AUTO" } },
+            }
+          : {}),
+        generationConfig: opts.reasoningEffort && /gemini-[3-9]/i.test(model) ? { thinkingConfig: { thinkingLevel: opts.reasoningEffort } } : {},
+      });
+      count(res.tokens);
+      const fn = res.parts.find((p) => p.functionCall)?.functionCall;
+      return fn ? { text: "", call: parse(fn.name, fn.args ?? {}) } : { text: res.text, call: null };
     }
-  }
-  const lg = lastGood(why);
-  if (lg) return lg;
-  throw new RouteError("Today's AI quota is used up and the backup models are unavailable. Please try again later.", 503);
+    const res = await groq().chat.completions.create({
+      model,
+      temperature: opts.temperature ?? 0.2,
+      ...(maxTokens ? { max_completion_tokens: maxTokens } : {}),
+      ...(opts.reasoningEffort && /gpt-oss/.test(model) ? { reasoning_effort: opts.reasoningEffort } : {}),
+      messages: [
+        { role: "system", content: opts.system },
+        { role: "user", content: user },
+      ],
+      ...(listed.length
+        ? {
+            tools: listed.map((t) => ({ type: "function" as const, function: { name: t.name, description: t.description, parameters: argsSchema(t.schema) } })),
+            tool_choice: opts.choice,
+          }
+        : {}),
+    });
+    count(res.usage?.total_tokens);
+    if (res.choices[0]?.finish_reason === "length") throw new SyntaxError("The model's answer was cut off.");
+    const msg = res.choices[0]?.message;
+    const fn = msg?.tool_calls?.[0]?.function;
+    if (fn) return { text: "", call: parse(fn.name, JSON.parse(fn.arguments || "{}")) };
+    return { text: (msg?.content ?? "").replace(/<think>[\s\S]*?(<\/think>|$)/g, "").trim(), call: null };
+  };
+  const call = async (model: string): Promise<ToolTurn> => {
+    let user = opts.user;
+    for (let attempt = 0; ; attempt++) {
+      try {
+        const turn = await once(model, user, opts.maxTokens && opts.maxTokens * (attempt ? 2 : 1));
+        if (!turn.call && (opts.choice === "required" || !turn.text)) throw new SyntaxError("The model answered without calling a tool.");
+        return turn;
+      } catch (err) {
+        if (attempt >= 2 || !isMalformed(err)) throw err;
+        const tool = wrongTool(err);
+        if (tool) user = `${opts.user}\n\nYou can't use ${tool} now. ${opts.tools.length ? `Call ${opts.tools.map((t) => t.name).join(" or ")}.` : "Answer in text, without a tool."}`;
+      }
+    }
+  };
+
+  const { data, model, source } = await withFallback(opts.model ?? PRIMARY(), call, opts.onStatus ?? (() => {}), () => null, opts.spares);
+  return { ...data, model, source, tokens };
 }
 
 // ---------- vision (ingest-time image captions) ----------
@@ -316,13 +482,19 @@ export class RouteError extends Error {
   }
 }
 
-export function statusStream(work: (status: StatusFn) => Promise<Record<string, unknown>>): Response {
+export function statusStream(work: (status: StatusFn, emit: (event: { type: string; [key: string]: unknown }) => void) => Promise<Record<string, unknown>>): Response {
   const enc = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
-      const send = (obj: unknown) => controller.enqueue(enc.encode(JSON.stringify(obj) + "\n"));
+      const send = (obj: unknown) => {
+        try {
+          controller.enqueue(enc.encode(JSON.stringify(obj) + "\n"));
+        } catch {
+          // The browser went away: let the work finish.
+        }
+      };
       try {
-        const result = await work((message) => send({ type: "status", message }));
+        const result = await work((message) => send({ type: "status", message }), send);
         send({ type: "result", ...result });
       } catch (err) {
         const status = err instanceof RouteError ? err.status : 502;
@@ -330,7 +502,11 @@ export function statusStream(work: (status: StatusFn) => Promise<Record<string, 
         if (!(err instanceof RouteError)) console.error("LLM route failed:", err instanceof Error ? err.message : err);
         send({ type: "error", error: message, status });
       } finally {
-        controller.close();
+        try {
+          controller.close();
+        } catch {
+          // Already closed by the browser.
+        }
       }
     },
   });

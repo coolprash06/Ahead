@@ -73,7 +73,7 @@ const Answer = z.object({
 });
 
 const FOLLOW_UP = /confus|don'?t (get|understand)|not (clear|sure)|still|again|another way|lost|huh|\?\?|what do you mean|from now on|no more |^(please )?(stop|don'?t) /i;
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+export const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 const sameTopic = (a: string, b: string) => {
   const x = norm(a);
   const y = norm(b);
@@ -86,7 +86,7 @@ const LEVEL_RULE: Record<Level, string> = {
   advanced: "precise and formal, use notation/maths where it helps",
 };
 
-function profileLines(s: DoubtSlice | null, topics: string[], tried: ExplanationStyle[]): string[] {
+export function profileLines(s: DoubtSlice | null, topics: string[], tried: ExplanationStyle[]): string[] {
   if (!s) return ["No student profile: use intermediate level."];
   // The excerpts' topics, plus every topic where the student is clearly beginner/advanced: the topic the model
   // picks need not be one the excerpts are tagged with (e.g. an embeddings question retrieving RAG chunks).
@@ -108,7 +108,7 @@ function profileLines(s: DoubtSlice | null, topics: string[], tried: Explanation
 }
 
 /** The student's approved rules, delimited, with what they can and can't override. */
-function instructionLines(s: DoubtSlice | null): string[] {
+export function instructionLines(s: DoubtSlice | null): string[] {
   if (!s?.rules.length) return [];
   // One line per rule, and no text that could pass for the section markers.
   const clean = (x: string) => x.replace(/\s+/g, " ").replace(/={2,}/g, "=").trim();

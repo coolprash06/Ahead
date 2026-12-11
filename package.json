@@ -9,13 +9,19 @@
     "lint": "eslint",
     "ingest": "tsx --env-file=.env.local scripts/ingest-course.mts",
     "titles": "tsx --env-file=.env.local scripts/update-titles.mts",
-    "index-fields": "tsx --env-file=.env.local scripts/index-fields.mts"
+    "index-fields": "tsx --env-file=.env.local scripts/index-fields.mts",
+    "test:agents": "tsx eval/offline.mts && tsx eval/flow.mts",
+    "eval:agents": "tsx --env-file=.env.local eval/run-scenarios.mts"
   },
   "dependencies": {
+    "@langchain/core": "^1.5.4",
+    "@langchain/langgraph": "^1.7.8",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "@react-three/fiber": "^9.8.2",
     "@react-three/postprocessing": "^3.2.2",
     "groq-sdk": "^1.6.0",
     "next": "16.4.6",
+    "pdf-lib": "^1.17.1",
     "postprocessing": "^6.39.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",

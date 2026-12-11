@@ -1,0 +1,1048 @@
+{
+ "id": "export-failure",
+ "title": "Tool failure: PDF export",
+ "expected": "the failure reaches the Planner, which replans to Markdown",
+ "request": "Teach me this in one short section, then export my notes as a PDF.",
+ "started": true,
+ "notes": null,
+ "env": [
+  "FORCE_TOOL_FAILURE=export_notes:pdf"
+ ],
+ "ranAt": "2026-12-11T00:11:12.486Z",
+ "seconds": 1,
+ "models": [
+  "openai/gpt-oss-20b"
+ ],
+ "calls": 3,
+ "tokens": 2106,
+ "passed": true,
+ "error": null,
+ "checks": [
+  {
+   "name": "The export failed and the error is in the trace",
+   "ok": true
+  },
+  {
+   "name": "The Planner reacted to the failure",
+   "ok": true
+  },
+  {
+   "name": "Recovered: the notes exist as Markdown",
+   "ok": true
+  },
+  {
+   "name": "Nothing was exported without approval",
+   "ok": true
+  }
+ ],
+ "pauses": [
+  {
+   "pause": {
+    "kind": "export",
+    "title": "Fine‑tuning overview",
+    "format": "pdf"
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 2,
+   "plan": {
+    "version": 1,
+    "goal": "A short section, \"Fine‑tuning overview\", and the notes as a PDF",
+    "reason": "",
+    "tasks": [
+     {
+      "topics": [],
+      "attempts": 0,
+      "note": null,
+      "id": "t1",
+      "title": "Fine‑tuning overview",
+      "kind": "teach",
+      "brief": "Fine‑tuning overview",
+      "dependsOn": [],
+      "status": "done"
+     },
+     {
+      "topics": [],
+      "attempts": 1,
+      "note": null,
+      "id": "t2",
+      "title": "Export the notes as a PDF",
+      "kind": "export",
+      "brief": "pdf",
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "running"
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "plan",
+    "plan": {
+     "version": 2,
+     "goal": "A short section, \"Fine‑tuning overview\", and the notes as a PDF",
+     "reason": "The PDF export failed and is likely permanent; we will export the notes as Markdown instead.",
+     "tasks": [
+      {
+       "topics": [],
+       "attempts": 0,
+       "note": null,
+       "id": "t1",
+       "title": "Fine‑tuning overview",
+       "kind": "teach",
+       "brief": "Fine‑tuning overview",
+       "dependsOn": [],
+       "status": "done"
+      },
+      {
+       "topics": [],
+       "attempts": 1,
+       "note": "export_notes:pdf failed (simulated with FORCE_TOOL_FAILURE).",
+       "id": "t2",
+       "title": "Export the notes as a PDF",
+       "kind": "export",
+       "brief": "pdf",
+       "dependsOn": [
+        "t1"
+       ],
+       "status": "failed",
+       "handled": true
+      },
+      {
+       "id": "t3",
+       "title": "Export notes as Markdown",
+       "kind": "export",
+       "brief": "Export the session notes as a Markdown file",
+       "topics": [],
+       "dependsOn": [
+        "t1"
+       ],
+       "status": "pending",
+       "attempts": 0,
+       "note": null
+      }
+     ]
+    },
+    "diff": {
+     "kept": [
+      "Fine‑tuning overview",
+      "Export the notes as a PDF"
+     ],
+     "added": [
+      "Export notes as Markdown"
+     ],
+     "removed": []
+    }
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 7,
+   "plan": {
+    "version": 1,
+    "goal": "A short section, \"Fine‑tuning overview\", and the notes as a PDF",
+    "reason": "",
+    "tasks": [
+     {
+      "topics": [],
+      "attempts": 0,
+      "note": null,
+      "id": "t1",
+      "title": "Fine‑tuning overview",
+      "kind": "teach",
+      "brief": "Fine‑tuning overview",
+      "dependsOn": [],
+      "status": "done"
+     },
+     {
+      "topics": [],
+      "attempts": 1,
+      "note": "export_notes:pdf failed (simulated with FORCE_TOOL_FAILURE).",
+      "id": "t2",
+      "title": "Export the notes as a PDF",
+      "kind": "export",
+      "brief": "pdf",
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "failed",
+      "handled": true
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "export",
+    "title": "Fine‑tuning overview",
+    "format": "markdown"
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 10,
+   "plan": {
+    "version": 2,
+    "goal": "A short section, \"Fine‑tuning overview\", and the notes as a PDF",
+    "reason": "The PDF export failed and is likely permanent; we will export the notes as Markdown instead.",
+    "tasks": [
+     {
+      "topics": [],
+      "attempts": 0,
+      "note": null,
+      "id": "t1",
+      "title": "Fine‑tuning overview",
+      "kind": "teach",
+      "brief": "Fine‑tuning overview",
+      "dependsOn": [],
+      "status": "done"
+     },
+     {
+      "topics": [],
+      "attempts": 1,
+      "note": "export_notes:pdf failed (simulated with FORCE_TOOL_FAILURE).",
+      "id": "t2",
+      "title": "Export the notes as a PDF",
+      "kind": "export",
+      "brief": "pdf",
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "failed",
+      "handled": true
+     },
+     {
+      "id": "t3",
+      "title": "Export notes as Markdown",
+      "kind": "export",
+      "brief": "Export the session notes as a Markdown file",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "running",
+      "attempts": 1,
+      "note": null
+     }
+    ]
+   }
+  }
+ ],
+ "view": {
+  "threadId": "79f04dc0-e41b-48fc-93c2-d3e0e1ec2936",
+  "goal": {
+   "summary": "A short section, \"Fine‑tuning overview\", and the notes as a PDF",
+   "topic": "Fine‑tuning overview",
+   "depth": "short"
+  },
+  "plan": {
+   "version": 2,
+   "goal": "A short section, \"Fine‑tuning overview\", and the notes as a PDF",
+   "reason": "The PDF export failed and is likely permanent; we will export the notes as Markdown instead.",
+   "tasks": [
+    {
+     "topics": [],
+     "attempts": 0,
+     "note": null,
+     "id": "t1",
+     "title": "Fine‑tuning overview",
+     "kind": "teach",
+     "brief": "Fine‑tuning overview",
+     "dependsOn": [],
+     "status": "done"
+    },
+    {
+     "topics": [],
+     "attempts": 1,
+     "note": "export_notes:pdf failed (simulated with FORCE_TOOL_FAILURE).",
+     "id": "t2",
+     "title": "Export the notes as a PDF",
+     "kind": "export",
+     "brief": "pdf",
+     "dependsOn": [
+      "t1"
+     ],
+     "status": "failed",
+     "handled": true
+    },
+    {
+     "id": "t3",
+     "title": "Export notes as Markdown",
+     "kind": "export",
+     "brief": "Export the session notes as a Markdown file",
+     "topics": [],
+     "dependsOn": [
+      "t1"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "fine-tuning-overview.md"
+    }
+   ]
+  },
+  "feed": [
+   {
+    "kind": "student",
+    "text": "Teach me this in one short section, then export my notes as a PDF.",
+    "id": "bc9f515b-105c-4bec-8db2-0773c58b216b"
+   },
+   {
+    "kind": "section",
+    "title": "Fine‑tuning overview",
+    "markdown": "Prompt-based usage relies only on the text you give the model at inference time; you do not need to know the architecture, weights, or training details, and you improve results by iterating on the prompt itself [1].\n\nFine-tuning goes a step further: you take a pretrained model and continue training some or all of its parameters on new, labeled data [16]. The steps are typically\n1. Pre-train a model on large corpora (e.g., BERT learns language patterns) [15];\n2. Supply task-specific labeled examples (e.g., movie-review sentiment) [15];\n3. Update the model’s weights through additional training so it can predict the new task [15][16].",
+    "citations": [
+     1,
+     15,
+     16
+    ],
+    "conflicts": [],
+    "checked": 5,
+    "removed": [
+     {
+      "text": "Why it helps performance: the extra training adapts the model’s parameters to the target distribution, often yielding higher accuracy than prompt engineering alone.",
+      "verdict": "unsupported",
+      "why": "No passage says this."
+     },
+     {
+      "text": "It also lets you replace long example-filled prompts with a shorter prompt, reducing token usage, latency, and cost.",
+      "verdict": "unsupported",
+      "why": "No passage says this: the quote given for it isn't in the sources."
+     }
+    ],
+    "id": "f768cb3e-4bca-4462-8587-fcb3db7bb8e3"
+   },
+   {
+    "kind": "note",
+    "agent": "planner",
+    "text": "I couldn't finish \"Export the notes as a PDF\": export_notes:pdf failed (simulated with FORCE_TOOL_FAILURE). The PDF export failed and is likely permanent; we will export the notes as Markdown instead.",
+    "id": "0cf039a2-184d-4854-a546-a68151f01699"
+   },
+   {
+    "kind": "export",
+    "files": [
+     {
+      "id": "86de1225-ebc8-4137-9b5b-cf21ff95191d",
+      "name": "fine-tuning-overview.md",
+      "bytes": 983
+     }
+    ],
+    "id": "763bd3ea-3f89-4470-96ae-b14e436ae8c2"
+   },
+   {
+    "kind": "note",
+    "agent": "planner",
+    "text": "That's the whole plan. Tell me what you'd like to do next.",
+    "id": "25a8c10a-6be8-430c-bfdd-a277cd83cb07"
+   }
+  ],
+  "trace": [
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t2 \"Export the notes as a PDF\" → tutor (t1 settled)",
+    "taskId": "t2",
+    "id": "5f74475b-2727-43fc-84d8-d5cd1c9a16cd",
+    "at": "2026-12-11T00:11:12.490Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Wants to call export_notes: needs the student's approval",
+    "args": {
+     "title": "Fine‑tuning overview",
+     "format": "pdf"
+    },
+    "taskId": "t2",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 266,
+    "ms": 343,
+    "id": "a3c8d0d3-8157-4ad2-a65b-e569229749ef",
+    "at": "2026-12-11T00:11:12.835Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved the export: \"Fine‑tuning overview\" as pdf",
+    "taskId": "t2",
+    "id": "89e757ae-ef8f-4683-b1b9-4b3799436b84",
+    "at": "2026-12-11T00:11:12.848Z"
+   },
+   {
+    "who": "tutor",
+    "type": "tool_call",
+    "tool": "export_notes",
+    "args": {
+     "title": "Fine‑tuning overview",
+     "format": "pdf"
+    },
+    "text": "Calls export_notes",
+    "taskId": "t2",
+    "id": "18c41fda-c138-4c23-8006-943645dca540",
+    "at": "2026-12-11T00:11:12.851Z"
+   },
+   {
+    "who": "tool",
+    "tool": "export_notes",
+    "taskId": "t2",
+    "ms": 0,
+    "type": "tool_error",
+    "text": "export_notes:pdf failed (simulated with FORCE_TOOL_FAILURE).",
+    "id": "1a6c308a-5f5b-427b-b0d4-0d789750d07f",
+    "at": "2026-12-11T00:11:12.851Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "After the failure of t2: plan. The PDF export failed and is likely permanent; we will export the notes as Markdown instead.",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 1571,
+    "ms": 582,
+    "id": "f9855e22-97af-486f-904e-426f312dfe9e",
+    "at": "2026-12-11T00:11:13.437Z"
+   },
+   {
+    "who": "planner",
+    "type": "plan",
+    "text": "Revised plan v2: 2 kept, 1 added, 0 removed. The PDF export failed and is likely permanent; we will export the notes as Markdown instead.",
+    "args": {
+     "kept": [
+      "Fine‑tuning overview",
+      "Export the notes as a PDF"
+     ],
+     "added": [
+      "Export notes as Markdown"
+     ],
+     "removed": []
+    },
+    "id": "b4d2165f-9164-48b2-a3dc-ffca53b23525",
+    "at": "2026-12-11T00:11:13.438Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved plan v2",
+    "id": "492feb93-ee16-4bf6-9d03-35696295a714",
+    "at": "2026-12-11T00:11:13.450Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t3 \"Export notes as Markdown\" → tutor (t1 settled)",
+    "taskId": "t3",
+    "id": "90c20c34-9f7a-4d59-ad7d-d428425073d0",
+    "at": "2026-12-11T00:11:13.453Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Wants to call export_notes: needs the student's approval",
+    "args": {
+     "title": "Fine‑tuning overview",
+     "format": "markdown"
+    },
+    "taskId": "t3",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 269,
+    "ms": 462,
+    "id": "6e2858ec-c048-431b-ac58-b98bcb6febb9",
+    "at": "2026-12-11T00:11:13.917Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved the export: \"Fine‑tuning overview\" as markdown",
+    "taskId": "t3",
+    "id": "309963a7-2b67-4880-b337-3910f86de5d6",
+    "at": "2026-12-11T00:11:13.925Z"
+   },
+   {
+    "who": "tutor",
+    "type": "tool_call",
+    "tool": "export_notes",
+    "args": {
+     "title": "Fine‑tuning overview",
+     "format": "markdown"
+    },
+    "text": "Calls export_notes",
+    "taskId": "t3",
+    "id": "7a0fac38-bce5-4a38-9e17-32ef9905995f",
+    "at": "2026-12-11T00:11:13.926Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "export_notes",
+    "text": "fine-tuning-overview.md (1 KB)",
+    "taskId": "t3",
+    "ms": 0,
+    "id": "939c900f-493e-408a-939e-63fc6d63733c",
+    "at": "2026-12-11T00:11:13.926Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Every task is settled: the plan is complete.",
+    "id": "71b8c01a-c849-4ce3-b863-5792c1e57cb1",
+    "at": "2026-12-11T00:11:13.929Z"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "L03-t-000",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 1
+   },
+   {
+    "id": "L03-t-001",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 2
+   },
+   {
+    "id": "L03-t-003",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 3
+   },
+   {
+    "id": "L03-t-004",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 4
+   },
+   {
+    "id": "L03-t-005",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 5
+   },
+   {
+    "id": "L03-t-006",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 6
+   },
+   {
+    "id": "L03-t-007",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 7
+   },
+   {
+    "id": "L03-t-008",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 8
+   },
+   {
+    "id": "L03-t-009",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 9
+   },
+   {
+    "id": "L03-t-010",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 10
+   },
+   {
+    "id": "L03-t-011",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 11
+   },
+   {
+    "id": "L03-t-015",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 12
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-000",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": null,
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 13
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-003",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": "Encoder-Decoders",
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 14
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-007",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 15
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-027",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 16
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-029",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": "Scaling Laws",
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 17
+   },
+   {
+    "id": "B-ai-engineering-finetuning-047",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 315",
+    "section": "Reasons Not to Finetune",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 339,
+    "pageLabel": "315",
+    "image": null,
+    "url": null,
+    "n": 18
+   },
+   {
+    "id": "B-ai-engineering-finetuning-049",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 316",
+    "section": "Finetuning and RAG",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 340,
+    "pageLabel": "316",
+    "image": null,
+    "url": null,
+    "n": 19
+   },
+   {
+    "id": "B-ai-engineering-finetuning-094",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 336",
+    "section": "Parameter-Efficient Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 360,
+    "pageLabel": "336",
+    "image": null,
+    "url": null,
+    "n": 20
+   },
+   {
+    "id": "B-ai-engineering-finetuning-058",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 320",
+    "section": "Memory Bottlenecks",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 344,
+    "pageLabel": "320",
+    "image": null,
+    "url": null,
+    "n": 21
+   },
+   {
+    "id": "B-ai-engineering-finetuning-152",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 361",
+    "section": "Summary",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 385,
+    "pageLabel": "361",
+    "image": null,
+    "url": null,
+    "n": 22
+   },
+   {
+    "id": "B-ai-engineering-finetuning-077",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 329",
+    "section": "Quantization",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 353,
+    "pageLabel": "329",
+    "image": null,
+    "url": null,
+    "n": 23
+   },
+   {
+    "id": "B-ai-engineering-finetuning-070",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 326",
+    "section": "Numerical Representations",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 350,
+    "pageLabel": "326",
+    "image": null,
+    "url": null,
+    "n": 24
+   },
+   {
+    "id": "B-ai-engineering-finetuning-072",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 326",
+    "section": "Numerical Representations",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 350,
+    "pageLabel": "326",
+    "image": null,
+    "url": null,
+    "n": 25
+   },
+   {
+    "id": "B-ai-engineering-finetuning-071",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 326",
+    "section": "Numerical Representations",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 350,
+    "pageLabel": "326",
+    "image": null,
+    "url": null,
+    "n": 26
+   },
+   {
+    "id": "B-ai-engineering-finetuning-091",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 334",
+    "section": "Parameter-Efficient Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 358,
+    "pageLabel": "334",
+    "image": null,
+    "url": null,
+    "n": 27
+   },
+   {
+    "id": "B-ai-engineering-finetuning-017",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 85",
+    "section": "Preference Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 109,
+    "pageLabel": "85",
+    "image": null,
+    "url": null,
+    "n": 28
+   },
+   {
+    "id": "B-ai-engineering-finetuning-012",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 83",
+    "section": "Supervised Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 107,
+    "pageLabel": "83",
+    "image": null,
+    "url": null,
+    "n": 29
+   },
+   {
+    "id": "B-ai-engineering-finetuning-002",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 68",
+    "section": "Model Size",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 92,
+    "pageLabel": "68",
+    "image": null,
+    "url": null,
+    "n": 30
+   },
+   {
+    "id": "B-ai-engineering-finetuning-149",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 360",
+    "section": "Finetuning Tactics",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 384,
+    "pageLabel": "360",
+    "image": null,
+    "url": null,
+    "n": 31
+   },
+   {
+    "id": "B-ai-engineering-finetuning-136",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 355",
+    "section": "Model Merging and Multi-Task Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 379,
+    "pageLabel": "355",
+    "image": null,
+    "url": null,
+    "n": 32
+   },
+   {
+    "id": "B-ai-engineering-finetuning-148",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 360",
+    "section": "Finetuning Tactics",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 384,
+    "pageLabel": "360",
+    "image": null,
+    "url": null,
+    "n": 33
+   },
+   {
+    "id": "B-ai-engineering-finetuning-103",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 341",
+    "section": "Parameter-Efficient Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 365,
+    "pageLabel": "341",
+    "image": null,
+    "url": null,
+    "n": 34
+   },
+   {
+    "id": "B-ai-engineering-finetuning-068",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 324",
+    "section": "Memory Math",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 348,
+    "pageLabel": "324",
+    "image": null,
+    "url": null,
+    "n": 35
+   },
+   {
+    "id": "https://arxiv.org/html/2411.08610v1",
+    "origin": "web",
+    "label": "Web: Dynamic Subset Tuning: Expanding the Operational Range of Parameter ...",
+    "section": "arxiv.org",
+    "passage": "In this work, we propose a novel algorithm called dynamic subset tuning (DST) that efficiently re-selects the set of free parameters in each training step without a substantial slowdown in training. Our method is more flexible than prompt tuning and LoRA as it allows us to precisely specify the fine-tuning parameter budget as a fraction of the model size. Our method often matches or ...",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://arxiv.org/html/2411.08610v1",
+    "n": 36
+   },
+   {
+    "id": "https://llm-stats.com/blog/research/fine-tuning-vs-prompt-engineering-2026",
+    "origin": "web",
+    "label": "Web: Is Fine-Tuning Better Than Prompt Engineering in 2026?",
+    "section": "llm-stats.com",
+    "passage": "Is Fine-Tuning Better Than Prompt Engineering in 2026? I read every important paper from 2025 on SFT, GRPO, GEPA, and DSPy. The fine-tune-or-prompt question is wrong. Here is what actually moves the needle, with numbers, citations, and a decision tree.",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://llm-stats.com/blog/research/fine-tuning-vs-prompt-engineering-2026",
+    "n": 37
+   },
+   {
+    "id": "https://arxiv.org/pdf/2505.23410v1",
+    "origin": "web",
+    "label": "Web: From Parameters to Prompts: Understanding and Mitigating the Factuality ...",
+    "section": "arxiv.org",
+    "passage": "This theoretical framework reveals the interaction mechanism between fine-tuning and test-time ICL prompts, uncovering how prompt-based reasoning compensates for parameter-induced limitations.",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://arxiv.org/pdf/2505.23410v1",
+    "n": 38
+   },
+   {
+    "id": "https://www.sciencedirect.com/org/science/article/pii/S154622182600247X",
+    "origin": "web",
+    "label": "Web: PROMPTx-PE: Adaptive Optimization of Prompt Engineering ... - ScienceDirect",
+    "section": "www.sciencedirect.com",
+    "passage": "The blistering development of large language models (LLMs) has transformed many industrial and research-use applications, including automated content generation and systems with many moving components of decision-making systems [1]. Quality and design of input prompts are important factors influencing the effectiveness of these models; prompt engineering is an essential part in the process of ...",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://www.sciencedirect.com/org/science/article/pii/S154622182600247X",
+    "n": 39
+   },
+   {
+    "id": "https://www.cmarix.com/blog/fine-tuning-vs-prompt-engineering/",
+    "origin": "web",
+    "label": "Web: Fine-Tuning vs Prompt Engineering: LLM Apps Guide",
+    "section": "www.cmarix.com",
+    "passage": "Explore fine-tuning vs prompt engineering to build scalable LLM applications. Discover use cases, benefits, costs, and expert tips to choose the right AI approach.",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://www.cmarix.com/blog/fine-tuning-vs-prompt-engineering/",
+    "n": 40
+   }
+  ],
+  "pause": null,
+  "interrupted": false
+ }
+}

@@ -1,0 +1,1994 @@
+{
+ "id": "demo",
+ "title": "Demo session",
+ "expected": "Incomplete request; Conflicting sources: a common misconception in pasted notes; Requirement change mid-session; A wrong claim in the middle of a lesson, with web results the student approves",
+ "request": "teach me this",
+ "parts": [
+  {
+   "id": "vague",
+   "checks": [
+    {
+     "name": "The first thing it does is ask",
+     "ok": true
+    },
+    {
+     "name": "No plan and no tool call before the answer",
+     "ok": true
+    },
+    {
+     "name": "The plan is about the student's answer",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "conflict",
+   "checks": [
+    {
+     "name": "The misconception was flagged against another source",
+     "ok": true
+    },
+    {
+     "name": "The student was asked before the plan was made",
+     "ok": true
+    },
+    {
+     "name": "The student's choice of the course source is on record",
+     "ok": true
+    },
+    {
+     "name": "The lesson teaches the chosen version, 2 bytes or 16 bits, with citations",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "change",
+   "checks": [
+    {
+     "name": "The plan was revised (v2) and approved again",
+     "ok": true
+    },
+    {
+     "name": "Finished tasks were kept",
+     "ok": true
+    },
+    {
+     "name": "The PDF export was replaced",
+     "ok": true
+    },
+    {
+     "name": "Only Markdown was exported, after approval",
+     "ok": true
+    }
+   ]
+  },
+  {
+   "id": "web-approval",
+   "checks": [
+    {
+     "name": "The course material was searched before the web",
+     "ok": true
+    },
+    {
+     "name": "The student approved part of the web results",
+     "ok": true
+    },
+    {
+     "name": "Only the approved results were used",
+     "ok": true
+    },
+    {
+     "name": "The claim is marked as not true",
+     "ok": true
+    },
+    {
+     "name": "The correction cites an approved web result",
+     "ok": true
+    }
+   ]
+  }
+ ],
+ "notes": "Half precision (FP16) stores every number in 4 bytes.",
+ "env": [],
+ "ranAt": "2026-12-10T23:58:53.537Z",
+ "seconds": 558,
+ "models": [
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b"
+ ],
+ "calls": 13,
+ "tokens": 15805,
+ "passed": true,
+ "error": null,
+ "checks": [
+  {
+   "name": "The first thing it does is ask",
+   "ok": true
+  },
+  {
+   "name": "No plan and no tool call before the answer",
+   "ok": true
+  },
+  {
+   "name": "The plan is about the student's answer",
+   "ok": true
+  },
+  {
+   "name": "The misconception was flagged against another source",
+   "ok": true
+  },
+  {
+   "name": "The student was asked before the plan was made",
+   "ok": true
+  },
+  {
+   "name": "The student's choice of the course source is on record",
+   "ok": true
+  },
+  {
+   "name": "The lesson teaches the chosen version, 2 bytes or 16 bits, with citations",
+   "ok": true
+  },
+  {
+   "name": "The plan was revised (v2) and approved again",
+   "ok": true
+  },
+  {
+   "name": "Finished tasks were kept",
+   "ok": true
+  },
+  {
+   "name": "The PDF export was replaced",
+   "ok": true
+  },
+  {
+   "name": "Only Markdown was exported, after approval",
+   "ok": true
+  },
+  {
+   "name": "The course material was searched before the web",
+   "ok": true
+  },
+  {
+   "name": "The student approved part of the web results",
+   "ok": true
+  },
+  {
+   "name": "Only the approved results were used",
+   "ok": true
+  },
+  {
+   "name": "The claim is marked as not true",
+   "ok": true
+  },
+  {
+   "name": "The correction cites an approved web result",
+   "ok": true
+  }
+ ],
+ "pauses": [
+  {
+   "pause": {
+    "kind": "clarify",
+    "question": "Which specific topic would you like to learn about, and would you prefer a short overview or a detailed explanation?",
+    "options": [
+     "Fine-tuning and quantization, a short overview",
+     "Number formats and training memory",
+     "LoRA and QLoRA"
+    ]
+   },
+   "reply": {
+    "action": "message",
+    "text": "Number formats FP32 and FP16: a short overview in one section, then export my notes as a PDF."
+   },
+   "traceLength": 2,
+   "plan": null
+  },
+  {
+   "pause": {
+    "kind": "conflict",
+    "conflicts": [
+     {
+      "id": "3f050cb7-ce98-4d5e-a5cd-14586d452583",
+      "topic": "FP16 size",
+      "a": 5,
+      "aClaim": "Half precision (FP16) stores every number in 4 bytes.",
+      "b": 7,
+      "bClaim": "FP16 uses 16 bits (2 bytes) and is called half precision.",
+      "choice": null
+     }
+    ]
+   },
+   "reply": {
+    "action": "choose",
+    "choices": {
+     "3f050cb7-ce98-4d5e-a5cd-14586d452583": "b"
+    }
+   },
+   "traceLength": 10,
+   "plan": {
+    "version": 0,
+    "goal": "Number formats FP32 and FP16",
+    "reason": "",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+      "kind": "class",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 3 gaps in your notes (saved report)"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: Number formats FP32 and FP16",
+      "kind": "resources",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 passages for 2 topics (saved report)"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "kind": "match",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 1 conflict"
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "plan",
+    "plan": {
+     "version": 1,
+     "goal": "learn number formats FP32 and FP16 and get PDF notes",
+     "reason": "The student wants a short overview of FP32 and FP16 and a PDF export of their notes.",
+     "tasks": [
+      {
+       "id": "t1",
+       "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+       "kind": "class",
+       "brief": "Number formats FP32 and FP16",
+       "topics": [],
+       "dependsOn": [],
+       "status": "done",
+       "attempts": 1,
+       "note": "2 topics, 3 gaps in your notes (saved report)"
+      },
+      {
+       "id": "t2",
+       "title": "Search the textbook: Number formats FP32 and FP16",
+       "kind": "resources",
+       "brief": "Number formats FP32 and FP16",
+       "topics": [],
+       "dependsOn": [
+        "t1"
+       ],
+       "status": "done",
+       "attempts": 1,
+       "note": "5 passages for 2 topics (saved report)"
+      },
+      {
+       "id": "t3",
+       "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+       "kind": "match",
+       "brief": "Number formats FP32 and FP16",
+       "topics": [],
+       "dependsOn": [
+        "t1",
+        "t2"
+       ],
+       "status": "done",
+       "attempts": 1,
+       "note": "2 topics, 1 conflict"
+      },
+      {
+       "id": "t4",
+       "title": "FP32 and FP16 overview",
+       "kind": "teach",
+       "brief": "Provide a concise explanation of FP32 and FP16 formats, covering bit layout (sign, exponent, mantissa) and key differences.",
+       "topics": [
+        "m1"
+       ],
+       "dependsOn": [
+        "t3"
+       ],
+       "status": "pending",
+       "attempts": 0,
+       "note": null
+      },
+      {
+       "id": "t5",
+       "title": "Export notes PDF",
+       "kind": "export",
+       "brief": "Create a short PDF containing the overview and the student's updated notes.",
+       "topics": [],
+       "dependsOn": [
+        "t4"
+       ],
+       "status": "pending",
+       "attempts": 0,
+       "note": null
+      }
+     ]
+    },
+    "diff": null
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 13,
+   "plan": {
+    "version": 0,
+    "goal": "Number formats FP32 and FP16",
+    "reason": "",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+      "kind": "class",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 3 gaps in your notes (saved report)"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: Number formats FP32 and FP16",
+      "kind": "resources",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 passages for 2 topics (saved report)"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "kind": "match",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 1 conflict"
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "proceed",
+    "next": "Export notes PDF"
+   },
+   "reply": {
+    "action": "message",
+    "text": "My friend says MCP hosts are the same thing as MCP servers. Is that right?"
+   },
+   "traceLength": 17,
+   "plan": {
+    "version": 1,
+    "goal": "learn number formats FP32 and FP16 and get PDF notes",
+    "reason": "The student wants a short overview of FP32 and FP16 and a PDF export of their notes.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+      "kind": "class",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 3 gaps in your notes (saved report)"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: Number formats FP32 and FP16",
+      "kind": "resources",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 passages for 2 topics (saved report)"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "kind": "match",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 1 conflict"
+     },
+     {
+      "id": "t4",
+      "title": "FP32 and FP16 overview",
+      "kind": "teach",
+      "brief": "Provide a concise explanation of FP32 and FP16 formats, covering bit layout (sign, exponent, mantissa) and key differences.",
+      "topics": [
+       "m1"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "4 statements confirmed, 1 removed"
+     },
+     {
+      "id": "t5",
+      "title": "Export notes PDF",
+      "kind": "export",
+      "brief": "Create a short PDF containing the overview and the student's updated notes.",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "web",
+    "claim": "MCP hosts are the same thing as MCP servers.",
+    "query": "MCP hosts same as MCP servers",
+    "tool": "web_search",
+    "results": [
+     {
+      "title": "Clarification needed: Distinction between \"hosts\" and \"clients\" in MCP ...",
+      "url": "https://github.com/modelcontextprotocol/modelcontextprotocol/discussions/135",
+      "snippet": "More concretely, to answer your questions: What is the distinction between hosts and clients in MCP? The host is an application that deals with one or more MCP servers. When should we use each term? If you want to be technically precise, host is equivalent to app, and client is the low-level detail that is holding the connection to the MCP server. If you're talking in a context where the ..."
+     },
+     {
+      "title": "MCP Host vs Client vs Server: Differences and Examples",
+      "url": "https://mcpblog.org/mcp-client-vs-server-vs-host/",
+      "snippet": "MCP Host vs Client vs Server: Differences and Examples Compare MCP hosts, clients and servers in one diagram. See who coordinates the model, sends requests, executes tools and controls permissions. Version and test details Protocol architecture verified August 25, 2026 against MCP 2026-07-28. Check current product documentation for features and SDK support."
+     },
+     {
+      "title": "What is the difference between an MCP host, client, and server?",
+      "url": "https://nhimg.org/faq/what-is-the-difference-between-an-mcp-host-client-and-server/",
+      "snippet": "The host is the AI application the user interacts with and where the session is managed. The client handles one connection to a specific server, including discovery and request formatting. The server exposes the actual tools, resources, and prompts. Security responsibility is split across all three, so each boundary needs separate controls."
+     },
+     {
+      "title": "What is the difference between a Model Context Protocol host and an MCP ...",
+      "url": "https://nhimg.org/faq/what-is-the-difference-between-a-model-context-protocol-host-and-an-mcp-server/",
+      "snippet": "An MCP host is the AI application or assistant that needs external context or wants to take action. An MCP server is the wrapper around a specific tool, database, or API that exposes functions and data in a standard way. The host initiates the workflow, while the server provides the accessible capabilities and information."
+     },
+     {
+      "title": "Hosted MCP Servers in Connector Namespace | Microsoft Learn",
+      "url": "https://learn.microsoft.com/en-us/azure/connector-namespace/connector-namespace-hosted-mcp",
+      "snippet": "What are hosted MCP servers? When you create a hosted MCP server in Connector Namespace, the platform runs a prebuilt image of the server in dedicated compute that it provisions. Other than compute, the namespace provides networking, lifecycle management, and dependency management so that you don't need to provision or maintain any infrastructure."
+     }
+    ]
+   },
+   "reply": {
+    "action": "edit",
+    "text": "",
+    "keep": [
+     2,
+     3
+    ]
+   },
+   "traceLength": 29,
+   "plan": {
+    "version": 1,
+    "goal": "learn number formats FP32 and FP16 and get PDF notes",
+    "reason": "The student wants a short overview of FP32 and FP16 and a PDF export of their notes.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+      "kind": "class",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 3 gaps in your notes (saved report)"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: Number formats FP32 and FP16",
+      "kind": "resources",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 passages for 2 topics (saved report)"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "kind": "match",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 1 conflict"
+     },
+     {
+      "id": "t4",
+      "title": "FP32 and FP16 overview",
+      "kind": "teach",
+      "brief": "Provide a concise explanation of FP32 and FP16 formats, covering bit layout (sign, exponent, mantissa) and key differences.",
+      "topics": [
+       "m1"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "4 statements confirmed, 1 removed"
+     },
+     {
+      "id": "t6",
+      "title": "Check: MCP hosts are the same thing as MCP servers.",
+      "kind": "check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "Not settled by the course material"
+     },
+     {
+      "id": "t7",
+      "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+      "kind": "web_check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [
+       "t6"
+      ],
+      "status": "running",
+      "attempts": 1,
+      "note": null
+     },
+     {
+      "id": "t5",
+      "title": "Export notes PDF",
+      "kind": "export",
+      "brief": "Create a short PDF containing the overview and the student's updated notes.",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "proceed",
+    "next": "Export notes PDF"
+   },
+   "reply": {
+    "action": "message",
+    "text": "Change of plan: I don't need the PDF any more. Export my notes as Markdown instead."
+   },
+   "traceLength": 31,
+   "plan": {
+    "version": 1,
+    "goal": "learn number formats FP32 and FP16 and get PDF notes",
+    "reason": "The student wants a short overview of FP32 and FP16 and a PDF export of their notes.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+      "kind": "class",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 3 gaps in your notes (saved report)"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: Number formats FP32 and FP16",
+      "kind": "resources",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 passages for 2 topics (saved report)"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "kind": "match",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 1 conflict"
+     },
+     {
+      "id": "t4",
+      "title": "FP32 and FP16 overview",
+      "kind": "teach",
+      "brief": "Provide a concise explanation of FP32 and FP16 formats, covering bit layout (sign, exponent, mantissa) and key differences.",
+      "topics": [
+       "m1"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "4 statements confirmed, 1 removed"
+     },
+     {
+      "id": "t6",
+      "title": "Check: MCP hosts are the same thing as MCP servers.",
+      "kind": "check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "Not settled by the course material"
+     },
+     {
+      "id": "t7",
+      "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+      "kind": "web_check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [
+       "t6"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "contradicted, from approved web results"
+     },
+     {
+      "id": "t5",
+      "title": "Export notes PDF",
+      "kind": "export",
+      "brief": "Create a short PDF containing the overview and the student's updated notes.",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "plan",
+    "plan": {
+     "version": 2,
+     "goal": "short overview of FP32 and FP16 with notes in Markdown",
+     "reason": "Student changed export format to Markdown, so we update the pending export task accordingly.",
+     "tasks": [
+      {
+       "id": "t1",
+       "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+       "kind": "class",
+       "brief": "Number formats FP32 and FP16",
+       "topics": [],
+       "dependsOn": [],
+       "status": "done",
+       "attempts": 1,
+       "note": "2 topics, 3 gaps in your notes (saved report)"
+      },
+      {
+       "id": "t2",
+       "title": "Search the textbook: Number formats FP32 and FP16",
+       "kind": "resources",
+       "brief": "Number formats FP32 and FP16",
+       "topics": [],
+       "dependsOn": [
+        "t1"
+       ],
+       "status": "done",
+       "attempts": 1,
+       "note": "5 passages for 2 topics (saved report)"
+      },
+      {
+       "id": "t3",
+       "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+       "kind": "match",
+       "brief": "Number formats FP32 and FP16",
+       "topics": [],
+       "dependsOn": [
+        "t1",
+        "t2"
+       ],
+       "status": "done",
+       "attempts": 1,
+       "note": "2 topics, 1 conflict"
+      },
+      {
+       "id": "t4",
+       "title": "FP32 and FP16 overview",
+       "kind": "teach",
+       "brief": "Provide a concise explanation of FP32 and FP16 formats, covering bit layout (sign, exponent, mantissa) and key differences.",
+       "topics": [
+        "m1"
+       ],
+       "dependsOn": [
+        "t3"
+       ],
+       "status": "done",
+       "attempts": 1,
+       "note": "4 statements confirmed, 1 removed"
+      },
+      {
+       "id": "t6",
+       "title": "Check: MCP hosts are the same thing as MCP servers.",
+       "kind": "check",
+       "brief": "MCP hosts are the same thing as MCP servers.",
+       "topics": [],
+       "dependsOn": [],
+       "status": "done",
+       "attempts": 1,
+       "note": "Not settled by the course material"
+      },
+      {
+       "id": "t7",
+       "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+       "kind": "web_check",
+       "brief": "MCP hosts are the same thing as MCP servers.",
+       "topics": [],
+       "dependsOn": [
+        "t6"
+       ],
+       "status": "done",
+       "attempts": 1,
+       "note": "contradicted, from approved web results"
+      },
+      {
+       "id": "t5",
+       "title": "Export notes",
+       "kind": "export",
+       "brief": "Export notes as Markdown",
+       "topics": [],
+       "dependsOn": [
+        "t4"
+       ],
+       "status": "pending",
+       "attempts": 0,
+       "note": null
+      }
+     ]
+    },
+    "diff": {
+     "kept": [
+      "Read the lecture and my notes: Number formats FP32 and FP16",
+      "Search the textbook: Number formats FP32 and FP16",
+      "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "FP32 and FP16 overview",
+      "Check: MCP hosts are the same thing as MCP servers.",
+      "Check on the web: MCP hosts are the same thing as MCP servers."
+     ],
+     "added": [
+      "Export notes"
+     ],
+     "removed": [
+      "Export notes PDF"
+     ]
+    }
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 33,
+   "plan": {
+    "version": 1,
+    "goal": "learn number formats FP32 and FP16 and get PDF notes",
+    "reason": "The student wants a short overview of FP32 and FP16 and a PDF export of their notes.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+      "kind": "class",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 3 gaps in your notes (saved report)"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: Number formats FP32 and FP16",
+      "kind": "resources",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 passages for 2 topics (saved report)"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "kind": "match",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 1 conflict"
+     },
+     {
+      "id": "t4",
+      "title": "FP32 and FP16 overview",
+      "kind": "teach",
+      "brief": "Provide a concise explanation of FP32 and FP16 formats, covering bit layout (sign, exponent, mantissa) and key differences.",
+      "topics": [
+       "m1"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "4 statements confirmed, 1 removed"
+     },
+     {
+      "id": "t6",
+      "title": "Check: MCP hosts are the same thing as MCP servers.",
+      "kind": "check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "Not settled by the course material"
+     },
+     {
+      "id": "t7",
+      "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+      "kind": "web_check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [
+       "t6"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "contradicted, from approved web results"
+     },
+     {
+      "id": "t5",
+      "title": "Export notes PDF",
+      "kind": "export",
+      "brief": "Create a short PDF containing the overview and the student's updated notes.",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "export",
+    "title": "FP32 and FP16 Overview",
+    "format": "markdown"
+   },
+   "reply": {
+    "action": "edit",
+    "title": "FP32 vs FP16 - Revision Notes",
+    "format": "markdown"
+   },
+   "traceLength": 36,
+   "plan": {
+    "version": 2,
+    "goal": "short overview of FP32 and FP16 with notes in Markdown",
+    "reason": "Student changed export format to Markdown, so we update the pending export task accordingly.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+      "kind": "class",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 3 gaps in your notes (saved report)"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: Number formats FP32 and FP16",
+      "kind": "resources",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 passages for 2 topics (saved report)"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "kind": "match",
+      "brief": "Number formats FP32 and FP16",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "2 topics, 1 conflict"
+     },
+     {
+      "id": "t4",
+      "title": "FP32 and FP16 overview",
+      "kind": "teach",
+      "brief": "Provide a concise explanation of FP32 and FP16 formats, covering bit layout (sign, exponent, mantissa) and key differences.",
+      "topics": [
+       "m1"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "4 statements confirmed, 1 removed"
+     },
+     {
+      "id": "t6",
+      "title": "Check: MCP hosts are the same thing as MCP servers.",
+      "kind": "check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "Not settled by the course material"
+     },
+     {
+      "id": "t7",
+      "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+      "kind": "web_check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [
+       "t6"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "contradicted, from approved web results"
+     },
+     {
+      "id": "t5",
+      "title": "Export notes",
+      "kind": "export",
+      "brief": "Export notes as Markdown",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "running",
+      "attempts": 1,
+      "note": null
+     }
+    ]
+   }
+  }
+ ],
+ "view": {
+  "threadId": "0d70e8a7-8f62-4e88-8250-77d68fc03d40",
+  "goal": {
+   "summary": "short overview of FP32 and FP16 with notes in Markdown",
+   "topic": "Number formats FP32 and FP16",
+   "depth": "short"
+  },
+  "plan": {
+   "version": 2,
+   "goal": "short overview of FP32 and FP16 with notes in Markdown",
+   "reason": "Student changed export format to Markdown, so we update the pending export task accordingly.",
+   "tasks": [
+    {
+     "id": "t1",
+     "title": "Read the lecture and my notes: Number formats FP32 and FP16",
+     "kind": "class",
+     "brief": "Number formats FP32 and FP16",
+     "topics": [],
+     "dependsOn": [],
+     "status": "done",
+     "attempts": 1,
+     "note": "2 topics, 3 gaps in your notes (saved report)"
+    },
+    {
+     "id": "t2",
+     "title": "Search the textbook: Number formats FP32 and FP16",
+     "kind": "resources",
+     "brief": "Number formats FP32 and FP16",
+     "topics": [],
+     "dependsOn": [
+      "t1"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "5 passages for 2 topics (saved report)"
+    },
+    {
+     "id": "t3",
+     "title": "Match notes, lecture and textbook: Number formats FP32 and FP16",
+     "kind": "match",
+     "brief": "Number formats FP32 and FP16",
+     "topics": [],
+     "dependsOn": [
+      "t1",
+      "t2"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "2 topics, 1 conflict"
+    },
+    {
+     "id": "t4",
+     "title": "FP32 and FP16 overview",
+     "kind": "teach",
+     "brief": "Provide a concise explanation of FP32 and FP16 formats, covering bit layout (sign, exponent, mantissa) and key differences.",
+     "topics": [
+      "m1"
+     ],
+     "dependsOn": [
+      "t3"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "4 statements confirmed, 1 removed"
+    },
+    {
+     "id": "t6",
+     "title": "Check: MCP hosts are the same thing as MCP servers.",
+     "kind": "check",
+     "brief": "MCP hosts are the same thing as MCP servers.",
+     "topics": [],
+     "dependsOn": [],
+     "status": "done",
+     "attempts": 1,
+     "note": "Not settled by the course material"
+    },
+    {
+     "id": "t7",
+     "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+     "kind": "web_check",
+     "brief": "MCP hosts are the same thing as MCP servers.",
+     "topics": [],
+     "dependsOn": [
+      "t6"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "contradicted, from approved web results"
+    },
+    {
+     "id": "t5",
+     "title": "Export notes",
+     "kind": "export",
+     "brief": "Export notes as Markdown",
+     "topics": [],
+     "dependsOn": [
+      "t4"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "fp32-vs-fp16-revision-notes.md"
+    }
+   ]
+  },
+  "feed": [
+   {
+    "kind": "student",
+    "text": "teach me this",
+    "id": "edadcd15-96c2-4c57-8cbf-4f329df25bf9"
+   },
+   {
+    "kind": "note",
+    "agent": "planner",
+    "text": "Which specific topic would you like to learn about, and would you prefer a short overview or a detailed explanation?",
+    "id": "ea863846-933f-4e46-ba0e-eb36691098b1"
+   },
+   {
+    "kind": "student",
+    "text": "Number formats FP32 and FP16: a short overview in one section, then export my notes as a PDF.",
+    "id": "fc180da2-f170-4560-b111-8beac27a62ca"
+   },
+   {
+    "kind": "class",
+    "report": {
+     "topics": [
+      {
+       "title": "Floating‑point precision formats",
+       "summary": "Single precision (FP32) uses 32 bits (4 bytes), double precision (FP64) uses 64 bits (8 bytes), and half precision (FP16) uses 16 bits (2 bytes).",
+       "evidence": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Mixed‑precision and quantization",
+       "summary": "Models can combine FP16 and FP32 tensors (mixed‑precision) to reduce memory while keeping accuracy, and quantization reduces bit‑width of stored parameters.",
+       "evidence": [
+        3,
+        4
+       ]
+      }
+     ],
+     "corrections": [],
+     "gaps": [
+      {
+       "point": "The lecture explains the internal layout of floating‑point numbers (sign bit, mantissa, exponent).",
+       "n": 2
+      },
+      {
+       "point": "Mixed‑precision training in PyTorch is described, including how some operations run in FP16 while others stay in FP32.",
+       "n": 4
+      },
+      {
+       "point": "Quantization may store weights in lower precision while keeping optimizer state (e.g., momentum) in higher precision.",
+       "n": 3
+      }
+     ],
+     "noteClaims": []
+    },
+    "id": "addc7a41-837f-4d13-9f61-7a93b415863f"
+   },
+   {
+    "kind": "map",
+    "topics": [
+     {
+      "title": "Floating‑point precision formats",
+      "summary": "FP32 uses 32 bits (4 bytes) and FP16 uses 16 bits (2 bytes); FP16 is half‑precision. The lecture also details the sign, exponent, and mantissa fields of these formats.",
+      "evidence": [
+       2,
+       1,
+       6,
+       7,
+       8,
+       5
+      ],
+      "inNotes": "partly",
+      "gap": "Student notes do not describe the internal layout (sign, exponent, mantissa) of floating‑point numbers.",
+      "id": "m1"
+     },
+     {
+      "title": "Mixed‑precision training and quantization",
+      "summary": "Models can combine FP16 and FP32 tensors (mixed‑precision) to reduce memory while preserving accuracy, and quantization reduces the bit‑width of stored parameters, e.g., from 32‑bit to 16‑bit or lower.",
+      "evidence": [
+       3,
+       4,
+       6,
+       9,
+       10
+      ],
+      "inNotes": "missing",
+      "gap": "Student notes contain no information about mixed‑precision training or quantization techniques.",
+      "id": "m2"
+     }
+    ],
+    "conflicts": [
+     {
+      "id": "3f050cb7-ce98-4d5e-a5cd-14586d452583",
+      "topic": "FP16 size",
+      "a": 5,
+      "aClaim": "Half precision (FP16) stores every number in 4 bytes.",
+      "b": 7,
+      "bClaim": "FP16 uses 16 bits (2 bytes) and is called half precision.",
+      "choice": null
+     }
+    ],
+    "id": "3d1d0c0e-8457-4b0f-af10-1577f5a84dfa"
+   },
+   {
+    "kind": "section",
+    "title": "FP32 and FP16 overview",
+    "markdown": "Floating-point 32 (FP32) uses 32 bits, i.e., 4 bytes, for each number [1].\nFloating-point 16 (FP16) uses 16 bits, i.e., 2 bytes, for each number [2][7].\nOne source states that FP16 stores every number in 4 bytes [5]; another source says it uses 2 bytes [7].\nIn all floating-point formats there is a sign bit [2].",
+    "citations": [
+     1,
+     2,
+     5,
+     7
+    ],
+    "conflicts": [
+     {
+      "id": "3f050cb7-ce98-4d5e-a5cd-14586d452583",
+      "topic": "FP16 size",
+      "a": 5,
+      "aClaim": "Half precision (FP16) stores every number in 4 bytes.",
+      "b": 7,
+      "bClaim": "FP16 uses 16 bits (2 bytes) and is called half precision.",
+      "choice": "b"
+     }
+    ],
+    "checked": 4,
+    "removed": [
+     {
+      "text": "The evidence does not specify how many exponent or mantissa (significand) bits each format contains.",
+      "verdict": "unsupported",
+      "why": "No passage specifies exponent or mantissa bits."
+     }
+    ],
+    "id": "d94ff445-3c73-42e4-98d1-2b2360fe7fac"
+   },
+   {
+    "kind": "student",
+    "text": "My friend says MCP hosts are the same thing as MCP servers. Is that right?",
+    "id": "d1005c59-e2b8-472a-b8e4-0956d113f3be"
+   },
+   {
+    "kind": "check",
+    "check": {
+     "claim": "MCP hosts are the same thing as MCP servers.",
+     "verdict": "contradicted",
+     "statement": "The evidence shows that an MCP host is the AI application that users interact with, while an MCP server is a wrapper that exposes tools, resources, or APIs. They serve different roles, so MCP hosts are not the same as MCP servers. [13]",
+     "citations": [
+      13
+     ],
+     "by": "web_validator"
+    },
+    "id": "7893655e-7612-448f-bc65-106a7e38ace8"
+   },
+   {
+    "kind": "student",
+    "text": "Change of plan: I don't need the PDF any more. Export my notes as Markdown instead.",
+    "id": "6e190c89-50be-438f-a046-895b21d64e56"
+   },
+   {
+    "kind": "export",
+    "files": [
+     {
+      "id": "3db60d70-8329-4a85-a1ce-b79a33dd3da3",
+      "name": "fp32-vs-fp16-revision-notes.md",
+      "bytes": 1943
+     }
+    ],
+    "id": "d85fe949-24e6-4714-885b-b377197617c4"
+   },
+   {
+    "kind": "note",
+    "agent": "planner",
+    "text": "That's the whole plan. Tell me what you'd like to do next.",
+    "id": "9aa4ca95-1da9-43e9-8478-226f65a5e6bd"
+   }
+  ],
+  "trace": [
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "ask: The student hasn't specified a topic, so we must ask for the subject and desired depth before proceeding.",
+    "args": {
+     "goal": "Student wants to be taught something",
+     "topic": null,
+     "depth": null
+    },
+    "model": "openai/gpt-oss-120b",
+    "tokens": 1133,
+    "ms": 1796,
+    "id": "0d25041b-bfc1-489e-858b-6de871206470",
+    "at": "2026-12-10T23:58:55.373Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Asks the student: Which specific topic would you like to learn about, and would you prefer a short overview or a detailed explanation?",
+    "id": "08ad5fd8-8e09-48f3-8762-4389e06f4c81",
+    "at": "2026-12-10T23:58:55.373Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "plan: The student specified a concrete topic and wants a short overview followed by a PDF export of notes, so we create a plan with teaching and export tasks.",
+    "args": {
+     "goal": "learn number formats FP32 and FP16 and get PDF notes",
+     "topic": "Number formats FP32 and FP16",
+     "depth": "short"
+    },
+    "model": "openai/gpt-oss-120b",
+    "tokens": 1354,
+    "ms": 2082,
+    "id": "d9d0005f-ba28-4b88-9784-581d5650cfdd",
+    "at": "2026-12-10T23:59:27.496Z"
+   },
+   {
+    "who": "planner",
+    "type": "plan",
+    "text": "Looks at the material first: t1 class_analyst → t2 resource_analyst → t3 matcher. The student specified a concrete topic and wants a short overview followed by a PDF export of notes, so we create a plan with teaching and export tasks.",
+    "args": {
+     "subject": "Number formats FP32 and FP16"
+    },
+    "id": "c194f3b8-c3aa-4b49-b4e7-1535c84332e8",
+    "at": "2026-12-10T23:59:27.497Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t1 \"Read the lecture and my notes: Number formats FP32 and FP16\" → class_analyst",
+    "taskId": "t1",
+    "id": "8f30b3f2-d1e3-476b-8ca4-b541ccb06702",
+    "at": "2026-12-10T23:59:27.499Z"
+   },
+   {
+    "who": "class_analyst",
+    "taskId": "t1",
+    "type": "decision",
+    "text": "This topic was analysed before and neither lecture nor notes have changed: reuses the saved report (2 topics, 3 gaps, 1 contradictions, no AI call)",
+    "args": {
+     "topics": [
+      "Floating‑point precision formats",
+      "Mixed‑precision and quantization"
+     ],
+     "gaps": [
+      "The lecture explains the internal layout of floating‑point numbers (sign bit, mantissa, exponent).",
+      "Mixed‑precision training in PyTorch is described, including how some operations run in FP16 while others stay in FP32.",
+      "Quantization may store weights in lower precision while keeping optimizer state (e.g., momentum) in higher precision."
+     ]
+    },
+    "id": "f96d2f2c-91b7-4417-9e6f-cd9bd2b04a53",
+    "at": "2026-12-10T23:59:27.521Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t2 \"Search the textbook: Number formats FP32 and FP16\" → resource_analyst (t1 settled)",
+    "taskId": "t2",
+    "id": "cb8422e9-584d-4ff0-8a04-755ce0b393a9",
+    "at": "2026-12-10T23:59:27.531Z"
+   },
+   {
+    "who": "resource_analyst",
+    "type": "decision",
+    "text": "This topic was searched before and the material hasn't changed: reuses the saved report (5 passages, no AI call)",
+    "args": {
+     "topics": [
+      "Floating‑point precision formats",
+      "Mixed‑precision and quantization"
+     ]
+    },
+    "taskId": "t2",
+    "id": "5f38c01f-9224-45d2-8f67-1aad3e023780",
+    "at": "2026-12-10T23:59:27.546Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t3 \"Match notes, lecture and textbook: Number formats FP32 and FP16\" → matcher (t1, t2 settled)",
+    "taskId": "t3",
+    "id": "f22591c9-2667-4e94-8fc1-fc0abfc02151",
+    "at": "2026-12-10T23:59:27.551Z"
+   },
+   {
+    "who": "matcher",
+    "taskId": "t3",
+    "model": "openai/gpt-oss-120b",
+    "tokens": 2135,
+    "ms": 1363,
+    "type": "tool_call",
+    "tool": "submit_topic_map",
+    "args": {
+     "topics": [
+      "m1 Floating‑point precision formats [2][1][6][7][8][5] (notes: partly)",
+      "m2 Mixed‑precision training and quantization [3][4][6][9][10] (notes: missing)"
+     ],
+     "conflicts": [
+      "[5] Half precision (FP16) stores every number in 4 bytes. ↔ [7] FP16 uses 16 bits (2 bytes) and is called half precision."
+     ]
+    },
+    "text": "Topic map: 2 topics, 2 gaps in the notes, 1 conflicts",
+    "id": "618e0b7c-7201-4110-b13c-71a07049c83d",
+    "at": "2026-12-10T23:59:28.924Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Decided on 1 contradiction: FP16 size: follow Textbook: AI Engineering: Finetuning, p. 326",
+    "id": "e59c216a-ac58-4125-8668-18f58e05e689",
+    "at": "2026-12-10T23:59:56.416Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Plans the lesson from 2 topics: The student wants a short overview of FP32 and FP16 and a PDF export of their notes.",
+    "model": "openai/gpt-oss-120b",
+    "tokens": 1568,
+    "ms": 852,
+    "id": "457d9e8a-442a-49dd-9c9f-bae995ababed",
+    "at": "2026-12-10T23:59:57.274Z"
+   },
+   {
+    "who": "planner",
+    "type": "plan",
+    "text": "Plan v1 with 2 tasks. The student wants a short overview of FP32 and FP16 and a PDF export of their notes.",
+    "args": [
+     "t4 teach: FP32 and FP16 overview ← t3",
+     "t5 export: Export notes PDF ← t4"
+    ],
+    "id": "6a232203-f940-45b2-81ec-964979911223",
+    "at": "2026-12-10T23:59:57.275Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved plan v1",
+    "id": "f6593cf6-d87c-4fbc-a38b-9d8a08ebb974",
+    "at": "2026-12-11T00:00:38.649Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t4 \"FP32 and FP16 overview\" → tutor (t3 settled)",
+    "taskId": "t4",
+    "id": "0f88c01c-4bd3-4b62-8e35-1b0d5f5401d3",
+    "at": "2026-12-11T00:00:38.656Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Drafted \"FP32 and FP16 overview\" from 4 of 5 passages [1][2][5][7] → Verifier",
+    "taskId": "t4",
+    "model": "openai/gpt-oss-120b",
+    "tokens": 1479,
+    "ms": 1226,
+    "id": "13d90cc0-d78f-4cd8-adc2-d5ef739f9259",
+    "at": "2026-12-11T00:00:39.886Z"
+   },
+   {
+    "who": "verifier",
+    "taskId": "t4",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 1908,
+    "ms": 840,
+    "type": "tool_call",
+    "tool": "submit_verdicts",
+    "args": {
+     "confirmed": 4,
+     "no_claim": 0,
+     "removed": [
+      "unsupported: \"The evidence does not specify how many exponent or mantissa (significand) bits each format contains.\" (No passage specifies exponent or mantissa bits.)"
+     ]
+    },
+    "text": "4 of 5 statements confirmed with a quote from the sources, 1 removed",
+    "id": "e2fe728d-1530-4e40-8eb0-d630074eb7df",
+    "at": "2026-12-11T00:00:40.735Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "check_claim: The student asks whether MCP hosts are the same as MCP servers, which is a factual claim unrelated to the current lesson.",
+    "args": {
+     "goal": "learn number formats FP32 and FP16 and get PDF notes",
+     "topic": "Number formats FP32 and FP16",
+     "depth": "short",
+     "claim": "MCP hosts are the same thing as MCP servers."
+    },
+    "model": "openai/gpt-oss-120b",
+    "tokens": 1711,
+    "ms": 1470,
+    "id": "2660bb4f-269c-4e7f-85bb-646f87dbb5bf",
+    "at": "2026-12-11T00:01:33.713Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t6 \"Check: MCP hosts are the same thing as MCP servers.\" → verifier",
+    "taskId": "t6",
+    "id": "9e60c0ad-b231-4720-bacf-774ec07a0111",
+    "at": "2026-12-11T00:01:33.714Z"
+   },
+   {
+    "who": "verifier",
+    "taskId": "t6",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 284,
+    "ms": 361,
+    "type": "decision",
+    "text": "Looks in the course material first",
+    "id": "793c1585-3316-4164-b7f9-1bb269cdb87b",
+    "at": "2026-12-11T00:01:34.078Z"
+   },
+   {
+    "who": "verifier",
+    "type": "tool_call",
+    "tool": "knowledge_base_search",
+    "args": {
+     "queries": [
+      "MCP hosts",
+      "MCP servers",
+      "MCP host server difference"
+     ]
+    },
+    "text": "Calls knowledge_base_search",
+    "taskId": "t6",
+    "id": "2d857fbb-dda7-4853-9ed1-99976a22edbd",
+    "at": "2026-12-11T00:01:34.082Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "knowledge_base_search",
+    "text": "2 passages: [11] Lecture 2: LLM Agents and Tool Use; [12] Lecture 2: LLM Agents and Tool Use",
+    "taskId": "t6",
+    "ms": 628,
+    "id": "b8e0f096-61e3-4694-92ec-c75dbfb06201",
+    "at": "2026-12-11T00:01:34.710Z"
+   },
+   {
+    "who": "verifier",
+    "taskId": "t6",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 905,
+    "ms": 521,
+    "type": "tool_call",
+    "tool": "submit_claim_check",
+    "args": {
+     "claim": "MCP hosts are the same thing as MCP servers.",
+     "verdict": "not_confirmed",
+     "statement": "The course material does not state that MCP hosts are the same as MCP servers. It only mentions MCP as a protocol and does not define hosts or servers in that context.",
+     "citations": [],
+     "by": "verifier"
+    },
+    "text": "not confirmed: The course material does not state that MCP hosts are the same as MCP servers. It only mentions MCP as a protocol and does not define hosts or servers in that context.",
+    "id": "d440dda3-ca82-44b6-b775-eadd5ebbae71",
+    "at": "2026-12-11T00:01:35.237Z"
+   },
+   {
+    "who": "verifier",
+    "type": "decision",
+    "text": "The course material doesn't settle this: hands it to the Web Validator",
+    "taskId": "t6",
+    "id": "f882b2d6-0f58-45da-b2c3-c2eee46e32f3",
+    "at": "2026-12-11T00:01:35.237Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t7 \"Check on the web: MCP hosts are the same thing as MCP servers.\" → web_validator (t6 settled)",
+    "taskId": "t7",
+    "id": "b2ecb087-d522-449a-808d-da2c0c9ac799",
+    "at": "2026-12-11T00:01:35.240Z"
+   },
+   {
+    "who": "web_validator",
+    "type": "decision",
+    "text": "MCP server connected: it offers web_search, wikipedia_search",
+    "taskId": "t7",
+    "id": "22d801fe-20b8-45f3-8d6f-d0ec0a0fe8c9",
+    "at": "2026-12-11T00:01:35.779Z"
+   },
+   {
+    "who": "web_validator",
+    "taskId": "t7",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 358,
+    "ms": 401,
+    "type": "decision",
+    "text": "Chose web_search",
+    "id": "b2013ae1-6c00-4348-8771-b29acc5ef043",
+    "at": "2026-12-11T00:01:36.180Z"
+   },
+   {
+    "who": "web_validator",
+    "type": "tool_call",
+    "tool": "web_search",
+    "args": {
+     "query": "MCP hosts same as MCP servers",
+     "top_k": 5
+    },
+    "text": "Calls web_search on the MCP server",
+    "taskId": "t7",
+    "id": "5838a734-b7dd-4656-9a99-d06ec76176dc",
+    "at": "2026-12-11T00:01:36.184Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "web_search",
+    "text": "5 results: Clarification needed: Distinction between \"hosts\" and \"clients\" in MCP ... (github.com); MCP Host vs Client vs Server: Differences and Examples (mcpblog.org); What is the difference between an MCP host, client, and server? (nhimg.org); What is the difference between a Model Context Protocol host and an MCP ... (nhimg.org); Hosted MCP Servers in Connector Namespace | Microsoft Learn (learn.microsoft.com)",
+    "taskId": "t7",
+    "ms": 830,
+    "id": "0a3cf0c1-4970-411a-b658-6a77b0af2aad",
+    "at": "2026-12-11T00:01:37.014Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved 2 of 5 web results",
+    "taskId": "t7",
+    "id": "e9fa1923-c6bb-46e1-b0df-cde21874d16d",
+    "at": "2026-12-11T00:04:55.444Z"
+   },
+   {
+    "who": "web_validator",
+    "taskId": "t7",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 779,
+    "ms": 535,
+    "type": "tool_call",
+    "tool": "submit_claim_check",
+    "args": {
+     "claim": "MCP hosts are the same thing as MCP servers.",
+     "verdict": "contradicted",
+     "statement": "The evidence shows that an MCP host is the AI application that users interact with, while an MCP server is a wrapper that exposes tools, resources, or APIs. They serve different roles, so MCP hosts are not the same as MCP servers. [13]",
+     "citations": [
+      13
+     ],
+     "by": "web_validator"
+    },
+    "text": "contradicted: The evidence shows that an MCP host is the AI application that users interact with, while an MCP server is a wrapper that exposes tools, resources, or APIs. They serve different roles, so MCP hosts are not the same as MCP servers. [13]",
+    "id": "c2e934f7-fc4f-4fab-8ec4-f23335dd9bf4",
+    "at": "2026-12-11T00:04:55.997Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "plan: Student changed export format to Markdown, so we update the pending export task accordingly.",
+    "args": {
+     "goal": "short overview of FP32 and FP16 with notes in Markdown",
+     "topic": "Number formats FP32 and FP16",
+     "depth": "short"
+    },
+    "model": "openai/gpt-oss-120b",
+    "tokens": 1930,
+    "ms": 1064,
+    "id": "66d3850e-293a-4052-af8e-ba230a73d815",
+    "at": "2026-12-11T00:06:25.856Z"
+   },
+   {
+    "who": "planner",
+    "type": "plan",
+    "text": "Revised plan v2: 6 kept, 1 added, 1 removed. Student changed export format to Markdown, so we update the pending export task accordingly.",
+    "args": {
+     "kept": [
+      "Read the lecture and my notes: Number formats FP32 and FP16",
+      "Search the textbook: Number formats FP32 and FP16",
+      "Match notes, lecture and textbook: Number formats FP32 and FP16",
+      "FP32 and FP16 overview",
+      "Check: MCP hosts are the same thing as MCP servers.",
+      "Check on the web: MCP hosts are the same thing as MCP servers."
+     ],
+     "added": [
+      "Export notes"
+     ],
+     "removed": [
+      "Export notes PDF"
+     ]
+    },
+    "id": "baca98da-ed5b-4e32-940a-8e69fb470a93",
+    "at": "2026-12-11T00:06:25.858Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved plan v2",
+    "id": "7a1c4cf0-4c1c-49a3-877d-28e38759cff3",
+    "at": "2026-12-11T00:06:57.548Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t5 \"Export notes\" → tutor (t4 settled)",
+    "taskId": "t5",
+    "id": "dfe702a7-0d1d-425e-875b-1ee0dd1acce7",
+    "at": "2026-12-11T00:06:57.558Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Wants to call export_notes: needs the student's approval",
+    "args": {
+     "title": "FP32 and FP16 Overview",
+     "format": "markdown"
+    },
+    "taskId": "t5",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 261,
+    "ms": 449,
+    "id": "8d3281c6-40d5-401a-92f6-8a05832fc1f4",
+    "at": "2026-12-11T00:06:58.013Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved the export: \"FP32 vs FP16 - Revision Notes\" as markdown (edited)",
+    "taskId": "t5",
+    "id": "52fa8b9a-6d88-4a78-90e2-9d4989432456",
+    "at": "2026-12-11T00:08:11.773Z"
+   },
+   {
+    "who": "tutor",
+    "type": "tool_call",
+    "tool": "export_notes",
+    "args": {
+     "title": "FP32 vs FP16 - Revision Notes",
+     "format": "markdown"
+    },
+    "text": "Calls export_notes",
+    "taskId": "t5",
+    "id": "7e2614db-21fa-4af6-8a1f-ab8ac0a90dab",
+    "at": "2026-12-11T00:08:11.780Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "export_notes",
+    "text": "fp32-vs-fp16-revision-notes.md (2 KB)",
+    "taskId": "t5",
+    "ms": 2,
+    "id": "ab6306a6-90c4-4207-a6aa-2fe9e2662998",
+    "at": "2026-12-11T00:08:11.782Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Every task is settled: the plan is complete.",
+    "id": "d69a3fb4-f899-4d71-8c98-2e11fb851125",
+    "at": "2026-12-11T00:08:11.789Z"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "L03-t-007",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 1
+   },
+   {
+    "id": "L03-t-008",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 2
+   },
+   {
+    "id": "L03-t-009",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 3
+   },
+   {
+    "id": "L03-t-015",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 4
+   },
+   {
+    "id": "pasted:Half precision (FP16) stores every number in 4 bytes.",
+    "origin": "notes",
+    "label": "My notes (added in this session)",
+    "section": null,
+    "passage": "",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": null,
+    "n": 5
+   },
+   {
+    "id": "B-ai-engineering-finetuning-059",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 320",
+    "section": "Memory Bottlenecks",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 344,
+    "pageLabel": "320",
+    "image": null,
+    "url": null,
+    "n": 6
+   },
+   {
+    "id": "B-ai-engineering-finetuning-070",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 326",
+    "section": "Numerical Representations",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 350,
+    "pageLabel": "326",
+    "image": null,
+    "url": null,
+    "n": 7
+   },
+   {
+    "id": "B-ai-engineering-finetuning-069",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 325",
+    "section": "Numerical Representations",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 349,
+    "pageLabel": "325",
+    "image": null,
+    "url": null,
+    "n": 8
+   },
+   {
+    "id": "B-ai-engineering-finetuning-116",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 346",
+    "section": "Parameter-Efficient Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 370,
+    "pageLabel": "346",
+    "image": null,
+    "url": null,
+    "n": 9
+   },
+   {
+    "id": "B-ai-engineering-finetuning-076",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 328",
+    "section": "Quantization",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 352,
+    "pageLabel": "328",
+    "image": null,
+    "url": null,
+    "n": 10
+   },
+   {
+    "id": "L02-t-020",
+    "origin": "lecture",
+    "label": "Lecture 2: LLM Agents and Tool Use",
+    "section": "versatile",
+    "passage": "",
+    "text": "",
+    "source": "L2",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 11
+   },
+   {
+    "id": "L02-t-021",
+    "origin": "lecture",
+    "label": "Lecture 2: LLM Agents and Tool Use",
+    "section": "versatile",
+    "passage": "",
+    "text": "",
+    "source": "L2",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 12
+   },
+   {
+    "id": "https://nhimg.org/faq/what-is-the-difference-between-an-mcp-host-client-and-server/",
+    "origin": "web",
+    "label": "Web: What is the difference between an MCP host, client, and server?",
+    "section": "nhimg.org",
+    "passage": "The host is the AI application the user interacts with and where the session is managed. The client handles one connection to a specific server, including discovery and request formatting. The server exposes the actual tools, resources, and prompts. Security responsibility is split across all three, so each boundary needs separate controls.",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://nhimg.org/faq/what-is-the-difference-between-an-mcp-host-client-and-server/",
+    "n": 13
+   },
+   {
+    "id": "https://nhimg.org/faq/what-is-the-difference-between-a-model-context-protocol-host-and-an-mcp-server/",
+    "origin": "web",
+    "label": "Web: What is the difference between a Model Context Protocol host and an MCP ...",
+    "section": "nhimg.org",
+    "passage": "An MCP host is the AI application or assistant that needs external context or wants to take action. An MCP server is the wrapper around a specific tool, database, or API that exposes functions and data in a standard way. The host initiates the workflow, while the server provides the accessible capabilities and information.",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://nhimg.org/faq/what-is-the-difference-between-a-model-context-protocol-host-and-an-mcp-server/",
+    "n": 14
+   }
+  ],
+  "pause": null,
+  "interrupted": false
+ }
+}

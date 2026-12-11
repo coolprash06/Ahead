@@ -1,0 +1,17 @@
+flowchart LR
+  subgraph V2["Plan v2, approved"]
+    direction LR
+    b1["t1 to t3<br/>kept"] --> b4["t4 teach<br/>kept"] --> b5["t5 export<br/>Markdown"]
+    b6["t6 check<br/>kept"] --> b7["t7 web check<br/>kept"]
+  end
+  subgraph V1["Plan v1, approved"]
+    direction LR
+    a1["t1 class"] --> a2["t2 resources"] --> a3["t3 match"] --> a4["t4 teach"] --> a5["t5 export<br/>PDF"]
+  end
+  V1 ==>|"claim adds t6, t7;<br/>'Markdown instead'"| V2
+  classDef done fill:#eaf6ea,stroke:#3c7a3c
+  classDef gone fill:#fde8e8,stroke:#b03030
+  classDef new fill:#e8f0fe,stroke:#2f5aa8
+  class a1,a2,a3,a4,b1,b4,b6,b7 done
+  class a5 gone
+  class b5 new

@@ -1,0 +1,13 @@
+flowchart TB
+  A(["Planner is entered"]) --> B{"What is open?"}
+  B -->|"message from the student"| C["<b>LLM decides:</b> ask, prepare, plan, follow_up,<br/>check_claim, continue or retry"]
+  B -->|"failed task"| E["<b>LLM decides:</b> retry, continue, new plan or ask<br/>(failed check: code sends it to the web;<br/>third failure: always ask)"]
+  B -->|"neither"| F["<b>Code decides:</b> first pending task whose dependencies<br/>are settled; checks first, then preparation"]
+  C -->|"plan new or changed"| H[/"Student approves, edits or rejects"/]
+  E -->|"plan changed"| H
+  C -->|"otherwise"| F
+  E -->|"otherwise"| F
+  H --> F
+  F -->|"task found"| I["Specialist agent runs and<br/>writes its result to the state"]
+  F -->|"nothing left"| Z(["Plan complete"])
+  I -->|"back to the Planner"| A

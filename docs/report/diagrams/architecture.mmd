@@ -1,0 +1,31 @@
+flowchart TB
+  S(["<b>Student in the browser</b><br/>chat, approvals, live plan, live trace"]) <-->|"messages and approvals, streamed progress"| P["<b>Planner</b> (through /api/agent)<br/>understand, plan, schedule, replan"]
+  subgraph PREP["Prepare: read-only"]
+    C["<b>Class Material Analyst</b><br/>lecture vs notes"]
+    R["<b>Resource Analyst</b><br/>textbook, slides"]
+    M["<b>Matcher</b><br/>topic map, conflicts"]
+  end
+  subgraph TEACH["Teach and check"]
+    T["<b>Tutor</b><br/>drafts a section"]
+    V["<b>Verifier</b><br/>checks each sentence"]
+    W["<b>Web Validator</b><br/>checks open claims"]
+  end
+  ST[("<b>Shared state (LangGraph)</b><br/>goal, plan, evidence, reports,<br/>topic map, conflicts, checks, trace")]
+  P <-->|"task / report"| PREP
+  P <-->|"task / result"| TEACH
+  T -->|draft| V
+  V -->|"send back"| T
+  PREP <-.-> ST
+  TEACH <-.-> ST
+  PREP --> KB["read_class_material<br/>knowledge_base_search"]
+  V --> KB
+  V --> CA["calculate"]
+  T -->|"after approval"| EX["export_notes<br/>PDF / Markdown"]
+  W <-->|"MCP, stdio"| MCP["<b>MCP server</b><br/>web_search (DuckDuckGo)<br/>wikipedia_search"]
+  KB --> Q[("Qdrant Cloud<br/>dense + BM25")]
+  classDef agent fill:#e8f0fe,stroke:#2f5aa8,color:#111
+  classDef tool fill:#eaf6ea,stroke:#3c7a3c,color:#111
+  classDef store fill:#fff5db,stroke:#a67c00,color:#111
+  class P,C,R,M,T,V,W agent
+  class KB,CA,MCP,EX tool
+  class Q,ST store

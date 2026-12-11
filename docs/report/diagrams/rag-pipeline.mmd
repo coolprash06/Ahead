@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph IDX["Indexing (once, npm run ingest)"]
+    direction LR
+    A["Transcripts, slides, notes,<br/>papers, textbook pages"] --> B["Chunking<br/>about 150 words,<br/>1-sentence overlap"] --> C["Embedding in Qdrant<br/>MiniLM 384-d + BM25"] --> D[("Qdrant collection")]
+  end
+  subgraph QRY["Retrieval (every search)"]
+    direction LR
+    E["Agent writes<br/>1 to 4 queries"] --> F["Hybrid search,<br/>rank fusion"] --> G["Weight by<br/>source type"] --> H{"Closest passage<br/>cosine ≥ 0.27?"}
+    H -->|yes| I["Numbered evidence [n]<br/>with lecture or page"]
+    H -->|no| J["Counts as empty"]
+  end
+  subgraph GEN["Grounded answer"]
+    direction LR
+    K["Tutor writes<br/>from evidence only"] --> L["Verifier quotes<br/>a passage per sentence"] --> N{"Code finds the<br/>quote in the text?"}
+    N -->|yes| O["Shown with citation"]
+    N -->|no| X["Removed, shown<br/>as removed"]
+  end
+  IDX --> QRY --> GEN

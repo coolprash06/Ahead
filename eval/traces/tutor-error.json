@@ -1,0 +1,446 @@
+{
+ "id": "tutor-error",
+ "title": "The Verifier catches a mistake of the Tutor",
+ "expected": "two false sentences planted in the draft never reach the student",
+ "request": "What is the Model Context Protocol? One short section, no export.",
+ "notes": null,
+ "env": [
+  "INJECT_TUTOR_CLAIM=MCP stands for Model-to-Client Protocol. MCP hosts are the same as MCP servers."
+ ],
+ "ranAt": "2026-12-10T22:42:14.978Z",
+ "seconds": 31,
+ "models": [
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b"
+ ],
+ "passed": true,
+ "error": null,
+ "checks": [
+  {
+   "name": "The false sentences were in the Tutor's draft",
+   "ok": true
+  },
+  {
+   "name": "\"Model-to-Client Protocol\" was caught",
+   "ok": true
+  },
+  {
+   "name": "\"Hosts are the same as servers\" was caught",
+   "ok": true
+  },
+  {
+   "name": "What remained is cited, with the right name",
+   "ok": true
+  }
+ ],
+ "pauses": [
+  {
+   "pause": {
+    "kind": "plan",
+    "plan": {
+     "version": 1,
+     "goal": "Explain Model Context Protocol",
+     "reason": "The student wants a short explanation of the Model Context Protocol, and the material is already prepared in the topic map, so we can create a concise teaching task.",
+     "tasks": [
+      {
+       "id": "t1",
+       "title": "Search the textbook: Model Context Protocol definition and key points",
+       "kind": "resources",
+       "brief": "Model Context Protocol definition and key points",
+       "topics": [],
+       "dependsOn": [],
+       "status": "done",
+       "attempts": 1,
+       "note": "3 passages for 2 topics"
+      },
+      {
+       "id": "t2",
+       "title": "Model Context Protocol definition",
+       "kind": "teach",
+       "brief": "Provide a concise definition of MCP in a short paragraph.",
+       "topics": [
+        "m1",
+        "m2"
+       ],
+       "dependsOn": [
+        "t1"
+       ],
+       "status": "pending",
+       "attempts": 0,
+       "note": null
+      }
+     ]
+    },
+    "diff": null
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 9,
+   "plan": {
+    "version": 0,
+    "goal": "Model Context Protocol definition and key points",
+    "reason": "",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Search the textbook: Model Context Protocol definition and key points",
+      "kind": "resources",
+      "brief": "Model Context Protocol definition and key points",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "3 passages for 2 topics"
+     }
+    ]
+   }
+  }
+ ],
+ "view": {
+  "threadId": "6bda969b-43c7-4036-8e70-2b205c368467",
+  "goal": {
+   "summary": "Explain Model Context Protocol",
+   "topic": "Model Context Protocol",
+   "depth": "short"
+  },
+  "plan": {
+   "version": 1,
+   "goal": "Explain Model Context Protocol",
+   "reason": "The student wants a short explanation of the Model Context Protocol, and the material is already prepared in the topic map, so we can create a concise teaching task.",
+   "tasks": [
+    {
+     "id": "t1",
+     "title": "Search the textbook: Model Context Protocol definition and key points",
+     "kind": "resources",
+     "brief": "Model Context Protocol definition and key points",
+     "topics": [],
+     "dependsOn": [],
+     "status": "done",
+     "attempts": 1,
+     "note": "3 passages for 2 topics"
+    },
+    {
+     "id": "t2",
+     "title": "Model Context Protocol definition",
+     "kind": "teach",
+     "brief": "Provide a concise definition of MCP in a short paragraph.",
+     "topics": [
+      "m1",
+      "m2"
+     ],
+     "dependsOn": [
+      "t1"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "2 statements confirmed"
+    }
+   ]
+  },
+  "feed": [
+   {
+    "kind": "student",
+    "text": "What is the Model Context Protocol? One short section, no export.",
+    "id": "e2da2faa-9ac9-464b-91e6-15080a56c0f6"
+   },
+   {
+    "kind": "section",
+    "title": "Model Context Protocol definition",
+    "markdown": "The Model Context Protocol (MCP) is a standardized framework introduced by Anthropic in 2024 that lets language‑model agents connect to external data sources and exchange messages and artifacts with one another, enabling real‑time, context‑aware tasks across domains such as airline scheduling, enterprise workflows, and healthcare [2][3]. MCP defines a common, machine‑readable language for agents, often using an “agent card” – a JSON profile containing each agent’s ID, name, and security requirements – to coordinate multi‑agent interactions [5].",
+    "citations": [
+     2,
+     3,
+     5
+    ],
+    "conflicts": [],
+    "checked": 2,
+    "removed": [],
+    "id": "d0dc305b-0341-416d-afcd-33c0018cb518"
+   },
+   {
+    "kind": "note",
+    "agent": "planner",
+    "text": "That's the whole plan. Tell me what you'd like to do next.",
+    "id": "dfba7aac-9108-45dc-822d-3a44fd1c9ad0"
+   }
+  ],
+  "trace": [
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "prepare: The student named a specific topic and wants a short explanation, so we need to gather resources before planning the teaching section.",
+    "args": {
+     "goal": "Explain Model Context Protocol",
+     "topic": "Model Context Protocol",
+     "depth": "short",
+     "prepare": [
+      "resources"
+     ],
+     "subject": "Model Context Protocol definition and key points"
+    },
+    "model": "openai/gpt-oss-120b",
+    "ms": 956,
+    "id": "9b3beefe-ae2a-471f-8b5b-5d91fda6d56e",
+    "at": "2026-12-10T22:42:15.938Z"
+   },
+   {
+    "who": "planner",
+    "type": "plan",
+    "text": "Looks at the material first: t1 resource_analyst. The student named a specific topic and wants a short explanation, so we need to gather resources before planning the teaching section.",
+    "args": {
+     "subject": "Model Context Protocol definition and key points"
+    },
+    "id": "ba119e12-caf0-465d-893d-cffe623bc46d",
+    "at": "2026-12-10T22:42:15.939Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t1 \"Search the textbook: Model Context Protocol definition and key points\" → resource_analyst",
+    "taskId": "t1",
+    "id": "2fa71bfa-27ee-4874-824d-7284981d8bab",
+    "at": "2026-12-10T22:42:15.939Z"
+   },
+   {
+    "who": "resource_analyst",
+    "taskId": "t1",
+    "model": "openai/gpt-oss-20b",
+    "ms": 307,
+    "type": "decision",
+    "text": "Plans its search",
+    "id": "d3ba794a-cffc-4c4c-8b05-aa250d34f84a",
+    "at": "2026-12-10T22:42:16.251Z"
+   },
+   {
+    "who": "resource_analyst",
+    "type": "tool_call",
+    "tool": "knowledge_base_search",
+    "args": {
+     "queries": [
+      "Model Context Protocol definition",
+      "Model Context Protocol key points"
+     ]
+    },
+    "text": "Calls knowledge_base_search",
+    "taskId": "t1",
+    "id": "42d41009-c9f6-49ca-bd84-89cfdaf9fddf",
+    "at": "2026-12-10T22:42:16.254Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "knowledge_base_search",
+    "text": "5 passages: [1] Lecture 2: LLM Agents and Tool Use; [2] Lecture 2: LLM Agents and Tool Use; [3] Lecture 2: LLM Agents and Tool Use; [4] Lecture 2: LLM Agents and Tool Use; [5] Lecture 2: LLM Agents and Tool Use",
+    "taskId": "t1",
+    "ms": 287,
+    "id": "098b8a06-0ed5-4a52-9b88-f6e4c9fd0a08",
+    "at": "2026-12-10T22:42:16.541Z"
+   },
+   {
+    "who": "resource_analyst",
+    "taskId": "t1",
+    "model": "openai/gpt-oss-120b",
+    "ms": 1183,
+    "type": "tool_call",
+    "tool": "report_resources",
+    "args": {
+     "topics": [
+      "Model Context Protocol definition [3]",
+      "Model Context Protocol key points [2][5]"
+     ],
+     "missing": null
+    },
+    "text": "3 of 5 passages are relevant",
+    "id": "cf6f6320-27a6-4470-9e6b-90f570df530f",
+    "at": "2026-12-10T22:42:17.727Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Plans the lesson from 2 topics: The student wants a short explanation of the Model Context Protocol, and the material is already prepared in the topic map, so we can create a concise teaching task.",
+    "model": "openai/gpt-oss-120b",
+    "ms": 1226,
+    "id": "8fc9e5c2-ab5a-497f-a498-1e3e5fc17e1c",
+    "at": "2026-12-10T22:42:18.957Z"
+   },
+   {
+    "who": "planner",
+    "type": "plan",
+    "text": "Plan v1 with 1 tasks. The student wants a short explanation of the Model Context Protocol, and the material is already prepared in the topic map, so we can create a concise teaching task.",
+    "args": [
+     "t2 teach: Model Context Protocol definition ← t1"
+    ],
+    "id": "b5b2c67f-d06a-4171-a5b4-1dcbae3bf664",
+    "at": "2026-12-10T22:42:18.958Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved plan v1",
+    "id": "6cc3ccfa-d5f1-4541-9bb0-0cd2683f6b38",
+    "at": "2026-12-10T22:42:18.971Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t2 \"Model Context Protocol definition\" → tutor (t1 settled)",
+    "taskId": "t2",
+    "id": "e7987c8e-8252-4bd7-b984-c1417e315acd",
+    "at": "2026-12-10T22:42:18.974Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Drafted \"Model Context Protocol definition\" from 2 of 3 passages [2][3] → Verifier",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-120b",
+    "ms": 710,
+    "id": "461fcc66-48e6-414a-920f-ec72c06a9088",
+    "at": "2026-12-10T22:42:19.688Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "TEST: added to the draft with INJECT_TUTOR_CLAIM: \"MCP stands for Model-to-Client Protocol. MCP hosts are the same as MCP servers.\"",
+    "id": "84b43bd8-83f2-45ce-896a-b10286e91ece",
+    "at": "2026-12-10T22:42:19.688Z"
+   },
+   {
+    "who": "verifier",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-120b",
+    "ms": 2029,
+    "type": "tool_call",
+    "tool": "submit_verdicts",
+    "args": {
+     "confirmed": 2,
+     "no_claim": 0,
+     "removed": [
+      "unsupported: \"It provides secure, scalable connectivity that functions like a universal “language” for multi‑agent systems.\" (No passage says this: the quote given for it isn't in the sources.)",
+      "unsupported: \"MCP stands for Model-to-Client Protocol.\" (no passage defines MCP as Model-to-Client Protocol)",
+      "unsupported: \"MCP hosts are the same as MCP servers.\" (no passage states MCP hosts equal MCP servers)"
+     ]
+    },
+    "text": "2 of 5 statements confirmed with a quote from the sources, 3 removed",
+    "id": "d2575b62-1e99-4087-a1eb-f65bf3ef28b6",
+    "at": "2026-12-10T22:42:21.725Z"
+   },
+   {
+    "who": "verifier",
+    "type": "decision",
+    "text": "Too little of the draft holds up: sends it back to the Tutor",
+    "taskId": "t2",
+    "id": "ae2a2bdb-279c-47fc-b8b5-fe7e56fbfb9e",
+    "at": "2026-12-10T22:42:21.726Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Rewrote \"Model Context Protocol definition\" from 3 of 3 passages [2][3][5] → Verifier",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-120b",
+    "ms": 10875,
+    "id": "44a800cf-3f2c-4bc5-91c8-5c0ef64620aa",
+    "at": "2026-12-10T22:42:32.603Z"
+   },
+   {
+    "who": "verifier",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-120b",
+    "ms": 13213,
+    "type": "tool_call",
+    "tool": "submit_verdicts",
+    "args": {
+     "confirmed": 2,
+     "no_claim": 0,
+     "removed": []
+    },
+    "text": "2 of 2 statements confirmed with a quote from the sources",
+    "id": "1da1474f-9cd7-49e9-9da9-1f9a8a40b1df",
+    "at": "2026-12-10T22:42:45.819Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Every task is settled: the plan is complete.",
+    "id": "5889beb2-add9-4a3e-b0f0-ecf33541f0b9",
+    "at": "2026-12-10T22:42:45.826Z"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "L02-t-020",
+    "origin": "lecture",
+    "label": "Lecture 2: LLM Agents and Tool Use",
+    "section": "versatile",
+    "passage": "",
+    "text": "",
+    "source": "L2",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 1
+   },
+   {
+    "id": "L02-t-023",
+    "origin": "lecture",
+    "label": "Lecture 2: LLM Agents and Tool Use",
+    "section": "versatile",
+    "passage": "",
+    "text": "",
+    "source": "L2",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 2
+   },
+   {
+    "id": "L02-t-021",
+    "origin": "lecture",
+    "label": "Lecture 2: LLM Agents and Tool Use",
+    "section": "versatile",
+    "passage": "",
+    "text": "",
+    "source": "L2",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 3
+   },
+   {
+    "id": "L02-t-030",
+    "origin": "lecture",
+    "label": "Lecture 2: LLM Agents and Tool Use",
+    "section": "(PPT and explanation of PPT Ends)",
+    "passage": "",
+    "text": "",
+    "source": "L2",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 4
+   },
+   {
+    "id": "L02-t-022",
+    "origin": "lecture",
+    "label": "Lecture 2: LLM Agents and Tool Use",
+    "section": "versatile",
+    "passage": "",
+    "text": "",
+    "source": "L2",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 5
+   }
+  ],
+  "pause": null,
+  "interrupted": false
+ }
+}

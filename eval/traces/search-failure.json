@@ -1,0 +1,271 @@
+{
+ "id": "search-failure",
+ "title": "Tool failure: one MCP tool is down",
+ "expected": "the Web Validator switches to the other search tool by itself",
+ "request": "My friend says MCP hosts are the same thing as MCP servers. Is that right?",
+ "started": true,
+ "notes": null,
+ "env": [
+  "FORCE_TOOL_FAILURE=web_search"
+ ],
+ "ranAt": "2026-12-11T00:11:09.909Z",
+ "seconds": 2,
+ "models": [
+  "openai/gpt-oss-20b"
+ ],
+ "calls": 2,
+ "tokens": 759,
+ "passed": true,
+ "error": null,
+ "checks": [
+  {
+   "name": "web_search failed and the error is in the trace",
+   "ok": true
+  },
+  {
+   "name": "The agent switched to another tool",
+   "ok": true
+  },
+  {
+   "name": "Its results wait for the student's approval",
+   "ok": true
+  },
+  {
+   "name": "The session is still usable",
+   "ok": true
+  }
+ ],
+ "pauses": [
+  {
+   "pause": {
+    "kind": "web",
+    "claim": "MCP hosts are the same thing as MCP servers.",
+    "query": "MCP host server difference",
+    "tool": "wikipedia_search",
+    "results": [
+     {
+      "title": "Comparison of webmail providers (Wikipedia)",
+      "url": "https://en.wikipedia.org/wiki/Comparison_of_webmail_providers",
+      "snippet": "The list does not include web hosting providers who may offer email server and/or client software as a part of hosting package, or telecommunication providers"
+     },
+     {
+      "title": "Minecraft modding (Wikipedia)",
+      "url": "https://en.wikipedia.org/wiki/Minecraft_modding",
+      "snippet": "Pack (MCP). This was later renamed to Mod Coder Pack, keeping the same acronym. MCP was a tool that decompiled and deobfuscated Minecraft code. MCP would"
+     },
+     {
+      "title": "MariaDB (Wikipedia)",
+      "url": "https://en.wikipedia.org/wiki/MariaDB",
+      "snippet": "enabling AI-generated answers grounded in the user's own data. MariaDB MCP Server — connects MariaDB databases to generative AI tools via the Model Context"
+     },
+     {
+      "title": "Burroughs Large Systems (Wikipedia)",
+      "url": "https://en.wikipedia.org/wiki/Burroughs_Large_Systems",
+      "snippet": "in production as the Unisys ClearPath Libra servers which run an evolved but compatible version of the MCP operating system first introduced with the B6700"
+     },
+     {
+      "title": "Artificial intelligence in music (Wikipedia)",
+      "url": "https://en.wikipedia.org/wiki/Artificial_intelligence_in_music",
+      "snippet": "created in 2005. In May 2026, Ardour integrated an MCP server to their DAW. While the MCP server prevents the generation of audio, this allows Large"
+     }
+    ]
+   },
+   "reply": null,
+   "traceLength": 8,
+   "plan": {
+    "version": 0,
+    "goal": "Check a claim",
+    "reason": "",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Check: MCP hosts are the same thing as MCP servers.",
+      "kind": "check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "Not settled by the course material"
+     },
+     {
+      "id": "t2",
+      "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+      "kind": "web_check",
+      "brief": "MCP hosts are the same thing as MCP servers.",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "running",
+      "attempts": 1,
+      "note": null
+     }
+    ]
+   }
+  }
+ ],
+ "view": {
+  "threadId": "faf01133-6835-42fd-8c75-63bbf42fed82",
+  "goal": null,
+  "plan": {
+   "version": 0,
+   "goal": "Check a claim",
+   "reason": "",
+   "tasks": [
+    {
+     "id": "t1",
+     "title": "Check: MCP hosts are the same thing as MCP servers.",
+     "kind": "check",
+     "brief": "MCP hosts are the same thing as MCP servers.",
+     "topics": [],
+     "dependsOn": [],
+     "status": "done",
+     "attempts": 1,
+     "note": "Not settled by the course material"
+    },
+    {
+     "id": "t2",
+     "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+     "kind": "web_check",
+     "brief": "MCP hosts are the same thing as MCP servers.",
+     "topics": [],
+     "dependsOn": [
+      "t1"
+     ],
+     "status": "running",
+     "attempts": 1,
+     "note": null
+    }
+   ]
+  },
+  "feed": [
+   {
+    "kind": "student",
+    "text": "My friend says: MCP hosts are the same thing as MCP servers. Is that right?",
+    "id": "8f294000-1c89-43fa-bccf-dbfe0eaefefc"
+   }
+  ],
+  "trace": [
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t2 \"Check on the web: MCP hosts are the same thing as MCP servers.\" → web_validator (t1 settled)",
+    "taskId": "t2",
+    "id": "768e47b8-0aaa-49ed-b105-5d50439f0532",
+    "at": "2026-12-11T00:11:09.925Z"
+   },
+   {
+    "who": "web_validator",
+    "type": "decision",
+    "text": "MCP server connected: it offers web_search, wikipedia_search",
+    "taskId": "t2",
+    "id": "5de9ccd5-0277-46af-bda2-24f51d448d07",
+    "at": "2026-12-11T00:11:10.212Z"
+   },
+   {
+    "who": "web_validator",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 358,
+    "ms": 532,
+    "type": "decision",
+    "text": "Chose web_search",
+    "id": "a3bb9e94-aa7c-4846-906d-23b43a469128",
+    "at": "2026-12-11T00:11:10.744Z"
+   },
+   {
+    "who": "web_validator",
+    "type": "tool_call",
+    "tool": "web_search",
+    "args": {
+     "query": "MCP hosts same as MCP servers",
+     "topn": 5
+    },
+    "text": "Calls web_search on the MCP server",
+    "taskId": "t2",
+    "id": "54d5be37-82f1-415d-8402-bd21d2514ee9",
+    "at": "2026-12-11T00:11:10.746Z"
+   },
+   {
+    "who": "tool",
+    "tool": "web_search",
+    "taskId": "t2",
+    "ms": 0,
+    "type": "tool_error",
+    "text": "web_search failed (simulated with FORCE_TOOL_FAILURE).",
+    "id": "8298ac9a-587c-4ccd-8186-425963d6f0da",
+    "at": "2026-12-11T00:11:10.746Z"
+   },
+   {
+    "who": "web_validator",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 401,
+    "ms": 356,
+    "type": "decision",
+    "text": "web_search failed: tries wikipedia_search instead",
+    "id": "42e23e79-16f2-4b43-85b4-a85f99363b86",
+    "at": "2026-12-11T00:11:11.110Z"
+   },
+   {
+    "who": "web_validator",
+    "type": "tool_call",
+    "tool": "wikipedia_search",
+    "args": {
+     "query": "MCP host server difference",
+     "topn": 5
+    },
+    "text": "Calls wikipedia_search on the MCP server",
+    "taskId": "t2",
+    "id": "ccdef692-e053-4894-827c-33447e51fc99",
+    "at": "2026-12-11T00:11:11.114Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "wikipedia_search",
+    "text": "5 results: Comparison of webmail providers (Wikipedia) (en.wikipedia.org); Minecraft modding (Wikipedia) (en.wikipedia.org); MariaDB (Wikipedia) (en.wikipedia.org); Burroughs Large Systems (Wikipedia) (en.wikipedia.org); Artificial intelligence in music (Wikipedia) (en.wikipedia.org)",
+    "taskId": "t2",
+    "ms": 809,
+    "id": "6b4cfa0f-5785-467c-b1cf-eec2369472b3",
+    "at": "2026-12-11T00:11:11.923Z"
+   }
+  ],
+  "evidence": [],
+  "pause": {
+   "kind": "web",
+   "claim": "MCP hosts are the same thing as MCP servers.",
+   "query": "MCP host server difference",
+   "tool": "wikipedia_search",
+   "results": [
+    {
+     "title": "Comparison of webmail providers (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Comparison_of_webmail_providers",
+     "snippet": "The list does not include web hosting providers who may offer email server and/or client software as a part of hosting package, or telecommunication providers"
+    },
+    {
+     "title": "Minecraft modding (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Minecraft_modding",
+     "snippet": "Pack (MCP). This was later renamed to Mod Coder Pack, keeping the same acronym. MCP was a tool that decompiled and deobfuscated Minecraft code. MCP would"
+    },
+    {
+     "title": "MariaDB (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/MariaDB",
+     "snippet": "enabling AI-generated answers grounded in the user's own data. MariaDB MCP Server — connects MariaDB databases to generative AI tools via the Model Context"
+    },
+    {
+     "title": "Burroughs Large Systems (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Burroughs_Large_Systems",
+     "snippet": "in production as the Unisys ClearPath Libra servers which run an evolved but compatible version of the MCP operating system first introduced with the B6700"
+    },
+    {
+     "title": "Artificial intelligence in music (Wikipedia)",
+     "url": "https://en.wikipedia.org/wiki/Artificial_intelligence_in_music",
+     "snippet": "created in 2005. In May 2026, Ardour integrated an MCP server to their DAW. While the MCP server prevents the generation of audio, this allows Large"
+    }
+   ]
+  },
+  "interrupted": false
+ }
+}

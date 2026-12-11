@@ -214,7 +214,139 @@
       "date": null,
       "file": "history-of-llms.pdf",
       "chunks": 48
+    },
+    {
+      "key": "B-ai-engineering-rag",
+      "kind": "textbook",
+      "title": "AI Engineering: RAG",
+      "lecture": null,
+      "date": null,
+      "file": "AIEngineeringBuildingApplicationsWithFoundationModels.pdf",
+      "pages": [
+        [
+          277,
+          283
+        ],
+        [
+          291,
+          298
+        ]
+      ],
+      "chunks": 36
+    },
+    {
+      "key": "B-ai-engineering-vector-search",
+      "kind": "textbook",
+      "title": "AI Engineering: Embeddings and Vector Search",
+      "lecture": null,
+      "date": null,
+      "file": "AIEngineeringBuildingApplicationsWithFoundationModels.pdf",
+      "pages": [
+        [
+          158,
+          160
+        ],
+        [
+          284,
+          290
+        ]
+      ],
+      "chunks": 25
+    },
+    {
+      "key": "B-ai-engineering-agents",
+      "kind": "textbook",
+      "title": "AI Engineering: Agents and Memory",
+      "lecture": null,
+      "date": null,
+      "file": "AIEngineeringBuildingApplicationsWithFoundationModels.pdf",
+      "pages": [
+        [
+          299,
+          330
+        ],
+        [
+          487,
+          488
+        ]
+      ],
+      "chunks": 78
+    },
+    {
+      "key": "B-ai-engineering-finetuning",
+      "kind": "textbook",
+      "title": "AI Engineering: Finetuning",
+      "lecture": null,
+      "date": null,
+      "file": "AIEngineeringBuildingApplicationsWithFoundationModels.pdf",
+      "pages": [
+        [
+          92,
+          92
+        ],
+        [
+          102,
+          111
+        ],
+        [
+          331,
+          386
+        ],
+        [
+          441,
+          441
+        ],
+        [
+          446,
+          446
+        ],
+        [
+          451,
+          451
+        ],
+        [
+          458,
+          459
+        ]
+      ],
+      "chunks": 167
+    },
+    {
+      "key": "B-ai-engineering-guardrails",
+      "kind": "textbook",
+      "title": "AI Engineering: Prompt Attacks and Guardrails",
+      "lecture": null,
+      "date": null,
+      "file": "AIEngineeringBuildingApplicationsWithFoundationModels.pdf",
+      "pages": [
+        [
+          259,
+          275
+        ],
+        [
+          475,
+          479
+        ]
+      ],
+      "chunks": 53
     }
   ],
-  "tags": {}
+  "tags": {
+    "B-ai-engineering-rag": [
+      "rag"
+    ],
+    "B-ai-engineering-vector-search": [
+      "vector-databases",
+      "rag"
+    ],
+    "B-ai-engineering-agents": [
+      "agents"
+    ],
+    "B-ai-engineering-finetuning": [
+      "fine-tuning"
+    ],
+    "B-ai-engineering-guardrails": [
+      "guardrails"
+    ]
+  }
 }

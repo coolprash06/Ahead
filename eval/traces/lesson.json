@@ -1,0 +1,2092 @@
+{
+ "id": "lesson",
+ "title": "Normal lesson",
+ "expected": "lecture + notes + textbook are matched, a plan is approved, verified sections with citations, approved export",
+ "request": "Teach me fine-tuning and quantization: a short overview in two sections, then export my notes as pdf and markdown.",
+ "notes": null,
+ "env": [],
+ "ranAt": "2026-12-10T22:45:47.211Z",
+ "seconds": 169,
+ "models": [
+  "openai/gpt-oss-120b",
+  "openai/gpt-oss-20b"
+ ],
+ "passed": true,
+ "error": null,
+ "checks": [
+  {
+   "name": "Nothing was taught or exported before the plan was approved",
+   "ok": true
+  },
+  {
+   "name": "Tasks ran in dependency order and all were settled",
+   "ok": true
+  },
+  {
+   "name": "Planner, both analysts, Matcher, Tutor and Verifier took part",
+   "ok": true
+  },
+  {
+   "name": "Gaps in the notes were reported, each with a lecture passage",
+   "ok": true
+  },
+  {
+   "name": "The topic map joins class material and textbook",
+   "ok": true
+  },
+  {
+   "name": "At least two sections, every one with valid citations",
+   "ok": true
+  },
+  {
+   "name": "The Verifier confirmed statements in every section",
+   "ok": true
+  },
+  {
+   "name": "PDF and Markdown exported after approval, with a source list",
+   "ok": true
+  }
+ ],
+ "pauses": [
+  {
+   "pause": {
+    "kind": "plan",
+    "plan": {
+     "version": 1,
+     "goal": "short overview of fine-tuning and quantization with export",
+     "reason": "The topic map already contains the needed material, so we can create a lesson plan with two teaching sections and an export task.",
+     "tasks": [
+      {
+       "id": "t1",
+       "title": "Read the lecture and my notes: fine-tuning and quantization",
+       "kind": "class",
+       "brief": "fine-tuning and quantization",
+       "topics": [],
+       "dependsOn": [],
+       "status": "done",
+       "attempts": 1,
+       "note": "5 topics, 6 gaps in your notes"
+      },
+      {
+       "id": "t2",
+       "title": "Search the textbook: fine-tuning and quantization",
+       "kind": "resources",
+       "brief": "fine-tuning and quantization",
+       "topics": [],
+       "dependsOn": [
+        "t1"
+       ],
+       "status": "done",
+       "attempts": 1,
+       "note": "9 passages for 4 topics"
+      },
+      {
+       "id": "t3",
+       "title": "Match notes, lecture and textbook: fine-tuning and quantization",
+       "kind": "match",
+       "brief": "fine-tuning and quantization",
+       "topics": [],
+       "dependsOn": [
+        "t1",
+        "t2"
+       ],
+       "status": "done",
+       "attempts": 1,
+       "note": "5 topics"
+      },
+      {
+       "id": "t4",
+       "title": "Fine‑tuning overview",
+       "kind": "teach",
+       "brief": "Explain the difference between prompt‑based usage and fine‑tuning, the fine‑tuning process for LLMs, and why it helps performance; keep it concise.",
+       "topics": [
+        "m1",
+        "m4"
+       ],
+       "dependsOn": [
+        "t3"
+       ],
+       "status": "pending",
+       "attempts": 0,
+       "note": null
+      },
+      {
+       "id": "t5",
+       "title": "Quantization overview",
+       "kind": "teach",
+       "brief": "Describe memory bottlenecks, quantization basics, precision formats, and mixed‑precision training; focus on missing details from the student's notes.",
+       "topics": [
+        "m2",
+        "m3"
+       ],
+       "dependsOn": [
+        "t3",
+        "t4"
+       ],
+       "status": "pending",
+       "attempts": 0,
+       "note": null
+      },
+      {
+       "id": "t6",
+       "title": "Export notes",
+       "kind": "export",
+       "brief": "Provide the combined notes from the two sections as both PDF and markdown files.",
+       "topics": [],
+       "dependsOn": [
+        "t5",
+        "t4"
+       ],
+       "status": "pending",
+       "attempts": 0,
+       "note": null
+      }
+     ]
+    },
+    "diff": null
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 18,
+   "plan": {
+    "version": 0,
+    "goal": "fine-tuning and quantization",
+    "reason": "",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: fine-tuning and quantization",
+      "kind": "class",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics, 6 gaps in your notes"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: fine-tuning and quantization",
+      "kind": "resources",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "9 passages for 4 topics"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: fine-tuning and quantization",
+      "kind": "match",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics"
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "web",
+    "claim": "extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+    "query": "extra training adapts parameters higher accuracy than prompt engineering alone",
+    "tool": "web_search",
+    "results": [
+     {
+      "title": "Dynamic Subset Tuning: Expanding the Operational Range of Parameter ...",
+      "url": "https://arxiv.org/html/2411.08610v1",
+      "snippet": "In this work, we propose a novel algorithm called dynamic subset tuning (DST) that efficiently re-selects the set of free parameters in each training step without a substantial slowdown in training. Our method is more flexible than prompt tuning and LoRA as it allows us to precisely specify the fine-tuning parameter budget as a fraction of the model size. Our method often matches or ..."
+     },
+     {
+      "title": "Is Fine-Tuning Better Than Prompt Engineering in 2026?",
+      "url": "https://llm-stats.com/blog/research/fine-tuning-vs-prompt-engineering-2026",
+      "snippet": "Is Fine-Tuning Better Than Prompt Engineering in 2026? I read every important paper from 2025 on SFT, GRPO, GEPA, and DSPy. The fine-tune-or-prompt question is wrong. Here is what actually moves the needle, with numbers, citations, and a decision tree."
+     },
+     {
+      "title": "From Parameters to Prompts: Understanding and Mitigating the Factuality ...",
+      "url": "https://arxiv.org/pdf/2505.23410v1",
+      "snippet": "This theoretical framework reveals the interaction mechanism between fine-tuning and test-time ICL prompts, uncovering how prompt-based reasoning compensates for parameter-induced limitations."
+     },
+     {
+      "title": "PROMPTx-PE: Adaptive Optimization of Prompt Engineering ... - ScienceDirect",
+      "url": "https://www.sciencedirect.com/org/science/article/pii/S154622182600247X",
+      "snippet": "The blistering development of large language models (LLMs) has transformed many industrial and research-use applications, including automated content generation and systems with many moving components of decision-making systems [1]. Quality and design of input prompts are important factors influencing the effectiveness of these models; prompt engineering is an essential part in the process of ..."
+     },
+     {
+      "title": "Fine-Tuning vs Prompt Engineering: LLM Apps Guide",
+      "url": "https://www.cmarix.com/blog/fine-tuning-vs-prompt-engineering/",
+      "snippet": "Explore fine-tuning vs prompt engineering to build scalable LLM applications. Discover use cases, benefits, costs, and expert tips to choose the right AI approach."
+     }
+    ]
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 28,
+   "plan": {
+    "version": 1,
+    "goal": "short overview of fine-tuning and quantization with export",
+    "reason": "The topic map already contains the needed material, so we can create a lesson plan with two teaching sections and an export task.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: fine-tuning and quantization",
+      "kind": "class",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics, 6 gaps in your notes"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: fine-tuning and quantization",
+      "kind": "resources",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "9 passages for 4 topics"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: fine-tuning and quantization",
+      "kind": "match",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics"
+     },
+     {
+      "id": "t4",
+      "title": "Fine‑tuning overview",
+      "kind": "teach",
+      "brief": "Explain the difference between prompt‑based usage and fine‑tuning, the fine‑tuning process for LLMs, and why it helps performance; keep it concise.",
+      "topics": [
+       "m1",
+       "m4"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 statements confirmed, 2 removed"
+     },
+     {
+      "id": "t7",
+      "title": "Check on the web: extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+      "kind": "web_check",
+      "brief": "extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "running",
+      "attempts": 1,
+      "note": null
+     },
+     {
+      "id": "t5",
+      "title": "Quantization overview",
+      "kind": "teach",
+      "brief": "Describe memory bottlenecks, quantization basics, precision formats, and mixed‑precision training; focus on missing details from the student's notes.",
+      "topics": [
+       "m2",
+       "m3"
+      ],
+      "dependsOn": [
+       "t3",
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     },
+     {
+      "id": "t6",
+      "title": "Export notes",
+      "kind": "export",
+      "brief": "Provide the combined notes from the two sections as both PDF and markdown files.",
+      "topics": [],
+      "dependsOn": [
+       "t5",
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "proceed",
+    "next": "Quantization overview"
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 30,
+   "plan": {
+    "version": 1,
+    "goal": "short overview of fine-tuning and quantization with export",
+    "reason": "The topic map already contains the needed material, so we can create a lesson plan with two teaching sections and an export task.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: fine-tuning and quantization",
+      "kind": "class",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics, 6 gaps in your notes"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: fine-tuning and quantization",
+      "kind": "resources",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "9 passages for 4 topics"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: fine-tuning and quantization",
+      "kind": "match",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics"
+     },
+     {
+      "id": "t4",
+      "title": "Fine‑tuning overview",
+      "kind": "teach",
+      "brief": "Explain the difference between prompt‑based usage and fine‑tuning, the fine‑tuning process for LLMs, and why it helps performance; keep it concise.",
+      "topics": [
+       "m1",
+       "m4"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 statements confirmed, 2 removed"
+     },
+     {
+      "id": "t7",
+      "title": "Check on the web: extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+      "kind": "web_check",
+      "brief": "extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "not confirmed, from approved web results"
+     },
+     {
+      "id": "t5",
+      "title": "Quantization overview",
+      "kind": "teach",
+      "brief": "Describe memory bottlenecks, quantization basics, precision formats, and mixed‑precision training; focus on missing details from the student's notes.",
+      "topics": [
+       "m2",
+       "m3"
+      ],
+      "dependsOn": [
+       "t3",
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     },
+     {
+      "id": "t6",
+      "title": "Export notes",
+      "kind": "export",
+      "brief": "Provide the combined notes from the two sections as both PDF and markdown files.",
+      "topics": [],
+      "dependsOn": [
+       "t5",
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "proceed",
+    "next": "Export notes"
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 34,
+   "plan": {
+    "version": 1,
+    "goal": "short overview of fine-tuning and quantization with export",
+    "reason": "The topic map already contains the needed material, so we can create a lesson plan with two teaching sections and an export task.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: fine-tuning and quantization",
+      "kind": "class",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics, 6 gaps in your notes"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: fine-tuning and quantization",
+      "kind": "resources",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "9 passages for 4 topics"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: fine-tuning and quantization",
+      "kind": "match",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics"
+     },
+     {
+      "id": "t4",
+      "title": "Fine‑tuning overview",
+      "kind": "teach",
+      "brief": "Explain the difference between prompt‑based usage and fine‑tuning, the fine‑tuning process for LLMs, and why it helps performance; keep it concise.",
+      "topics": [
+       "m1",
+       "m4"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 statements confirmed, 2 removed"
+     },
+     {
+      "id": "t7",
+      "title": "Check on the web: extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+      "kind": "web_check",
+      "brief": "extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "not confirmed, from approved web results"
+     },
+     {
+      "id": "t5",
+      "title": "Quantization overview",
+      "kind": "teach",
+      "brief": "Describe memory bottlenecks, quantization basics, precision formats, and mixed‑precision training; focus on missing details from the student's notes.",
+      "topics": [
+       "m2",
+       "m3"
+      ],
+      "dependsOn": [
+       "t3",
+       "t4"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 statements confirmed, 4 removed"
+     },
+     {
+      "id": "t6",
+      "title": "Export notes",
+      "kind": "export",
+      "brief": "Provide the combined notes from the two sections as both PDF and markdown files.",
+      "topics": [],
+      "dependsOn": [
+       "t5",
+       "t4"
+      ],
+      "status": "pending",
+      "attempts": 0,
+      "note": null
+     }
+    ]
+   }
+  },
+  {
+   "pause": {
+    "kind": "export",
+    "title": "Fine-tuning and Quantization Overview",
+    "format": "both"
+   },
+   "reply": {
+    "action": "approve"
+   },
+   "traceLength": 37,
+   "plan": {
+    "version": 1,
+    "goal": "short overview of fine-tuning and quantization with export",
+    "reason": "The topic map already contains the needed material, so we can create a lesson plan with two teaching sections and an export task.",
+    "tasks": [
+     {
+      "id": "t1",
+      "title": "Read the lecture and my notes: fine-tuning and quantization",
+      "kind": "class",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics, 6 gaps in your notes"
+     },
+     {
+      "id": "t2",
+      "title": "Search the textbook: fine-tuning and quantization",
+      "kind": "resources",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "9 passages for 4 topics"
+     },
+     {
+      "id": "t3",
+      "title": "Match notes, lecture and textbook: fine-tuning and quantization",
+      "kind": "match",
+      "brief": "fine-tuning and quantization",
+      "topics": [],
+      "dependsOn": [
+       "t1",
+       "t2"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 topics"
+     },
+     {
+      "id": "t4",
+      "title": "Fine‑tuning overview",
+      "kind": "teach",
+      "brief": "Explain the difference between prompt‑based usage and fine‑tuning, the fine‑tuning process for LLMs, and why it helps performance; keep it concise.",
+      "topics": [
+       "m1",
+       "m4"
+      ],
+      "dependsOn": [
+       "t3"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 statements confirmed, 2 removed"
+     },
+     {
+      "id": "t7",
+      "title": "Check on the web: extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+      "kind": "web_check",
+      "brief": "extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+      "topics": [],
+      "dependsOn": [
+       "t4"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "not confirmed, from approved web results"
+     },
+     {
+      "id": "t5",
+      "title": "Quantization overview",
+      "kind": "teach",
+      "brief": "Describe memory bottlenecks, quantization basics, precision formats, and mixed‑precision training; focus on missing details from the student's notes.",
+      "topics": [
+       "m2",
+       "m3"
+      ],
+      "dependsOn": [
+       "t3",
+       "t4"
+      ],
+      "status": "done",
+      "attempts": 1,
+      "note": "5 statements confirmed, 4 removed"
+     },
+     {
+      "id": "t6",
+      "title": "Export notes",
+      "kind": "export",
+      "brief": "Provide the combined notes from the two sections as both PDF and markdown files.",
+      "topics": [],
+      "dependsOn": [
+       "t5",
+       "t4"
+      ],
+      "status": "running",
+      "attempts": 1,
+      "note": null
+     }
+    ]
+   }
+  }
+ ],
+ "view": {
+  "threadId": "0fdcb03a-1a93-4be5-b242-12a018e08480",
+  "goal": {
+   "summary": "short overview of fine-tuning and quantization with export",
+   "topic": "fine-tuning and quantization",
+   "depth": "short"
+  },
+  "plan": {
+   "version": 1,
+   "goal": "short overview of fine-tuning and quantization with export",
+   "reason": "The topic map already contains the needed material, so we can create a lesson plan with two teaching sections and an export task.",
+   "tasks": [
+    {
+     "id": "t1",
+     "title": "Read the lecture and my notes: fine-tuning and quantization",
+     "kind": "class",
+     "brief": "fine-tuning and quantization",
+     "topics": [],
+     "dependsOn": [],
+     "status": "done",
+     "attempts": 1,
+     "note": "5 topics, 6 gaps in your notes"
+    },
+    {
+     "id": "t2",
+     "title": "Search the textbook: fine-tuning and quantization",
+     "kind": "resources",
+     "brief": "fine-tuning and quantization",
+     "topics": [],
+     "dependsOn": [
+      "t1"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "9 passages for 4 topics"
+    },
+    {
+     "id": "t3",
+     "title": "Match notes, lecture and textbook: fine-tuning and quantization",
+     "kind": "match",
+     "brief": "fine-tuning and quantization",
+     "topics": [],
+     "dependsOn": [
+      "t1",
+      "t2"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "5 topics"
+    },
+    {
+     "id": "t4",
+     "title": "Fine‑tuning overview",
+     "kind": "teach",
+     "brief": "Explain the difference between prompt‑based usage and fine‑tuning, the fine‑tuning process for LLMs, and why it helps performance; keep it concise.",
+     "topics": [
+      "m1",
+      "m4"
+     ],
+     "dependsOn": [
+      "t3"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "5 statements confirmed, 2 removed"
+    },
+    {
+     "id": "t7",
+     "title": "Check on the web: extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+     "kind": "web_check",
+     "brief": "extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+     "topics": [],
+     "dependsOn": [
+      "t4"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "not confirmed, from approved web results"
+    },
+    {
+     "id": "t5",
+     "title": "Quantization overview",
+     "kind": "teach",
+     "brief": "Describe memory bottlenecks, quantization basics, precision formats, and mixed‑precision training; focus on missing details from the student's notes.",
+     "topics": [
+      "m2",
+      "m3"
+     ],
+     "dependsOn": [
+      "t3",
+      "t4"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "5 statements confirmed, 4 removed"
+    },
+    {
+     "id": "t6",
+     "title": "Export notes",
+     "kind": "export",
+     "brief": "Provide the combined notes from the two sections as both PDF and markdown files.",
+     "topics": [],
+     "dependsOn": [
+      "t5",
+      "t4"
+     ],
+     "status": "done",
+     "attempts": 1,
+     "note": "fine-tuning-and-quantization-overview.pdf, fine-tuning-and-quantization-overview.md"
+    }
+   ]
+  },
+  "feed": [
+   {
+    "kind": "student",
+    "text": "Teach me fine-tuning and quantization: a short overview in two sections, then export my notes as pdf and markdown.",
+    "id": "66c56671-bf35-474e-8b53-714b2ed6d14b"
+   },
+   {
+    "kind": "class",
+    "report": {
+     "topics": [
+      {
+       "title": "Prompt‑based usage vs Fine‑tuning",
+       "summary": "Prompt‑based systems require no knowledge of model weights, while fine‑tuning adjusts model parameters for better performance, often combined with RAG.",
+       "evidence": [
+        1,
+        2
+       ]
+      },
+      {
+       "title": "Memory bottleneck and Quantization",
+       "summary": "Fine‑tuning stores many intermediate values, creating a memory bottleneck; quantization reduces the number of bits per parameter to alleviate this.",
+       "evidence": [
+        3,
+        4,
+        6,
+        7
+       ]
+      },
+      {
+       "title": "Precision formats and Mixed‑precision",
+       "summary": "Floating‑point representations (FP32, FP16, FP64) trade off memory and accuracy; mixed‑precision uses different precisions for weights and optimizer states.",
+       "evidence": [
+        7,
+        8,
+        9,
+        10
+       ]
+      },
+      {
+       "title": "Fine‑tuning process for LLMs",
+       "summary": "Fine‑tuning adapts a pretrained model (e.g., BERT) on a downstream labeled dataset, updating all parameters with the same loss function.",
+       "evidence": [
+        15,
+        16
+       ]
+      },
+      {
+       "title": "Scaling Laws",
+       "summary": "Loss scales predictably with model size, dataset size, and compute, following power‑law formulas.",
+       "evidence": [
+        17
+       ]
+      }
+     ],
+     "corrections": [
+      {
+       "n": 1,
+       "heard": "phone Tanish",
+       "meant": "prompt‑based"
+      }
+     ],
+     "gaps": [
+      {
+       "point": "The lecture explains that each training epoch stores initial weights, loss, and weight updates, which the notes do not mention.",
+       "n": 3
+      },
+      {
+       "point": "Memory‑optimization techniques such as quantization are described, but the notes lack any discussion of them.",
+       "n": 4
+      },
+      {
+       "point": "Quantization reduces the bit‑width of parameters (e.g., from 32‑bit to 16‑bit), a detail absent from the notes.",
+       "n": 7
+      },
+      {
+       "point": "The lecture distinguishes full, half, and double precision floating‑point formats, which the notes do not cover.",
+       "n": 8
+      },
+      {
+       "point": "Mixed‑precision training (using both FP16 and FP32) is presented, but the notes contain no reference to it.",
+       "n": 10
+      },
+      {
+       "point": "Practical usage in PyTorch of specifying tensor precision (FP16/FP32) is discussed, yet the notes omit this implementation detail.",
+       "n": 12
+      }
+     ],
+     "noteClaims": []
+    },
+    "id": "5007a169-d6ca-4dee-b25b-62369c491ca6"
+   },
+   {
+    "kind": "map",
+    "topics": [
+     {
+      "title": "Prompt‑based usage vs Fine‑tuning",
+      "summary": "Prompt‑based systems need no model‑weight knowledge and use long prompts, while fine‑tuning adjusts model parameters to improve performance and can reduce token usage; retrieval‑augmented generation (RAG) can complement or outperform fine‑tuned models for up‑to‑date information.",
+      "evidence": [
+       1,
+       2,
+       18,
+       19
+      ],
+      "inNotes": "covered",
+      "gap": null,
+      "id": "m1"
+     },
+     {
+      "title": "Memory bottleneck and Quantization",
+      "summary": "Fine‑tuning creates a memory bottleneck because intermediate activations and weight updates must be stored; quantization reduces the bit‑width of parameters (e.g., from 32‑bit to 16‑bit or lower) to lower the memory footprint, and techniques like gradient checkpointing further alleviate activation memory pressure.",
+      "evidence": [
+       3,
+       4,
+       6,
+       7,
+       21,
+       23
+      ],
+      "inNotes": "partly",
+      "gap": "Notes lack discussion of quantization details and activation memory dominance.",
+      "id": "m2"
+     },
+     {
+      "title": "Precision formats and Mixed‑precision training",
+      "summary": "Floating‑point formats (FP64, FP32, FP16, BFloat16, TF32) trade off range, precision, and memory; mixed‑precision training uses lower‑precision weights (e.g., FP16) while keeping higher‑precision optimizer states (FP32) to save memory and speed up training.",
+      "evidence": [
+       7,
+       8,
+       9,
+       10,
+       24,
+       25
+      ],
+      "inNotes": "missing",
+      "gap": "Student notes do not mention floating‑point formats, their bit‑widths, or mixed‑precision strategies.",
+      "id": "m3"
+     },
+     {
+      "title": "Fine‑tuning process for LLMs",
+      "summary": "Fine‑tuning adapts a pretrained model (e.g., BERT) on a downstream labeled dataset, updating all (or a subset of) parameters with the same loss function; continued pre‑training is a special case that uses next‑token prediction loss on additional data.",
+      "evidence": [
+       15,
+       16,
+       29
+      ],
+      "inNotes": "covered",
+      "gap": null,
+      "id": "m4"
+     },
+     {
+      "title": "Scaling Laws",
+      "summary": "Loss scales predictably with model size (N), dataset size (D), and compute (C) following power‑law formulas; decreasing the ratio of a constant to N, D, or C raised to a scaling exponent reduces loss.",
+      "evidence": [
+       17
+      ],
+      "inNotes": "covered",
+      "gap": "Textbook provides no passage on scaling laws.",
+      "id": "m5"
+     }
+    ],
+    "conflicts": [],
+    "id": "18b0c206-f4bc-4c2f-919a-6972931d4ac4"
+   },
+   {
+    "kind": "section",
+    "title": "Fine‑tuning overview",
+    "markdown": "Prompt-based usage relies only on the text you give the model at inference time; you do not need to know the architecture, weights, or training details, and you improve results by iterating on the prompt itself [1].\n\nFine-tuning goes a step further: you take a pretrained model and continue training some or all of its parameters on new, labeled data [16]. The steps are typically\n1. Pre-train a model on large corpora (e.g., BERT learns language patterns) [15];\n2. Supply task-specific labeled examples (e.g., movie-review sentiment) [15];\n3. Update the model’s weights through additional training so it can predict the new task [15][16].",
+    "citations": [
+     1,
+     15,
+     16
+    ],
+    "conflicts": [],
+    "checked": 5,
+    "removed": [
+     {
+      "text": "Why it helps performance: the extra training adapts the model’s parameters to the target distribution, often yielding higher accuracy than prompt engineering alone.",
+      "verdict": "unsupported",
+      "why": "No passage says this."
+     },
+     {
+      "text": "It also lets you replace long example-filled prompts with a shorter prompt, reducing token usage, latency, and cost.",
+      "verdict": "unsupported",
+      "why": "No passage says this: the quote given for it isn't in the sources."
+     }
+    ],
+    "id": "f768cb3e-4bca-4462-8587-fcb3db7bb8e3"
+   },
+   {
+    "kind": "check",
+    "check": {
+     "claim": "extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+     "verdict": "not_confirmed",
+     "statement": "No passage settles this.",
+     "citations": [],
+     "by": "web_validator"
+    },
+    "id": "431b9d7f-2e91-45bb-96a0-287af054f892"
+   },
+   {
+    "kind": "section",
+    "title": "Quantization overview",
+    "markdown": "Memory is a bottleneck for large models during both inference and fine-tuning because the model’s parameters, trainable parameters, and numeric representations all consume memory[21].\n\nQuantization reduces memory by lowering the number of bits used for each data point[7].\nA 32-bit (4 byte) floating-point value can be stored as a 16-bit (2 byte) value, halving the storage requirement[7].\n\nFloating-point formats mentioned are:\n- 32-bit (full precision, 4 bytes)[8]\n\nMixed-precision training uses different precisions in the same computation, e.g., storing some tensors in 32-bit while using 16-bit for others such as activations or momentum[10].",
+    "citations": [
+     7,
+     8,
+     10,
+     21
+    ],
+    "conflicts": [],
+    "checked": 5,
+    "removed": [
+     {
+      "text": "Fine-tuning adds extra storage needs for the original weights, loss values, and weight updates, which grows quickly with thousands of neurons.",
+      "verdict": "unsupported",
+      "why": "No passage says this: the quote given for it isn't in the sources."
+     },
+     {
+      "text": "64-bit (double precision, 8 bytes)",
+      "verdict": "unsupported",
+      "why": "No passage says this: the quote given for it isn't in the sources."
+     },
+     {
+      "text": "16-bit (half precision, 2 bytes)",
+      "verdict": "unsupported",
+      "why": "No passage says this: the quote given for it isn't in the sources."
+     },
+     {
+      "text": "These techniques together address the memory dominance of activations and parameters that your notes omitted.",
+      "verdict": "unsupported",
+      "why": "no evidence that techniques together address memory dominance"
+     }
+    ],
+    "id": "d44193a3-e119-43b1-9259-ec7d90cfdf0a"
+   },
+   {
+    "kind": "export",
+    "files": [
+     {
+      "id": "f4b1ddd8-7c82-48ac-957f-3c83a0c53963",
+      "name": "fine-tuning-and-quantization-overview.pdf",
+      "bytes": 20951
+     },
+     {
+      "id": "35efeaf2-c7a9-44da-ae15-806e8e3e0251",
+      "name": "fine-tuning-and-quantization-overview.md",
+      "bytes": 2941
+     }
+    ],
+    "id": "cd8f61c2-e569-4b9f-984c-87223cc535fa"
+   },
+   {
+    "kind": "note",
+    "agent": "planner",
+    "text": "That's the whole plan. Tell me what you'd like to do next.",
+    "id": "84e00da0-a16f-44d7-82a1-65fdbce43146"
+   }
+  ],
+  "trace": [
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "plan: The student wants a short overview of fine-tuning and quantization in two sections, then export notes, which fits within the existing topic map, so we create a plan.",
+    "args": {
+     "goal": "short overview of fine-tuning and quantization with export",
+     "topic": "fine-tuning and quantization",
+     "depth": "short"
+    },
+    "model": "openai/gpt-oss-120b",
+    "ms": 1217,
+    "id": "1188ae07-1754-4800-8acf-7bc96618d54e",
+    "at": "2026-12-10T22:45:48.477Z"
+   },
+   {
+    "who": "planner",
+    "type": "plan",
+    "text": "Looks at the material first: t1 class_analyst → t2 resource_analyst → t3 matcher. The student wants a short overview of fine-tuning and quantization in two sections, then export notes, which fits within the existing topic map, so we create a plan.",
+    "args": {
+     "subject": "fine-tuning and quantization"
+    },
+    "id": "31c5bee5-05eb-44f2-af50-5c994f1261e6",
+    "at": "2026-12-10T22:45:48.477Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t1 \"Read the lecture and my notes: fine-tuning and quantization\" → class_analyst",
+    "taskId": "t1",
+    "id": "a419b6d1-154c-4288-b793-92b8a9da6f18",
+    "at": "2026-12-10T22:45:48.478Z"
+   },
+   {
+    "who": "class_analyst",
+    "taskId": "t1",
+    "type": "tool_call",
+    "tool": "read_class_material",
+    "args": {
+     "subject": "fine-tuning and quantization"
+    },
+    "text": "Calls read_class_material",
+    "id": "712b67a7-8900-4637-b4c7-07dd4426f567",
+    "at": "2026-12-10T22:45:48.487Z"
+   },
+   {
+    "who": "tool",
+    "taskId": "t1",
+    "type": "tool_result",
+    "tool": "read_class_material",
+    "text": "12 lecture and 5 notes passages from: Lecture 3: Fine-Tuning, Memory and Quantization; Notes: Intro to LLM's PPT 1",
+    "ms": 500,
+    "id": "05fd7486-3803-46b8-bfcb-33c0c333ec37",
+    "at": "2026-12-10T22:45:48.987Z"
+   },
+   {
+    "who": "class_analyst",
+    "taskId": "t1",
+    "type": "decision",
+    "text": "5 topics; 1 transcription errors repaired; 6 gaps in the notes; 0 contradictions between notes and lecture",
+    "args": {
+     "topics": [
+      "Prompt‑based usage vs Fine‑tuning",
+      "Memory bottleneck and Quantization",
+      "Precision formats and Mixed‑precision",
+      "Fine‑tuning process for LLMs",
+      "Scaling Laws"
+     ],
+     "corrections": [
+      "phone Tanish → prompt‑based"
+     ],
+     "gaps": [
+      "The lecture explains that each training epoch stores initial weights, loss, and weight updates, which the notes do not mention.",
+      "Memory‑optimization techniques such as quantization are described, but the notes lack any discussion of them.",
+      "Quantization reduces the bit‑width of parameters (e.g., from 32‑bit to 16‑bit), a detail absent from the notes.",
+      "The lecture distinguishes full, half, and double precision floating‑point formats, which the notes do not cover.",
+      "Mixed‑precision training (using both FP16 and FP32) is presented, but the notes contain no reference to it.",
+      "Practical usage in PyTorch of specifying tensor precision (FP16/FP32) is discussed, yet the notes omit this implementation detail."
+     ],
+     "contradictions": []
+    },
+    "model": "openai/gpt-oss-120b",
+    "ms": 3192,
+    "id": "4a0d8a2a-3c8e-4262-83f4-10bc399adbcb",
+    "at": "2026-12-10T22:45:52.179Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t2 \"Search the textbook: fine-tuning and quantization\" → resource_analyst (t1 settled)",
+    "taskId": "t2",
+    "id": "c61ba8e4-d747-472f-aa9d-edfe9abc98bf",
+    "at": "2026-12-10T22:45:52.187Z"
+   },
+   {
+    "who": "resource_analyst",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-20b",
+    "ms": 412,
+    "type": "decision",
+    "text": "Plans its search from the lecture's topics",
+    "id": "92b395f8-7186-4862-b40f-9c260263e185",
+    "at": "2026-12-10T22:45:52.605Z"
+   },
+   {
+    "who": "resource_analyst",
+    "type": "tool_call",
+    "tool": "knowledge_base_search",
+    "args": {
+     "queries": [
+      "prompt-based usage vs fine-tuning",
+      "memory bottleneck quantization fine-tuning",
+      "precision formats mixed-precision FP32 FP16 FP64",
+      "fine-tuning process LLMs BERT downstream labeled dataset",
+      "scaling laws loss model size dataset compute power-law"
+     ]
+    },
+    "text": "Calls knowledge_base_search",
+    "taskId": "t2",
+    "id": "b9a894ae-195f-44e5-99bc-8df543f1deed",
+    "at": "2026-12-10T22:45:52.610Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "knowledge_base_search",
+    "text": "12 passages: [18] Textbook: AI Engineering: Finetuning, p. 315; [19] Textbook: AI Engineering: Finetuning, p. 316; [20] Textbook: AI Engineering: Finetuning, p. 336; [21] Textbook: AI Engineering: Finetuning, p. 320; [22] Textbook: AI Engineering: Finetuning, p. 361; [23] Textbook: AI Engineering: Finetuning, p. 329; [24] Textbook: AI Engineering: Finetuning, p. 326; [25] Textbook: AI Engineering: Finetuning, p. 326; [26] Textbook: AI Engineering: Finetuning, p. 326; [27] Textbook: AI Engineering: Finetuning, p. 334; [28] Textbook: AI Engineering: Finetuning, p. 85; [29] Textbook: AI Engineering: Finetuning, p. 83",
+    "taskId": "t2",
+    "ms": 572,
+    "id": "345fb5fb-27d4-4e86-996c-f8217cb6bc48",
+    "at": "2026-12-10T22:45:53.182Z"
+   },
+   {
+    "who": "resource_analyst",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-120b",
+    "ms": 9817,
+    "type": "decision",
+    "text": "Something is still missing: searches again",
+    "id": "0fdddc6b-43af-4250-9840-50b8a7905380",
+    "at": "2026-12-10T22:46:03.005Z"
+   },
+   {
+    "who": "resource_analyst",
+    "type": "tool_call",
+    "tool": "knowledge_base_search",
+    "args": {
+     "queries": [
+      "scaling laws loss model size dataset compute power law",
+      "scaling laws AI models compute vs performance"
+     ]
+    },
+    "text": "Calls knowledge_base_search",
+    "taskId": "t2",
+    "id": "55e68039-03ec-4c04-a447-5920e34ff23c",
+    "at": "2026-12-10T22:46:03.012Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "knowledge_base_search",
+    "text": "7 passages: [23] Textbook: AI Engineering: Finetuning, p. 329; [30] Textbook: AI Engineering: Finetuning, p. 68; [31] Textbook: AI Engineering: Finetuning, p. 360; [32] Textbook: AI Engineering: Finetuning, p. 355; [33] Textbook: AI Engineering: Finetuning, p. 360; [34] Textbook: AI Engineering: Finetuning, p. 341; [35] Textbook: AI Engineering: Finetuning, p. 324",
+    "taskId": "t2",
+    "ms": 299,
+    "id": "d7b00835-7843-4156-bed2-630c22ffb8f9",
+    "at": "2026-12-10T22:46:03.311Z"
+   },
+   {
+    "who": "resource_analyst",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-120b",
+    "ms": 33655,
+    "type": "tool_call",
+    "tool": "report_resources",
+    "args": {
+     "topics": [
+      "Prompt‑based usage vs Fine‑tuning [18][19]",
+      "Memory bottleneck and Quantization [21][23][35]",
+      "Precision formats and Mixed‑precision [24][25][26]",
+      "Fine‑tuning process for LLMs [29]"
+     ],
+     "missing": "Scaling Laws: no passages covering loss scaling with model size, dataset size, compute power‑law formulas."
+    },
+    "text": "9 of 18 passages are relevant; missing: Scaling Laws: no passages covering loss scaling with model size, dataset size, compute power‑law formulas.",
+    "id": "32cfc04c-fb19-484d-b806-6c9388bc60b8",
+    "at": "2026-12-10T22:46:36.974Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t3 \"Match notes, lecture and textbook: fine-tuning and quantization\" → matcher (t1, t2 settled)",
+    "taskId": "t3",
+    "id": "48810a95-8508-46ea-96c3-cd6973185b9a",
+    "at": "2026-12-10T22:46:36.980Z"
+   },
+   {
+    "who": "matcher",
+    "taskId": "t3",
+    "model": "openai/gpt-oss-120b",
+    "ms": 28204,
+    "type": "tool_call",
+    "tool": "submit_topic_map",
+    "args": {
+     "topics": [
+      "m1 Prompt‑based usage vs Fine‑tuning [1][2][18][19] (notes: covered)",
+      "m2 Memory bottleneck and Quantization [3][4][6][7][21][23] (notes: partly)",
+      "m3 Precision formats and Mixed‑precision training [7][8][9][10][24][25] (notes: missing)",
+      "m4 Fine‑tuning process for LLMs [15][16][29] (notes: covered)",
+      "m5 Scaling Laws [17] (notes: covered)"
+     ],
+     "conflicts": []
+    },
+    "text": "Topic map: 5 topics, 3 gaps in the notes, 0 conflicts",
+    "id": "947918b7-2e51-455b-8e7d-90fa02860331",
+    "at": "2026-12-10T22:47:05.191Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Plans the lesson from 5 topics: The topic map already contains the needed material, so we can create a lesson plan with two teaching sections and an export task.",
+    "model": "openai/gpt-oss-120b",
+    "ms": 15252,
+    "id": "13359b24-4796-459a-a2bd-8accf7dc2a53",
+    "at": "2026-12-10T22:47:20.449Z"
+   },
+   {
+    "who": "planner",
+    "type": "plan",
+    "text": "Plan v1 with 3 tasks. The topic map already contains the needed material, so we can create a lesson plan with two teaching sections and an export task.",
+    "args": [
+     "t4 teach: Fine‑tuning overview ← t3",
+     "t5 teach: Quantization overview ← t3, t4",
+     "t6 export: Export notes ← t5, t4"
+    ],
+    "id": "b8ea83fc-76a8-4aba-82ce-6b0ea5250b68",
+    "at": "2026-12-10T22:47:20.451Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved plan v1",
+    "id": "b3d072a0-df2f-4b38-bac6-b53b57973dcc",
+    "at": "2026-12-10T22:47:20.496Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t4 \"Fine‑tuning overview\" → tutor (t3 settled)",
+    "taskId": "t4",
+    "id": "752ca8d3-b276-4fb4-b5be-0fe05087f49a",
+    "at": "2026-12-10T22:47:20.503Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Drafted \"Fine‑tuning overview\" from 5 of 7 passages [1][2][15][16][18] → Verifier",
+    "taskId": "t4",
+    "model": "openai/gpt-oss-120b",
+    "ms": 3730,
+    "id": "845ce390-073f-4684-a712-46e47437a1b8",
+    "at": "2026-12-10T22:47:24.239Z"
+   },
+   {
+    "who": "verifier",
+    "taskId": "t4",
+    "model": "openai/gpt-oss-120b",
+    "ms": 24767,
+    "type": "tool_call",
+    "tool": "submit_verdicts",
+    "args": {
+     "confirmed": 5,
+     "no_claim": 1,
+     "removed": [
+      "unsupported: \"Why it helps performance: the extra training adapts the model’s parameters to the target distribution, often yielding higher accuracy than prompt engineering alone.\" (No passage says this.)",
+      "unsupported: \"It also lets you replace long example-filled prompts with a shorter prompt, reducing token usage, latency, and cost.\" (No passage says this: the quote given for it isn't in the sources.)"
+     ]
+    },
+    "text": "5 of 7 statements confirmed with a quote from the sources, 2 removed",
+    "id": "2283ff9e-a927-4b1b-96c1-0d0dc7d12998",
+    "at": "2026-12-10T22:47:49.015Z"
+   },
+   {
+    "who": "verifier",
+    "type": "decision",
+    "text": "Not in the sources, but it matters: asks the Web Validator to check \"extra training adapts parameters and yields higher accuracy than prompt engineering alone\"",
+    "taskId": "t4",
+    "id": "68471e18-3c16-4a39-a012-cafa47c8d9ad",
+    "at": "2026-12-10T22:47:49.015Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t7 \"Check on the web: extra training adapts parameters and yields higher accuracy than prompt engineering alone\" → web_validator (t4 settled)",
+    "taskId": "t7",
+    "id": "97362fb8-b78c-4f61-9265-4d8076b4a31b",
+    "at": "2026-12-10T22:47:49.020Z"
+   },
+   {
+    "who": "web_validator",
+    "type": "decision",
+    "text": "MCP server connected: it offers web_search, wikipedia_search",
+    "taskId": "t7",
+    "id": "31c6a6aa-4bc5-4e57-8950-1304e11a0cb3",
+    "at": "2026-12-10T22:47:49.890Z"
+   },
+   {
+    "who": "web_validator",
+    "taskId": "t7",
+    "model": "openai/gpt-oss-20b",
+    "ms": 360,
+    "type": "decision",
+    "text": "Chose web_search",
+    "id": "4a7cd55a-6993-4976-a35d-e41896334492",
+    "at": "2026-12-10T22:47:50.250Z"
+   },
+   {
+    "who": "web_validator",
+    "type": "tool_call",
+    "tool": "web_search",
+    "args": {
+     "query": "extra training adapts parameters higher accuracy than prompt engineering alone",
+     "topn": 5
+    },
+    "text": "Calls web_search on the MCP server",
+    "taskId": "t7",
+    "id": "ea7a5f07-475b-4255-b727-91d0b0ad248b",
+    "at": "2026-12-10T22:47:50.255Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "web_search",
+    "text": "5 results: Dynamic Subset Tuning: Expanding the Operational Range of Parameter ... (arxiv.org); Is Fine-Tuning Better Than Prompt Engineering in 2026? (llm-stats.com); From Parameters to Prompts: Understanding and Mitigating the Factuality ... (arxiv.org); PROMPTx-PE: Adaptive Optimization of Prompt Engineering ... - ScienceDirect (www.sciencedirect.com); Fine-Tuning vs Prompt Engineering: LLM Apps Guide (www.cmarix.com)",
+    "taskId": "t7",
+    "ms": 899,
+    "id": "8a0236bd-4078-47c3-8cdd-8775d2ad16e6",
+    "at": "2026-12-10T22:47:51.154Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved 5 of 5 web results",
+    "taskId": "t7",
+    "id": "4e47cd26-81cc-4256-9eef-c02077accf36",
+    "at": "2026-12-10T22:47:51.176Z"
+   },
+   {
+    "who": "web_validator",
+    "taskId": "t7",
+    "model": "openai/gpt-oss-120b",
+    "ms": 8254,
+    "type": "tool_call",
+    "tool": "submit_claim_check",
+    "args": {
+     "claim": "extra training adapts parameters and yields higher accuracy than prompt engineering alone",
+     "verdict": "not_confirmed",
+     "statement": "No passage settles this.",
+     "citations": [],
+     "by": "web_validator"
+    },
+    "text": "not confirmed: No passage settles this.",
+    "id": "c9cce7cb-e065-41d1-8509-fa4f97e9029a",
+    "at": "2026-12-10T22:47:59.438Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Proceed",
+    "id": "571373ef-dffc-498f-9a4c-0b1604fc1d9f",
+    "at": "2026-12-10T22:47:59.465Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t5 \"Quantization overview\" → tutor (t3, t4 settled)",
+    "taskId": "t5",
+    "id": "e7912047-fe51-4d1a-b404-9451fda2936d",
+    "at": "2026-12-10T22:47:59.469Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Drafted \"Quantization overview\" from 5 of 8 passages [3][7][8][10][21] → Verifier",
+    "taskId": "t5",
+    "model": "openai/gpt-oss-120b",
+    "ms": 16367,
+    "id": "bbadbe84-2cd6-48f8-9243-fe4ea3cf1098",
+    "at": "2026-12-10T22:48:15.841Z"
+   },
+   {
+    "who": "verifier",
+    "taskId": "t5",
+    "model": "openai/gpt-oss-120b",
+    "ms": 19442,
+    "type": "tool_call",
+    "tool": "submit_verdicts",
+    "args": {
+     "confirmed": 5,
+     "no_claim": 1,
+     "removed": [
+      "unsupported: \"Fine-tuning adds extra storage needs for the original weights, loss values, and weight updates, which grows quickly with thousands of neurons.\" (No passage says this: the quote given for it isn't in the sources.)",
+      "unsupported: \"64-bit (double precision, 8 bytes)\" (No passage says this: the quote given for it isn't in the sources.)",
+      "unsupported: \"16-bit (half precision, 2 bytes)\" (No passage says this: the quote given for it isn't in the sources.)",
+      "unsupported: \"These techniques together address the memory dominance of activations and parameters that your notes omitted.\" (no evidence that techniques together address memory dominance)"
+     ]
+    },
+    "text": "5 of 9 statements confirmed with a quote from the sources, 4 removed",
+    "id": "09e944ef-3250-45c1-91f8-d752d3a1ba1c",
+    "at": "2026-12-10T22:48:35.288Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Proceed",
+    "id": "d7567624-5cee-46d8-a81f-f149984914da",
+    "at": "2026-12-10T22:48:35.315Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t6 \"Export notes\" → tutor (t5, t4 settled)",
+    "taskId": "t6",
+    "id": "a026a38f-4c2d-44c9-b515-5368ee90cea3",
+    "at": "2026-12-10T22:48:35.320Z"
+   },
+   {
+    "who": "tutor",
+    "type": "decision",
+    "text": "Wants to call export_notes: needs the student's approval",
+    "args": {
+     "title": "Fine-tuning and Quantization Overview",
+     "format": "both"
+    },
+    "taskId": "t6",
+    "model": "openai/gpt-oss-20b",
+    "ms": 374,
+    "id": "a35c8249-738c-4ce5-80f9-e3b27cc33519",
+    "at": "2026-12-10T22:48:35.700Z"
+   },
+   {
+    "who": "student",
+    "type": "approval",
+    "text": "Approved the export: \"Fine-tuning and Quantization Overview\" as both",
+    "taskId": "t6",
+    "id": "85428086-2226-40c6-94fc-874d3da52432",
+    "at": "2026-12-10T22:48:35.718Z"
+   },
+   {
+    "who": "tutor",
+    "type": "tool_call",
+    "tool": "export_notes",
+    "args": {
+     "title": "Fine-tuning and Quantization Overview",
+     "format": "both"
+    },
+    "text": "Calls export_notes",
+    "taskId": "t6",
+    "id": "79e68d10-c442-49e2-8dcd-df403146b64c",
+    "at": "2026-12-10T22:48:35.721Z"
+   },
+   {
+    "who": "tool",
+    "type": "tool_result",
+    "tool": "export_notes",
+    "text": "fine-tuning-and-quantization-overview.pdf (21 KB), fine-tuning-and-quantization-overview.md (3 KB)",
+    "taskId": "t6",
+    "ms": 174,
+    "id": "d7911131-a8f0-43ae-91c8-68580fdfbb9d",
+    "at": "2026-12-10T22:48:35.895Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Every task is settled: the plan is complete.",
+    "id": "7ec06f93-eb77-47fe-ae42-db856715455f",
+    "at": "2026-12-10T22:48:35.900Z"
+   }
+  ],
+  "evidence": [
+   {
+    "id": "L03-t-000",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 1
+   },
+   {
+    "id": "L03-t-001",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 2
+   },
+   {
+    "id": "L03-t-003",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 3
+   },
+   {
+    "id": "L03-t-004",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 4
+   },
+   {
+    "id": "L03-t-005",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 5
+   },
+   {
+    "id": "L03-t-006",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 6
+   },
+   {
+    "id": "L03-t-007",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 7
+   },
+   {
+    "id": "L03-t-008",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 8
+   },
+   {
+    "id": "L03-t-009",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 9
+   },
+   {
+    "id": "L03-t-010",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 10
+   },
+   {
+    "id": "L03-t-011",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 11
+   },
+   {
+    "id": "L03-t-015",
+    "origin": "lecture",
+    "label": "Lecture 3: Fine-Tuning, Memory and Quantization",
+    "section": "You have three forms",
+    "passage": "",
+    "text": "",
+    "source": "L3",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 12
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-000",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": null,
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 13
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-003",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": "Encoder-Decoders",
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 14
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-007",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 15
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-027",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": "Fine Tuning",
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 16
+   },
+   {
+    "id": "N-intro-to-llm-s-ppt-1-029",
+    "origin": "notes",
+    "label": "Notes: Intro to LLM's PPT 1",
+    "section": "Scaling Laws",
+    "passage": "",
+    "text": "",
+    "source": "N-intro-to-llm-s-ppt-1",
+    "page": null,
+    "pageLabel": null,
+    "image": null,
+    "url": null,
+    "n": 17
+   },
+   {
+    "id": "B-ai-engineering-finetuning-047",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 315",
+    "section": "Reasons Not to Finetune",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 339,
+    "pageLabel": "315",
+    "image": null,
+    "url": null,
+    "n": 18
+   },
+   {
+    "id": "B-ai-engineering-finetuning-049",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 316",
+    "section": "Finetuning and RAG",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 340,
+    "pageLabel": "316",
+    "image": null,
+    "url": null,
+    "n": 19
+   },
+   {
+    "id": "B-ai-engineering-finetuning-094",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 336",
+    "section": "Parameter-Efficient Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 360,
+    "pageLabel": "336",
+    "image": null,
+    "url": null,
+    "n": 20
+   },
+   {
+    "id": "B-ai-engineering-finetuning-058",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 320",
+    "section": "Memory Bottlenecks",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 344,
+    "pageLabel": "320",
+    "image": null,
+    "url": null,
+    "n": 21
+   },
+   {
+    "id": "B-ai-engineering-finetuning-152",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 361",
+    "section": "Summary",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 385,
+    "pageLabel": "361",
+    "image": null,
+    "url": null,
+    "n": 22
+   },
+   {
+    "id": "B-ai-engineering-finetuning-077",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 329",
+    "section": "Quantization",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 353,
+    "pageLabel": "329",
+    "image": null,
+    "url": null,
+    "n": 23
+   },
+   {
+    "id": "B-ai-engineering-finetuning-070",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 326",
+    "section": "Numerical Representations",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 350,
+    "pageLabel": "326",
+    "image": null,
+    "url": null,
+    "n": 24
+   },
+   {
+    "id": "B-ai-engineering-finetuning-072",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 326",
+    "section": "Numerical Representations",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 350,
+    "pageLabel": "326",
+    "image": null,
+    "url": null,
+    "n": 25
+   },
+   {
+    "id": "B-ai-engineering-finetuning-071",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 326",
+    "section": "Numerical Representations",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 350,
+    "pageLabel": "326",
+    "image": null,
+    "url": null,
+    "n": 26
+   },
+   {
+    "id": "B-ai-engineering-finetuning-091",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 334",
+    "section": "Parameter-Efficient Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 358,
+    "pageLabel": "334",
+    "image": null,
+    "url": null,
+    "n": 27
+   },
+   {
+    "id": "B-ai-engineering-finetuning-017",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 85",
+    "section": "Preference Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 109,
+    "pageLabel": "85",
+    "image": null,
+    "url": null,
+    "n": 28
+   },
+   {
+    "id": "B-ai-engineering-finetuning-012",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 83",
+    "section": "Supervised Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 107,
+    "pageLabel": "83",
+    "image": null,
+    "url": null,
+    "n": 29
+   },
+   {
+    "id": "B-ai-engineering-finetuning-002",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 68",
+    "section": "Model Size",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 92,
+    "pageLabel": "68",
+    "image": null,
+    "url": null,
+    "n": 30
+   },
+   {
+    "id": "B-ai-engineering-finetuning-149",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 360",
+    "section": "Finetuning Tactics",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 384,
+    "pageLabel": "360",
+    "image": null,
+    "url": null,
+    "n": 31
+   },
+   {
+    "id": "B-ai-engineering-finetuning-136",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 355",
+    "section": "Model Merging and Multi-Task Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 379,
+    "pageLabel": "355",
+    "image": null,
+    "url": null,
+    "n": 32
+   },
+   {
+    "id": "B-ai-engineering-finetuning-148",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 360",
+    "section": "Finetuning Tactics",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 384,
+    "pageLabel": "360",
+    "image": null,
+    "url": null,
+    "n": 33
+   },
+   {
+    "id": "B-ai-engineering-finetuning-103",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 341",
+    "section": "Parameter-Efficient Finetuning",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 365,
+    "pageLabel": "341",
+    "image": null,
+    "url": null,
+    "n": 34
+   },
+   {
+    "id": "B-ai-engineering-finetuning-068",
+    "origin": "textbook",
+    "label": "Textbook: AI Engineering: Finetuning, p. 324",
+    "section": "Memory Math",
+    "passage": "",
+    "text": "",
+    "source": "B-ai-engineering-finetuning",
+    "page": 348,
+    "pageLabel": "324",
+    "image": null,
+    "url": null,
+    "n": 35
+   },
+   {
+    "id": "https://arxiv.org/html/2411.08610v1",
+    "origin": "web",
+    "label": "Web: Dynamic Subset Tuning: Expanding the Operational Range of Parameter ...",
+    "section": "arxiv.org",
+    "passage": "In this work, we propose a novel algorithm called dynamic subset tuning (DST) that efficiently re-selects the set of free parameters in each training step without a substantial slowdown in training. Our method is more flexible than prompt tuning and LoRA as it allows us to precisely specify the fine-tuning parameter budget as a fraction of the model size. Our method often matches or ...",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://arxiv.org/html/2411.08610v1",
+    "n": 36
+   },
+   {
+    "id": "https://llm-stats.com/blog/research/fine-tuning-vs-prompt-engineering-2026",
+    "origin": "web",
+    "label": "Web: Is Fine-Tuning Better Than Prompt Engineering in 2026?",
+    "section": "llm-stats.com",
+    "passage": "Is Fine-Tuning Better Than Prompt Engineering in 2026? I read every important paper from 2025 on SFT, GRPO, GEPA, and DSPy. The fine-tune-or-prompt question is wrong. Here is what actually moves the needle, with numbers, citations, and a decision tree.",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://llm-stats.com/blog/research/fine-tuning-vs-prompt-engineering-2026",
+    "n": 37
+   },
+   {
+    "id": "https://arxiv.org/pdf/2505.23410v1",
+    "origin": "web",
+    "label": "Web: From Parameters to Prompts: Understanding and Mitigating the Factuality ...",
+    "section": "arxiv.org",
+    "passage": "This theoretical framework reveals the interaction mechanism between fine-tuning and test-time ICL prompts, uncovering how prompt-based reasoning compensates for parameter-induced limitations.",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://arxiv.org/pdf/2505.23410v1",
+    "n": 38
+   },
+   {
+    "id": "https://www.sciencedirect.com/org/science/article/pii/S154622182600247X",
+    "origin": "web",
+    "label": "Web: PROMPTx-PE: Adaptive Optimization of Prompt Engineering ... - ScienceDirect",
+    "section": "www.sciencedirect.com",
+    "passage": "The blistering development of large language models (LLMs) has transformed many industrial and research-use applications, including automated content generation and systems with many moving components of decision-making systems [1]. Quality and design of input prompts are important factors influencing the effectiveness of these models; prompt engineering is an essential part in the process of ...",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://www.sciencedirect.com/org/science/article/pii/S154622182600247X",
+    "n": 39
+   },
+   {
+    "id": "https://www.cmarix.com/blog/fine-tuning-vs-prompt-engineering/",
+    "origin": "web",
+    "label": "Web: Fine-Tuning vs Prompt Engineering: LLM Apps Guide",
+    "section": "www.cmarix.com",
+    "passage": "Explore fine-tuning vs prompt engineering to build scalable LLM applications. Discover use cases, benefits, costs, and expert tips to choose the right AI approach.",
+    "text": "",
+    "source": "",
+    "page": null,
+    "url": "https://www.cmarix.com/blog/fine-tuning-vs-prompt-engineering/",
+    "n": 40
+   }
+  ],
+  "pause": null,
+  "interrupted": false
+ }
+}

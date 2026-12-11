@@ -1,0 +1,135 @@
+{
+ "id": "mcp-down",
+ "title": "Tool failure: the MCP server is unreachable",
+ "expected": "the Planner reacts, the claim is marked as not confirmed, nothing is made up",
+ "request": "My friend says MCP hosts are the same thing as MCP servers. Is that right?",
+ "started": true,
+ "notes": null,
+ "env": [
+  "FORCE_TOOL_FAILURE=mcp"
+ ],
+ "ranAt": "2026-12-11T00:11:11.944Z",
+ "seconds": 1,
+ "models": [
+  "openai/gpt-oss-20b"
+ ],
+ "calls": 1,
+ "tokens": 1142,
+ "passed": true,
+ "error": null,
+ "checks": [
+  {
+   "name": "The failure is in the trace",
+   "ok": true
+  },
+  {
+   "name": "The Planner reacted to it",
+   "ok": true
+  },
+  {
+   "name": "The claim is marked as not confirmed",
+   "ok": true
+  },
+  {
+   "name": "No web result was used",
+   "ok": true
+  },
+  {
+   "name": "The session is still usable",
+   "ok": true
+  }
+ ],
+ "pauses": [],
+ "view": {
+  "threadId": "0d0c250e-525c-4b02-b774-f9e1dce481ad",
+  "goal": null,
+  "plan": {
+   "version": 0,
+   "goal": "Check a claim",
+   "reason": "",
+   "tasks": [
+    {
+     "id": "t1",
+     "title": "Check: MCP hosts are the same thing as MCP servers.",
+     "kind": "check",
+     "brief": "MCP hosts are the same thing as MCP servers.",
+     "topics": [],
+     "dependsOn": [],
+     "status": "done",
+     "attempts": 1,
+     "note": "Not settled by the course material"
+    },
+    {
+     "id": "t2",
+     "title": "Check on the web: MCP hosts are the same thing as MCP servers.",
+     "kind": "web_check",
+     "brief": "MCP hosts are the same thing as MCP servers.",
+     "topics": [],
+     "dependsOn": [
+      "t1"
+     ],
+     "status": "failed",
+     "attempts": 1,
+     "note": "mcp failed (simulated with FORCE_TOOL_FAILURE).",
+     "handled": true
+    }
+   ]
+  },
+  "feed": [
+   {
+    "kind": "student",
+    "text": "My friend says: MCP hosts are the same thing as MCP servers. Is that right?",
+    "id": "4b748c04-35af-48f6-9c91-f8b850a24cd9"
+   },
+   {
+    "kind": "check",
+    "check": {
+     "claim": "MCP hosts are the same thing as MCP servers.",
+     "verdict": "not_confirmed",
+     "statement": "It couldn't be checked: mcp failed (simulated with FORCE_TOOL_FAILURE).",
+     "citations": [],
+     "by": "web_validator"
+    },
+    "id": "1e54bf9b-04b6-46b3-9806-3aa41a64fcd0"
+   },
+   {
+    "kind": "note",
+    "agent": "planner",
+    "text": "I couldn't finish \"Check on the web: MCP hosts are the same thing as MCP servers.\": mcp failed (simulated with FORCE_TOOL_FAILURE). I'm moving on without it.",
+    "id": "54ac28fb-16d2-45f5-b866-8a5a8bf4f9ea"
+   }
+  ],
+  "trace": [
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "Next: t2 \"Check on the web: MCP hosts are the same thing as MCP servers.\" → web_validator (t1 settled)",
+    "taskId": "t2",
+    "id": "4b82c27d-d02f-4b39-9d7a-696100998366",
+    "at": "2026-12-11T00:11:11.950Z"
+   },
+   {
+    "who": "web_validator",
+    "taskId": "t2",
+    "type": "tool_error",
+    "text": "mcp failed (simulated with FORCE_TOOL_FAILURE).",
+    "id": "dcf08346-3901-450d-86b4-df80d0d3dfa6",
+    "at": "2026-12-11T00:11:11.954Z"
+   },
+   {
+    "who": "planner",
+    "type": "decision",
+    "text": "After the failure of t2: continue. The web check tool failed permanently, so we cannot confirm the claim via the web. We will proceed without that verification and provide an explanation based on course material.",
+    "taskId": "t2",
+    "model": "openai/gpt-oss-20b",
+    "tokens": 1142,
+    "ms": 518,
+    "id": "8f5e4397-dd78-4a76-9c62-73814a9862a3",
+    "at": "2026-12-11T00:11:12.475Z"
+   }
+  ],
+  "evidence": [],
+  "pause": null,
+  "interrupted": false
+ }
+}

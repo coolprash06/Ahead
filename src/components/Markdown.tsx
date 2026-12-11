@@ -4,12 +4,12 @@
 import { Fragment } from "react";
 
 function inline(text: string, onCite?: (n: number) => void): React.ReactNode[] {
-  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d\]|\*[^*\s][^*]*\*)/g);
+  const parts = text.split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d{1,2}\]|\*[^*\s][^*]*\*)/g);
   return parts.map((p, i) => {
     if (/^\*\*[^*]+\*\*$/.test(p)) return <strong key={i}>{p.slice(2, -2)}</strong>;
     if (/^`[^`]+`$/.test(p)) return <code key={i} className="rounded bg-zinc-100 px-1 text-[0.9em]">{p.slice(1, -1)}</code>;
-    if (onCite && /^\[\d\]$/.test(p)) {
-      const n = Number(p[1]);
+    if (onCite && /^\[\d{1,2}\]$/.test(p)) {
+      const n = Number(p.slice(1, -1));
       return (
         <button key={i} type="button" onClick={() => onCite(n)} className="mx-0.5 rounded bg-indigo-50 px-1 align-super text-[0.7em] font-semibold text-indigo-700 hover:bg-indigo-100">
           {n}

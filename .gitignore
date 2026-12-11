@@ -47,3 +47,6 @@ next-env.d.ts
 # All course material: lectures, slides, notes, papers, textbook, uploads, past papers, ingest caches.
 # Nothing under data/ is ever committed (the repo is public).
 /data/
+
+# The assignment text
+THA3 Assignment Guidelines*

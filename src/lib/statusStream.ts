@@ -5,6 +5,8 @@ export async function postWithStatus<T = Record<string, unknown>>(
   url: string,
   init: RequestInit,
   onStatus: (message: string) => void,
+  /** Any other line type the route sends (agent trace events). */
+  onEvent?: (event: { type: string; [key: string]: unknown }) => void,
 ): Promise<T> {
   const res = await fetch(url, { method: "POST", ...init });
   if (!res.ok || !res.body || !res.headers.get("content-type")?.includes("ndjson")) {
@@ -27,6 +29,7 @@ export async function postWithStatus<T = Record<string, unknown>>(
       if (msg.type === "status") onStatus(msg.message);
       else if (msg.type === "error") throw new Error(msg.error ?? "Request failed.");
       else if (msg.type === "result") return msg as T;
+      else onEvent?.(msg);
     }
     if (done) throw new Error("The server closed the connection early.");
   }
