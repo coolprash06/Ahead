@@ -20,7 +20,7 @@ GitHub: [github.com/coolprash06/Ahead](https://github.com/coolprash06/Ahead)
 
 Students often revise from material they cannot fully trust: automatic lecture transcripts with garbled technical terms, and personal notes copied from chatbot explanations. Ahead is an AI tutor that checks this material before teaching from it. Its agent mode, *Agent Lessons*, uses seven agents that share one state. They compare the student's notes with the lecture and the textbook, report gaps and contradictions, propose a plan for approval, teach it section by section, and check every sentence against the sources before it is shown. Claims that the course material cannot settle go to the web through a custom MCP server, and only results the student approves are used.
 
-The system is built with LangGraph.js, Groq-hosted gpt-oss models and hybrid retrieval in Qdrant. It was evaluated on ten scenarios covering incomplete requests, conflicting sources, changed requirements and tool failures. The latest completed run of each passes all of its checks (46 in total). Each was run once, partly on scenarios that were also used for tuning, so the results show that the mechanisms work. They are not a measured success rate.
+The system is built with LangGraph.js, Groq-hosted gpt-oss models and hybrid retrieval in Qdrant. It was evaluated on ten scenarios covering incomplete requests, conflicting sources, changed requirements and tool failures. The latest completed run of each passes all of its checks (46 in total). Each has one counted run, on scenarios that were also used for tuning, so the results show that the mechanisms work. They are not a measured success rate.
 
 ## 1. Introduction
 
@@ -376,6 +376,8 @@ The checks read the recorded state and trace, not the model's own account. For e
 - **Eval runs.** A script plays the student and talks to the real agents. Three scenarios ran from start to finish. Three failure scenarios start right before the failing tool, with everything earlier prepared.
 - **Scripted model.** `npm run test:agents` runs the real graph with a stand-in for the model and for Qdrant. It tests the orchestration, including rejected plans, and says nothing about answer quality. It passed when this report was written (11 December 2026). These tests are *not* counted among the ten scenarios.
 
+All evals use the demo topic and its four sources. Earlier attempts that failed or were cut off by the daily quota are not in the table; they are listed in `eval/results.md`.
+
 Some errors were planted on purpose (**fault injection**): a wrong note about FP16, two false sentences in a Tutor draft, and tool failures forced with an environment variable.
 
 ### 12.2 Results
@@ -457,7 +459,8 @@ In the first live run, I asked whether MCP hosts are the same as MCP servers. Th
 
 **Evaluation**
 
-- The evals are partly tuned on the same scenarios they report, with one counted run each.
+- The evals are partly tuned on the same scenarios they report, with one counted run each, and all on one topic.
+- Not every earlier attempt succeeded. A separate version of the conflict scenario never completed successfully: one attempt failed a formatting check, one skipped the notes analysis, and one ran out of quota. The scenario passed later, in the live demo.
 - The conflicting note and the errors in the Tutor's draft were **deliberate tests**. In my real notes on this topic the agents found gaps but **no natural contradiction**. How often they catch errors that nobody planted has not been measured.
 - The four demo scenarios come from one session, used by the person who built the system.
 - The natural removal in the demo concerned a harmless remark and was stricter than necessary (Section 6.5).
@@ -477,7 +480,7 @@ In the first live run, I asked whether MCP hosts are the same as MCP servers. Th
 **Operation**
 
 - Groq's free tier allows 8,000 tokens per minute and 200,000 per day for each model. A lesson can pause for up to a minute, and a handful of lessons use up a day.
-- Agent Lessons runs locally only. Sessions live in memory and are lost when the server restarts.
+- Agent Lessons has only been tested locally. Sessions live in memory and are lost when the server restarts.
 - The course material cannot be published, so others have to index their own.
 
 ### 14.2 Possible improvements
@@ -485,21 +488,21 @@ In the first live run, I asked whether MCP hosts are the same as MCP servers. Th
 - Measure the Verifier on a labelled set of true and false sentences it was not tuned on, with several runs each.
 - Require a quote for every sentence of a web verdict, and cite each source used.
 - Let the Web Validator read the approved pages, and judge relevance before showing results.
-- Store sessions in a database, so they survive a restart and the agent mode can be hosted.
+- Store sessions in a database, so they survive a restart and the agent mode can be hosted reliably.
 - Test with other students and compare what they remember.
 
 ## 15. Deployment
 
-The agent features run **locally**. They start an MCP server as a child process, keep sessions in memory, and depend on free-tier limits that several users would exhaust quickly.
+The source code is at [github.com/coolprash06/Ahead](https://github.com/coolprash06/Ahead). The agent features are meant to be run **locally**. They start an MCP server as a child process, keep sessions in memory, and depend on free-tier limits that several users would exhaust quickly.
 
-1. Install Node.js 20 or newer. Get a free Groq API key and a free Qdrant Cloud cluster.
+1. Install Node.js 20.9 or newer. Get a free Groq API key and a free Qdrant Cloud cluster.
 2. `git clone https://github.com/coolprash06/Ahead.git`, then `cd Ahead`
 3. `npm install`
 4. Copy `.env.example` to `.env.local` and fill in `GROQ_API_KEY`, `QDRANT_URL` and `QDRANT_API_KEY`.
 5. Put course files under `data/` and run `npm run ingest` once.
 6. `npm run dev`, then open `http://localhost:3000/agent`. The MCP server starts by itself.
 
-An earlier version of Ahead **without the agent features** is hosted at [ahead-pied.vercel.app](https://ahead-pied.vercel.app/). It has the Study mode and the AI Twin, but no Agent Lessons page.
+The app is also hosted at [ahead-pied.vercel.app](https://ahead-pied.vercel.app/). It was deployed there for the Study mode and the AI Twin. The Agent Lessons page opens there too, but the agent mode has **not been tested** on the hosted version, so please evaluate it locally.
 
 ## 16. Conclusion
 
@@ -521,22 +524,28 @@ The most useful lesson was that reliability came from the limits around the mode
 - Qdrant Cloud, vector database. <https://qdrant.tech>
 - Model Context Protocol and its TypeScript SDK. <https://modelcontextprotocol.io>
 - DuckDuckGo and Wikipedia, searched through the MCP server. <https://duckduckgo.com>, <https://www.wikipedia.org>
-- Vercel, hosting of the earlier version. <https://vercel.com>
+- Vercel, hosting of the web app. <https://vercel.com>
 
 **Libraries**
 
 - LangGraph.js and LangChain Core, agent graph. <https://github.com/langchain-ai/langgraphjs>
 - Next.js, React, TypeScript, Tailwind CSS: web application. <https://nextjs.org>
-- groq-sdk, Zod, pdf-lib, unpdf, tsx: model access, validation, PDF handling, scripts
+- groq-sdk, Zod, pdf-lib, unpdf, tsx, ESLint: model access, validation, PDF handling, scripts, code checks
 - three.js, React Three Fiber and postprocessing: the 3D avatar outside the agent mode
+- Geist, Geist Mono and Press Start 2P, from Google Fonts: fonts of the interface. <https://fonts.google.com>
 - Mermaid: diagrams in this report. <https://mermaid.js.org>
 
 **Course material and data**
 
 - Chip Huyen, *AI Engineering*, O'Reilly Media, 2025. Selected sections are indexed for personal study.
-- Lectures and slides of the course Introduction to LLMs, BITS Pilani Dubai Campus. Transcripts were made with Wispr Flow.
+- Lectures of the course Introduction to LLMs, BITS Pilani Dubai Campus, transcribed with Wispr Flow, and two slide decks (LLM Introduction, Prompt Engineering).
+- Four slide decks from Stanford CS224N, *Natural Language Processing with Deep Learning*, by Christopher Manning and Tatsunori Hashimoto: word vectors (two), language models and RNNs, LSTMs. <https://web.stanford.edu/class/cs224n/>
 - My own notes, selected from ChatGPT explanations.
-- Vaswani et al., "Attention Is All You Need", 2017, and four survey and history papers on LLMs and prompt engineering in the index.
+- Vaswani et al., "Attention Is All You Need", arXiv:1706.03762.
+- Sahoo et al., "A Systematic Survey of Prompt Engineering in Large Language Models: Techniques and Applications", arXiv:2402.07927.
+- White et al., "A Prompt Pattern Catalog to Enhance Prompt Engineering with ChatGPT", arXiv:2302.11382.
+- Wang et al., "History, Development, and Principles of Large Language Models: An Introductory Survey", arXiv:2402.06853.
+- "The evolution of language models: From N-Grams to LLMs, and beyond", *Natural Language Processing Journal* 12, 2025, 100168.
 - Web result cited in the demo: "What is the difference between an MCP host, client, and server?", nhimg.org.
 
 The course material itself is not part of the submitted project.
@@ -547,7 +556,7 @@ The course material itself is not part of the submitted project.
 
 ### A.1 Setup
 
-Follow the steps in Section 15. Folder names for course files are described in `src/lib/rag/material.ts`. Optional settings, all explained in `.env.example`:
+The complete project is at [github.com/coolprash06/Ahead](https://github.com/coolprash06/Ahead). It needs Node.js 20.9 or newer, a Groq API key and a Qdrant Cloud cluster (both have free tiers). Follow the steps in Section 15. Folder names for course files are described in `src/lib/rag/material.ts`. Optional settings, all explained in `.env.example`:
 
 | Variable | Effect |
 |---|---|
@@ -573,7 +582,19 @@ Set `DEMO_MODE=1`, run `npm run dev` and open `/agent`.
 7. Send: `Change of plan: I don't need the PDF any more. Export my notes as Markdown instead.`
 8. Approve plan v2. On the export card, edit the title and apply the changes.
 
-The models are not deterministic, so wording and web results can differ.
+The models are not deterministic, so wording and web results can differ. The plan and trace panels stay visible throughout, so each step of the agents can be followed, not only the result.
+
+**Table 7.** What the demonstration shows, and where.
+
+| Aspect | Step | What can be seen |
+|---|---|---|
+| Functionality | 1 to 8 | From a vague request to exported revision notes (Figure 16) |
+| Agent collaboration | 3, 4, 5 | Analysts → Matcher → Planner → Tutor → Verifier; Verifier → Web Validator (Figure 2) |
+| RAG | 3, 4 | Gaps, topic map and section with citations to lecture and textbook page (Figures 4, 12) |
+| Tool use | 5, 6, 8 | Knowledge-base search, MCP web search, export, each in the trace (Figures 5, 16) |
+| Decision-making | 2, 5 | Asks before planning; course material first, then the web (Figures 2, 11) |
+| Adaptation | 5, 7 | Two checks added in the middle of the lesson; plan v1 becomes v2 (Figures 9, 10) |
+| Human control | 4, 6, 8 | Conflict choice, plan approval, web results and export edited (Figures 13, 15) |
 
 ### A.3 Tests and evals
 
@@ -617,10 +638,28 @@ Scenario names: `lesson`, `claim`, `tutor-error`, `search-failure`, `mcp-down`, 
 | Evaluation | Met | Section 12 |
 | Comparison with chatbot and predefined workflow | Met | Section 3, Table 1 |
 | Limitations and possible improvements | Met | Section 14 |
-| Source code, configuration and dependency files | Repository linked on the cover; the version with the agent mode has to be pushed for submission | `package.json`, `.env.example` |
+| Complete source code, configuration and dependency files | Met: on GitHub, branch `main` | [github.com/coolprash06/Ahead](https://github.com/coolprash06/Ahead); `package.json`, `package-lock.json`, `.env.example` |
 | Supporting resources | Partly met: the course material is copyrighted and not included | Section 14.1 |
-| README with overview, setup, run and demo instructions | Met | `README.md` |
+| README: overview, setup, installation requirements, how to run, how to reproduce the demo | Met | `README.md` |
 | No keys or passwords | Met: keys are read from `.env.local`, which is not committed | `.gitignore`, `.env.example` |
-| Deployment link or local instructions | Met: local instructions; the hosted version has no agent features | Section 15 |
-| Demonstration | Steps provided; format as specified by the instructor | Appendix A.2 |
-| Acknowledgement of datasets, models, APIs, libraries | Met | Section 17 |
+| Deployment link or local instructions | Met: local instructions; agent mode not tested on the hosted version | Section 15 |
+| Demonstration: functionality, collaboration, RAG, tools, decisions, adaptation, visible process | Partly met: steps and recorded trace provided; the demonstration itself is held as the instructor specifies | Appendix A.2, Table 7, `eval/traces/demo.md` |
+| Acknowledgement of datasets, models, APIs, libraries and resources | Met | Section 17 |
+
+### B.3 Evaluation criteria
+
+| Criterion | Where it is addressed | Main evidence |
+|---|---|---|
+| Quality and relevance of the problem | Section 1 | Real errors in real transcripts; three sources to compare |
+| Proposed solution | Sections 2, 3 | Table 1 |
+| System architecture | Section 4 | Figure 1 |
+| Multi-agent collaboration | Section 5 | Table 2, Figure 2, Trace 1 |
+| RAG implementation | Section 6 | Figures 3, 4, Table 3 |
+| Tool integration | Section 7 | Six tools, two through a custom MCP server |
+| Planning and execution | Section 8 | Figures 6 to 8, Table 4 |
+| Adaptability | Sections 8.4, 8.5 | Figures 9, 10, Trace 2 |
+| Human-in-the-loop mechanisms | Section 9 | Six pauses, Figures 11 to 15 |
+| Evaluation | Section 12 | Table 5: 10 scenarios, 46 checks |
+| Documentation | This report, `README.md` | |
+| Overall functionality | Section 11.3, Appendix A.2 | Figure 16, Table 7 |
+| More than chained LLM calls or a fixed workflow | Sections 3, 8.2 | Four different task orders in Table 4 |

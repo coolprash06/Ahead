@@ -101,14 +101,15 @@ Errors are planted on purpose (fault injection), to test the Matcher (a common m
 
 How far to trust these results:
 
-- **Not every scenario has a completed run.** The daily quota of both Groq models and of the Gemini backup ran out
-  during testing. Scenarios marked "not run yet" or "waits for the recorded demo session" have not been confirmed with the real models in their final form.
-  `npm run test:agents` walks the same paths through the real graph with a scripted model, which tests the
-  orchestration but says nothing about the quality of the answers.
-- **What was cut off.** An earlier, separate `conflict` scenario has no completed run: one attempt passed 3 of 4 checks (the fourth failed on a
-  formatting detail in the check itself), one failed because the Planner skipped the notes analysis, and one ran out of
-  quota after flagging the pasted note. A background run of `search-failure` and `mcp-down` was stopped before its
-  first scenario because the quota was used up. A last try of `mcp-down` ended the same way.
+- **All ten scenarios now have a completed run with the real models, but not every attempt was completed.** The daily
+  quota of both Groq models and of the Gemini backup ran out several times during testing. The table counts only the
+  latest completed run of each scenario.
+- **Earlier attempts that don't count.** Before the demo session covered it, a separate `conflict` scenario never
+  completed successfully: one attempt passed 3 of 4 checks (the fourth failed on a formatting detail in the check
+  itself), one failed because the Planner skipped the notes analysis, and one ran out of quota after flagging the pasted
+  note. Earlier tries of `search-failure` and `mcp-down` were stopped by the quota too; both have completed since.
+- **The scripted tests are separate.** `npm run test:agents` walks the same paths through the real graph with a scripted
+  model. That tests the orchestration but says nothing about the quality of the answers. It is not part of the table.
 - **`lesson`, `claim` and `tutor-error` ran before the last changes** (the quote check, the limit on automatic web
   checks, the rule that pasted notes are always compared, the saved analyst reports, shorter context and output limits).
   They should be repeated.
@@ -157,7 +158,7 @@ sections and an export; a web check is not included.
 | After, first lesson on a topic | 12 | 24,142 | -14% |
 | After, same topic again (saved analyst reports) | 8 | 13,886 | -51% |
 
-### Tokens for the demo and the open scenarios
+### Tokens for the demo and the failure scenarios
 
 The demo has one section, a web check and a change of plan. It was walked through with prepared answers of a realistic
 length, with the real index and the real web search, before and after `DEMO_MODE` was made smaller. Counted in the same

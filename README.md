@@ -1,5 +1,8 @@
 # Ahead
 
+Source code: [github.com/coolprash06/Ahead](https://github.com/coolprash06/Ahead) ·
+Technical report: [THA3_Report_Prashanth_Ananthakrishnan.pdf](docs/report/THA3_Report_Prashanth_Ananthakrishnan.pdf)
+
 Ahead is an AI tutor for the course *Introduction to Large Language Models*. It answers from the course material
 (lecture transcripts, slides, notes, papers, textbook) with citations, and adapts to an **AI Twin**: a profile of how
 you learn and what you have mastered, stored only in your browser.
@@ -116,11 +119,13 @@ its place through `MCP_WEB_SERVER`, and other MCP clients can use this one. The 
 
 ## Setup
 
-You need Node.js 20 or newer, a free [Groq](https://console.groq.com/keys) API key and a free
+You need Node.js 20.9 or newer, a free [Groq](https://console.groq.com/keys) API key and a free
 [Qdrant Cloud](https://cloud.qdrant.io) cluster. A [Gemini](https://aistudio.google.com/apikey) key is optional; it is
 the backup when Groq's daily quota runs out.
 
 ```bash
+git clone https://github.com/coolprash06/Ahead.git
+cd Ahead
 npm install
 cp .env.example .env.local   # then fill in your keys
 ```
@@ -146,7 +151,25 @@ listed in [scope.ts](src/lib/agents/scope.ts). To save AI quota, the agents also
 doesn't search on its own, and the web is only checked when you ask. Every session is recorded in `eval/out/demo/` (not
 committed), so that the evals can use it.
 
-Things to try:
+With your own files, change that list or leave `DEMO_MODE` empty.
+
+### Reproduce the demo
+
+Set `DEMO_MODE=1`, open `/agent`, and watch the plan and trace panels on the right:
+
+1. Open "Add my own notes to check" and paste: `Half precision (FP16) stores every number in 4 bytes.` (a deliberate test)
+2. Send `teach me this`. The Planner asks for a topic first.
+3. Answer `Number formats FP32 and FP16: a short overview in one section, then export my notes as a PDF.`
+4. Follow the textbook on the conflict card, then approve plan v1. The Tutor writes, the Verifier checks.
+5. Send `My friend says MCP hosts are the same thing as MCP servers. Is that right?` The claim goes from the Verifier to
+   the Web Validator. Choose Edit on the web results and keep two of them.
+6. Send `Change of plan: I don't need the PDF any more. Export my notes as Markdown instead.` Approve plan v2.
+7. Edit the title on the export card and apply the changes.
+
+The models are not deterministic, so wording and web results can differ. The recorded session is in
+[eval/traces/demo.md](eval/traces/demo.md).
+
+### More things to try
 
 1. "Teach me this": it asks what you mean.
 2. "Teach me fine-tuning and quantization", and after the first section: "Skip the rest. Show me how much memory it
@@ -154,6 +177,11 @@ Things to try:
 3. Test whether it corrects a common misconception: open "Add my own notes to check", paste "Half precision (FP16)
    stores every number in 4 bytes", and ask to have your notes on number formats checked.
 4. "My friend says MCP hosts are the same thing as MCP servers. Is that right?"
+
+## Deployment
+
+Run Agent Lessons locally, as above. [ahead-pied.vercel.app](https://ahead-pied.vercel.app/) hosts the app, but the agent
+mode has not been tested there: it keeps sessions in the server's memory and starts the MCP server as a child process.
 
 ## Tests and evals
 
